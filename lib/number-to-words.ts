@@ -349,7 +349,7 @@ function arabicAmount(whole: number, frac: number, words: CurrencyWords): string
  */
 export function amountInWords(
   value: string | number,
-  currencyCode: string | null | undefined,
+  currencyCode: string,
   locale: Locale,
 ): string {
   const currency = getCurrency(currencyCode);

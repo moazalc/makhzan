@@ -6,7 +6,7 @@ import { useDict, useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 // The exchange-rate input shared by every money document (spec §3.5.10).
@@ -44,6 +44,7 @@ export function RateField({
   to,
   amount,
   dailyRate,
+  since = null,
   value,
   onValueChange,
   error,
@@ -58,13 +59,15 @@ export function RateField({
   amount: string;
   /** Today's rate on file, or null when none is recorded. */
   dailyRate: string | null;
+  /** When that rate was entered, so a stale one is seen before it is used. */
+  since?: string | null;
   /** Canonical rate: `1 from = value to`. */
   value: string;
   /** Receives the CANONICAL rate, whichever direction the user typed in. */
   onValueChange: (next: string) => void;
   error?: string;
 }) {
-  const { locale } = useI18n();
+  const { locale, calendar } = useI18n();
   const dict = useDict();
   const t = dict.money.rates;
 
@@ -204,7 +207,15 @@ export function RateField({
           })}
         </p>
       )}
-      {dailyRate === null && <p className="text-muted-foreground text-xs">{t.missing}</p>}
+      {dailyRate === null ? (
+        <p className="text-muted-foreground text-xs">{t.typeIt}</p>
+      ) : (
+        since && (
+          <p className="text-muted-foreground text-xs">
+            {t.latestFrom.replace("{date}", formatDate(since, { locale, calendar }))}
+          </p>
+        )
+      )}
       {error && <p className="text-destructive text-sm">{error}</p>}
     </div>
   );

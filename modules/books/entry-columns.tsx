@@ -145,7 +145,7 @@ export const entryLineColumns: Column<EntryLine>[] = [
     id: "rate",
     header: header("rate"),
     align: "end",
-    cell: (line, { locale }) => (line.currency === "USD" ? "" : formatNumber(line.rate, locale, { maximumFractionDigits: 6 })),
+    cell: (line, { locale, mainCurrency }) => (line.currency === mainCurrency ? "" : formatNumber(line.rate, locale, { maximumFractionDigits: 6 })),
   },
   {
     id: "tags",

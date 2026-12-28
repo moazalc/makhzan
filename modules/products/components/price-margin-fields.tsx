@@ -5,7 +5,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useMainCurrency } from "@/components/providers/i18n-provider";
 
 // ---------------------------------------------------------------------------
 // Price and margin, as two views of ONE thing.
@@ -23,7 +23,7 @@ import { useDict } from "@/components/providers/i18n-provider";
 // lag, it can never disagree.
 // ---------------------------------------------------------------------------
 
-/** Mirrors priceFromMargin(): cost x (1 + pct/100), rounded to the cent (USD) or a whole unit. */
+/** Mirrors priceFromMargin(): cost x (1 + pct/100), rounded to the cent (main currency) or a whole unit. */
 function priceFrom(cost: number, marginPct: number, dp: number): string {
   const f = 10 ** dp;
   return String(Math.round(cost * (1 + marginPct / 100) * f) / f);
@@ -70,7 +70,7 @@ function Tier({
   marginId: string;
   labels: Labels;
   cost: number | null;
-  /** Price decimals: 2 for a USD-listed product, whole units otherwise. */
+  /** Price decimals: 2 for a main-currency product, whole units otherwise. */
   dp: number;
   initialPrice: string;
   initialMargin: string;
@@ -130,13 +130,15 @@ function Tier({
 export function PriceMarginFields({
   initial,
   errors,
+  currency,
+  perMain,
 }: {
+  /** The list currency chosen on the form: what both prices are in. */
+  currency: string;
+  /** Today's rate for it, "1 main = N"; null when none is on file. */
+  perMain: string | null;
   initial: {
-    costPriceBase: string;
-    /** The USD moving-average cost; what a USD-listed product's margin reads. */
     costPriceUsd: string;
-    /** The product's list currency as saved. */
-    currency: string;
     sellPrice: string;
     retailPrice: string;
     bulkMarginPct: string;
@@ -147,29 +149,29 @@ export function PriceMarginFields({
 }) {
   const dict = useDict();
   const t = dict.products;
-  const [cost, setCost] = useState(initial.costPriceBase);
-  // A USD-listed product's prices are dollars, so its margin is measured
-  // against the USD cost — the base-currency box below would compare dinars
-  // with dollars. An LYD-listed (not yet repriced) product keeps reading the
-  // cost box: the form has no rates to convert with, and its price and that
-  // cost are both dinars.
-  const usdListed = initial.currency === "USD" && num(initial.costPriceUsd) != null;
-  const parsedCost = usdListed ? num(initial.costPriceUsd) : num(cost);
+  const mainCurrency = useMainCurrency();
+  const [cost, setCost] = useState(initial.costPriceUsd);
+  // The cost is typed in the main currency and the prices are in the list
+  // currency, so the margin compares them in the list currency.
+  const typed = num(cost);
+  const rate = currency === mainCurrency ? 1 : num(perMain ?? "");
+  const parsedCost = typed != null && rate != null ? typed * rate : null;
+  const dp = currency === mainCurrency ? 2 : 0;
 
   return (
     <div className="grid gap-5 sm:col-span-full sm:grid-cols-2 lg:grid-cols-3">
-      {/* Always base currency, whatever `currency` says — that field prices the
+      {/* Always the main currency, whatever `currency` says — that field prices the
           product, this one records what it cost us. Editing it here re-prices
           both tiers live, which is the quickest way to see what a margin means. */}
       <Field
-        id="costPriceBase"
-        label={t.fields.costPriceBase}
+        id="costPriceUsd"
+        label={t.fields.costPrice.replace("{currency}", mainCurrency)}
         hint={t.costPriceHint}
-        error={errors("costPriceBase")}
+        error={errors("costPriceUsd")}
       >
         <Input
-          id="costPriceBase"
-          name="costPriceBase"
+          id="costPriceUsd"
+          name="costPriceUsd"
           type="text"
           inputMode="decimal"
           className="text-end tabular-nums"
@@ -182,7 +184,7 @@ export function PriceMarginFields({
         priceId="sellPrice"
         marginId="bulkMarginPct"
         cost={parsedCost}
-        dp={usdListed ? 2 : 0}
+        dp={dp}
         initialPrice={initial.sellPrice}
         initialMargin={initial.bulkMarginPct}
         labels={{
@@ -196,7 +198,7 @@ export function PriceMarginFields({
         priceId="retailPrice"
         marginId="retailMarginPct"
         cost={parsedCost}
-        dp={usdListed ? 2 : 0}
+        dp={dp}
         initialPrice={initial.retailPrice}
         initialMargin={initial.retailMarginPct}
         labels={{

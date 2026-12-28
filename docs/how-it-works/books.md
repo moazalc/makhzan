@@ -50,9 +50,9 @@ account or a category, its account is renamed too.
 | 4100 | المبيعات | Sales |
 | 4200 | مردودات المبيعات | Sales returns |
 | 4300 | خصومات المبيعات | Sales discounts |
-| 4800 | فرق سعر المصرف | Bank rate difference |
-| 4810 | فروق عملة محققة | Realised FX gain/loss |
-| 4820 | فروق عملة غير محققة | Unrealised FX gain/loss |
+| 4800 | فرق سعر المصرف (قديم) | Bank rate difference (old) |
+| 4810 | فرق صرف العملات | Exchange gain/loss |
+| 4820 | فرق صرف غير محقق (قديم) | Unrealised exchange gain/loss (old) |
 | 4990 | فروق التقريب | Rounding |
 | 5100 | تكلفة البضاعة المباعة | Cost of goods sold |
 | 5200 | فروقات المخزون | Stock differences |
@@ -117,8 +117,8 @@ switched on (see "Watch-only mode" below). Until then the journal stays empty.
   balances. A repayment with no cash account means the debt was dropped, so it
   goes to Debt adjustments and changes profit.
 - **Moving money between our own accounts** does not change profit in one
-  currency. When changing currency, the gap between the rate used and the cash
-  rate goes to Bank rate difference.
+  currency. When changing currency, the gap between what the money cost and what
+  it brought goes to Exchange gain/loss.
 - **Money received from or paid to someone by hand** clears what they owe (or
   what we owe them). Anything above that becomes credit.
 - **Correcting a bank or cash balance by hand** goes to Cash differences, and
@@ -268,7 +268,7 @@ hand-entered row: amount, date, reference and note, and the permission
   in SHADOW a failure to post is recorded, not raised.
 - There is one owner. Splitting capital between partners is in `docs/gaps.md`.
 
-## Closing a month and revaluation (Phase 3c)
+## Closing a month (Phase 3c)
 
 Closing a month locks it. After that nothing can be posted into it. The
 permission "Close accounting months" (`books:close`) is needed, plus
@@ -277,15 +277,13 @@ Reopening is for the super admin only.
 
 **The Periods page.** `/books/periods` (Books, then Periods) lists one row per
 month, from the first month that has a journal entry up to last month. Each row
-shows Open or Closed, who closed it and when, and the revaluation entry with a
-link. Months close in order: only the oldest open month that has ended shows a
+shows Open or Closed, and who closed it and when. Months close in order: only the oldest open month that has ended shows a
 **Review** link. A note shows at the top when the journal mode is OFF. Every
 month up to the newest closed one counts as closed, even one that never had a
 close of its own (a month before the first close, say).
 
 **The close review.** Review opens `/books/periods/[month]`. It shows each check
-with pass or fail, the revaluation preview, and a **Close month** button that
-asks first. The button stays off until every check passes. The checks, all
+with pass or fail, and a **Close month** button that asks first. The button stays off until every check passes. The checks, all
 automatic:
 
 1. The journal mode is SHADOW or LIVE, not OFF.
@@ -295,36 +293,19 @@ automatic:
 4. Every earlier month, back to the first journal month, is closed.
 5. No journal failure is waiting, of any date.
 6. Every nightly journal check passes. They run live inside the close.
-7. A cash rate exists at the month's last moment for every currency that needs
-   revaluing.
 
 An empty month closes like any other. If a check fails, the review says which
 one and why. The titles of failing journal checks show in English in the Arabic
 screen; the reason line is translated.
 
-**Revaluation.** Dinar and dirham balances are held in their own currency but
-the books count dollars, so a rate move changes what they are worth. At close,
-the app compares, for every money line group, the dollars on the books with the
-held amount at the month-end rate. The groups are cash accounts, receivables,
-customer credit, payables, loans given and taken, salary advances, salaries to
-pay, expenses to pay and landed costs to pay, split by party, employee, bank
-account and currency. The difference is posted as one entry of kind **Month-end
-revaluation**, dated the month's last moment, with the other side on the
-unrealised exchange account.
-
-- The lines hold amount 0 in their currency: only the dollars move. This is the
-  one place the books allow a zero amount.
-- The entry is reversed straight away, dated the 1st of the next month. The next close compares against the books including earlier
-  revaluations, so it only posts what is still missing.
-- Closing again after a reopen posts only the change.
-- The rate is the cash rate at the end of the month's last day (UTC). The
-  preview on the review page shows every line and the total before you close;
-  it does not show the rate.
+**No month-end revaluation.** Dinars stay on the books at what they cost until
+they are exchanged or spent. That is when the gain or loss counts. Months closed
+before December 2026 may show a **Month-end revaluation** entry; each one was
+reversed on the 1st of the next month, so nothing is left over.
 
 **Reopening.** The newest closed month shows **Reopen** to super admins. It asks
 for a reason, which goes in the audit log, and it asks before it acts. Only the
-newest closed month can be reopened, so earlier ones stay locked. The
-revaluation entry stays in the journal, and the next close adjusts for it.
+newest closed month can be reopened, so earlier ones stay locked.
 
 **What a closed month refuses.** A new document dated in a closed month is
 refused, in every module, with the message "That month is closed in the books.

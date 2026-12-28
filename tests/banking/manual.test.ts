@@ -815,7 +815,7 @@ describe("manual transactions", () => {
 
       // `decimalToString` is a plain `.toString()` — it does not pad to 2dp.
       const flow = await getCashFlowThisMonth();
-      expect(flow.inflow).toBe("300");
+      expect(flow.inflow).toBe("60"); // 300 LYD at 5
       expect(flow.outflow).toBe("0");
     });
 

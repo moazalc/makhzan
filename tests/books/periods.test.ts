@@ -31,7 +31,7 @@ async function lydBank() {
   };
 }
 
-/** A month-end cash rate different from the booked 6.5, so March has something to revalue. */
+/** A month-end cash rate different from the booked 6.5, to show that closing leaves the dinars alone. */
 const marchRate = () =>
   prisma.exchangeRate.create({ data: { currency: "USD", rateToBase: "6.25", effectiveFrom: new Date("2026-03-20T10:00:00Z") } });
 
@@ -51,23 +51,21 @@ async function expectRefused(promise: Promise<unknown>, code: string) {
 }
 
 describe("closePeriod", () => {
-  it("closes the earliest ended month and posts its revaluation", async () => {
+  it("closes the earliest ended month, revaluing nothing", async () => {
     const admin = await asSuperAdmin();
     await setJournalMode("SHADOW");
     await marchRate();
     const b = await lydBank();
     await b.deposit("2026-03-10T10:00:00Z", "650");
 
-    const out = await closePeriod("2026-03");
-    expect(out.revaluationEntryId).not.toBeNull();
+    const entries = await prisma.journalEntry.count();
+    await closePeriod("2026-03");
+    // The rate moved from 6.5 to 6.25 and the dinars stay at what they cost.
+    expect(await prisma.journalEntry.count()).toBe(entries);
 
     const row = await prisma.accountingPeriod.findUniqueOrThrow({ where: { period: "2026-03" } });
     expect(row.closedAt).not.toBeNull();
     expect(row.closedById).toBe(admin.id);
-
-    const reval = await prisma.journalEntry.findUniqueOrThrow({ where: { id: out.revaluationEntryId! } });
-    expect(reval).toMatchObject({ kind: "REVALUATION", sourceId: "2026-03", period: "2026-03" });
-    expect(await prisma.journalEntry.count({ where: { reversesId: reval.id, period: "2026-04" } })).toBe(1);
 
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: "accounting-period.close", result: "OK" } });
     expect(audit).toMatchObject({ entityType: "AccountingPeriod", entityRef: "2026-03" });
@@ -81,7 +79,6 @@ describe("closePeriod", () => {
     await b.deposit("2026-05-10T10:00:00Z", "65");
 
     await closePeriod("2026-03");
-    // April has no entries of its own; its carried dinars still revalue.
     await closePeriod("2026-04");
     expect((await prisma.accountingPeriod.findUniqueOrThrow({ where: { period: "2026-04" } })).closedAt).not.toBeNull();
   });
@@ -153,17 +150,16 @@ describe("closePeriod", () => {
       await expectRefused(closePeriod("2026-03"), "CHECKS_FAILED");
       expect(await snapshot()).toEqual(before);
     });
+  });
 
-    it("NO_RATE", async () => {
-      await asSuperAdmin();
-      await setJournalMode("SHADOW");
-      const b = await lydBank();
-      await b.deposit("2026-03-10T10:00:00Z", "650");
-      await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
-      const before = await snapshot();
-      await expectRefused(closePeriod("2026-03"), "NO_RATE");
-      expect(await snapshot()).toEqual(before);
-    });
+  it("needs no rate on file", async () => {
+    await asSuperAdmin();
+    await setJournalMode("SHADOW");
+    const b = await lydBank();
+    await b.deposit("2026-03-10T10:00:00Z", "650");
+    await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
+    await closePeriod("2026-03");
+    expect((await prisma.accountingPeriod.findUniqueOrThrow({ where: { period: "2026-03" } })).closedAt).not.toBeNull();
   });
 
   it("needs books:close", async () => {
@@ -212,7 +208,7 @@ describe("reopenPeriod", () => {
 });
 
 describe("reviewClose", () => {
-  it("review lists every check and the preview", async () => {
+  it("review lists every check", async () => {
     await asUser(["books:read"]);
     await setJournalMode("SHADOW");
     await marchRate();
@@ -221,10 +217,8 @@ describe("reviewClose", () => {
     const before = await snapshot();
 
     const r = await reviewClose("2026-03");
-    expect(r.checks.map((c) => c.key)).toEqual(["mode", "ended", "order", "failures", "checks", "rates"]);
+    expect(r.checks.map((c) => c.key)).toEqual(["mode", "ended", "order", "failures", "checks"]);
     expect(r.checks.every((c) => c.ok)).toBe(true);
-    expect(r.revaluation.lines).toHaveLength(1);
-    expect(r.revaluation.lines[0].diff.toFixed(2)).toBe("4.00");
     expect(await snapshot()).toEqual(before);
   });
 
@@ -234,12 +228,9 @@ describe("reviewClose", () => {
     const b = await lydBank();
     await b.deposit("2026-03-10T10:00:00Z", "650");
     await b.deposit("2026-04-10T10:00:00Z", "65");
-    await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
     const r = await reviewClose("2026-04");
     const byKey = Object.fromEntries(r.checks.map((c) => [c.key, c]));
     expect(byKey.order.ok).toBe(false);
-    expect(byKey.rates.ok).toBe(false);
-    expect(byKey.rates.detail).toContain("LYD");
     expect(byKey.mode.ok).toBe(true);
   });
 });
@@ -265,7 +256,7 @@ describe("listPeriods", () => {
     expect(rows.at(-1)!.period).toBe(last);
     expect(rows[0]).toMatchObject({ closedBy: "Owner", canClose: false, canReopen: true });
     expect(rows[0].closedAt).not.toBeNull();
-    expect(rows[0].revaluationEntry).not.toBeNull();
+    expect(rows[0].revaluationEntry).toBeNull();
     expect(rows[0].closed).toBe(true);
     expect(rows[1]).toMatchObject({ period: "2026-04", closed: false, closedAt: null, closedBy: null, canClose: true, canReopen: false });
     expect(rows.filter((r) => r.canClose)).toHaveLength(1);

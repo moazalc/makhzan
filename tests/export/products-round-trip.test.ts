@@ -65,7 +65,7 @@ async function seed() {
       currency: "USD",
       sellPrice: "45.00",
       retailPrice: "55.00",
-      costPriceBase: "32.00",
+      costPriceUsd: "32.00",
       taxRate: "5.00",
       forSale: true,
       forPurchase: true,
@@ -164,6 +164,6 @@ describe("the products export, re-imported", () => {
     const sheet = await exported();
 
     expect(sheet.rows[0]).not.toContain("Opening quantity");
-    expect(sheet.rows[0]).not.toContain("Opening unit cost");
+    expect(sheet.rows[0]).not.toContain("Opening unit cost (USD)");
   });
 });

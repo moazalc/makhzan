@@ -194,6 +194,19 @@ async function reviewList(tx: Tx, rate: D | null): Promise<ReviewRow[]> {
   return out;
 }
 
+/** Every unset USD cost column, from the replay. No checks: the caller runs them. */
+export async function fillCostUsd(tx: Tx) {
+  const { columns: receiptColumns, skipped: receiptRatesSkipped } = await fillReceiptRates(tx);
+  const { columns, replayedNull } = await fillFromReplay(tx);
+  const rate = await todaysCashRate(tx);
+  const backfillHandRows = await writeHandRows(tx, replayedNull, rate);
+  if (backfillHandRows > 0) {
+    const key = "Product.costPriceUsd";
+    columns[key] = { candidates: (columns[key]?.candidates ?? 0) + backfillHandRows, filled: (columns[key]?.filled ?? 0) + backfillHandRows };
+  }
+  return { columns: { ...receiptColumns, ...columns }, receiptRatesSkipped, backfillHandRows, rate };
+}
+
 /**
  * Fill every unset USD cost column from the replay, then run the usd-cost check
  * on the result inside the same transaction. Commits only when `apply` is set
@@ -209,14 +222,7 @@ export async function backfillCostUsd(db: PrismaClient, opts: { apply: boolean }
           throw new Rollback({ applied: false, refused: true, receiptRatesSkipped: [], columns: {}, backfillHandRows: 0, checks: gate, review: [] });
         }
 
-        const { columns: receiptColumns, skipped: receiptRatesSkipped } = await fillReceiptRates(tx);
-        const { columns, replayedNull } = await fillFromReplay(tx);
-        const rate = await todaysCashRate(tx);
-        const backfillHandRows = await writeHandRows(tx, replayedNull, rate);
-        if (backfillHandRows > 0) {
-          const key = "Product.costPriceUsd";
-          columns[key] = { candidates: (columns[key]?.candidates ?? 0) + backfillHandRows, filled: (columns[key]?.filled ?? 0) + backfillHandRows };
-        }
+        const { columns, receiptRatesSkipped, backfillHandRows, rate } = await fillCostUsd(tx);
 
         const checks = [...gate, ...(await runChecks(tx, COST_CHECKS))];
         const review = await reviewList(tx, rate);
@@ -224,7 +230,7 @@ export async function backfillCostUsd(db: PrismaClient, opts: { apply: boolean }
           applied: opts.apply && checks.every((c) => c.ok),
           refused: false,
           receiptRatesSkipped,
-          columns: { ...receiptColumns, ...columns },
+          columns,
           backfillHandRows,
           checks,
           review,

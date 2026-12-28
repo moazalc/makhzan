@@ -13,12 +13,13 @@ export type LandedCostPaymentInput = {
   id: string;
   paidBy: "CASH" | "VENDOR";
   lineLabel: string | null;
-  /** In base — what moved the document's paid figure. */
-  amount: string;
+  /** In the main currency — its share of the document's paid figure. */
+  amountUsd: string;
   /** In the cost's own currency — what was actually settled. */
   lineAmount: string;
   lineCurrency: Currency | null;
-  exchangeRate: string;
+  /** The cost's own rate, as "1 USD = N". */
+  perUsd: string;
   date: Date;
   accountId: string | null;
   accountName: string | null;
@@ -45,9 +46,9 @@ export type LandedCostPaymentRow = {
   /** What was settled, in the cost's own currency. */
   amount: string;
   currency: Currency | null;
-  /** The same settlement in base — the column the footer totals. */
-  amountBase: string;
-  exchangeRate: string;
+  /** The same settlement in the main currency — the column the footer totals. */
+  amountUsd: string;
+  perUsd: string;
   /**
    * The cash that actually left the account, when the account was in a THIRD
    * currency: a dollar freight bill settled out of the dinar account explains
@@ -81,8 +82,8 @@ export function landedCostPaymentRows(
     externalRef: p.externalRef,
     amount: p.lineAmount,
     currency: p.lineCurrency,
-    amountBase: p.amount,
-    exchangeRate: p.exchangeRate,
+    amountUsd: p.amountUsd,
+    perUsd: p.perUsd,
     cashLeg:
       p.paidBy === "CASH" &&
       p.cashAmount !== null &&

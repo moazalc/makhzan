@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ReceiptText } from "lucide-react";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
-import { formatMoney, decimalToNumber } from "@/lib/format";
+import { worthInMain } from "@/lib/main-money";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { InvoiceRow } from "./service";
@@ -21,7 +23,7 @@ const header = (key: keyof typeof en.invoices.list.columns) => ({
 const statusLabel = (v: InvoiceRow["status"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).invoices.list.status[v];
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
 
@@ -68,9 +70,7 @@ export const invoiceColumns: Column<Row>[] = [
     header: header("total"),
     align: "end",
     sortable: true,
-    cell: (row, { locale }) => (
-      <span className="tabular-nums">{formatMoney(row.total, row.currency, locale)}</span>
-    ),
+    cell: (row, ctx) => <MoneyPair amount={row.total} currency={row.currency} main={row.totalUsd} ctx={ctx} />,
     exportValue: (row) => decimalToNumber(row.total),
     exportFormat: "money",
   },
@@ -80,20 +80,21 @@ export const invoiceColumns: Column<Row>[] = [
     id: "remaining",
     header: header("remaining"),
     align: "end",
-    cell: (row, { locale }) => {
+    cell: (row, ctx) => {
       if (row.status === "DRAFT" || row.status === "CANCELLED") {
         return <span className="text-muted-foreground">—</span>;
       }
       const left = invoiceRemaining(row);
       return (
-        <span
+        <MoneyPair
+          amount={left}
+          currency={row.currency}
+          main={worthInMain(left, ctx.perMain[row.currency])}
+          ctx={ctx}
           className={cn(
-            "tabular-nums",
             left.isZero() ? "text-muted-foreground" : row.due?.kind === "late" && "font-medium text-destructive",
           )}
-        >
-          {formatMoney(left, row.currency, locale)}
-        </span>
+        />
       );
     },
     exportValue: (row) => decimalToNumber(invoiceRemaining(row)),

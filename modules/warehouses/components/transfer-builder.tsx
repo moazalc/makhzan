@@ -45,7 +45,7 @@ export type TransferProduct = {
   alternativeNumber: string | null;
   carName: string | null;
   manufacturer: string | null;
-  price: string; // retail (or sell) price, as a string
+  price: string | null; // retail (or sell) price, as a string
   currency: string;
   // qty on hand per warehouse id (as strings — Decimals don't cross to client)
   stock: Record<string, string>;

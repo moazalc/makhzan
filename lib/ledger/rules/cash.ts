@@ -1,5 +1,5 @@
 import type { Currency, Prisma } from "@/lib/generated/prisma/client";
-import { credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf } from "./lines";
+import { credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf, type Held } from "./lines";
 import { partyLines, type PartyMove } from "./party";
 import { RuleError, type RuleEntry, type RuleLine } from "./types";
 
@@ -32,8 +32,7 @@ export type TransferFacts = {
 
 /**
  * Money between two of our own accounts. Each side moves at its own stored
- * USD; the gap when changing currency goes to bankRateDifference, where it
- * cancels the gain booked when a customer paid at the bank rate.
+ * USD; a gap between two currencies is exchange gain or loss.
  */
 export function bankTransfer(f: TransferFacts): RuleEntry {
   if (!f.out.amountDelta.lt(0) || !f.into.amountDelta.gt(0)) {
@@ -60,7 +59,7 @@ export function bankTransfer(f: TransferFacts): RuleEntry {
     lines: [
       ...cashLine(debit, f.into, intoUsd),
       ...cashLine(credit, f.out, outUsd),
-      ...credit({ system: "bankRateDifference" }, gap, usdHeld(gap)),
+      ...credit({ system: "realisedFx" }, gap, usdHeld(gap)),
     ],
   };
 }
@@ -84,6 +83,8 @@ export type ManualCashFacts = {
   usdRate: Prisma.Decimal | null;
   /** The CreditEntry rows whose cashTxnId is this row; [] for OPENING and ADJUSTMENT */
   credits: PartyMove[];
+  /** Those rows' currency and what the cash settled of it, when that is not the cash's own. */
+  debt?: Held | null;
 };
 
 /**
@@ -113,9 +114,10 @@ export function manualCash(f: ManualCashFacts): RuleEntry {
     const system = f.type === "OWNER_IN" ? "ownerCapital" : "ownerDrawings";
     lines.push(...credit({ system }, usd, usdHeld(usd)));
   } else {
+    const debt = f.debt ?? { amount: f.amountDelta.abs(), currency: f.currency, rate };
     // Money in must credit the party, money out must debit it.
     const side = f.amountDelta.isNegative() ? "debit" : "credit";
-    lines.push(...partyLines(f.credits, side, f.amountDelta.abs(), usd.abs(), f.currency, rate));
+    lines.push(...partyLines(f.credits, side, debt.amount, usd.abs(), debt.currency, debt.rate));
   }
 
   return { date: f.date, sourceType: "MANUAL_CASH", sourceId: f.cashTxnId, lines };

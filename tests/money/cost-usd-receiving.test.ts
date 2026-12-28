@@ -67,7 +67,7 @@ describe("receiving writes the USD cost", () => {
     const { order, invoice } = await purchase(s, { currency: "USD", unitPrice: "10", quantity: "100" });
     await createLandedCost({
       invoiceId: invoice.id,
-      lines: [{ label: "Freight", categoryId: s.categoryId, amount: "200", currency: "USD", exchangeRate: "9" }],
+      lines: [{ label: "Freight", categoryId: s.categoryId, amount: "200", currency: "USD" }],
     });
     const inv = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
 

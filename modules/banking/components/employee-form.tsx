@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useMainCurrency } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import {
@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
-import { CurrencySelect } from "@/components/ui/currency-select";
+import { CurrencyField } from "@/components/ui/currency-select";
 import { cn } from "@/lib/utils";
 import type { FormState } from "../actions";
 import type { EmployeeFormValues } from "../serialize";
@@ -34,6 +34,7 @@ export function EmployeeForm({
   users: UserOption[];
 }) {
   const dict = useDict();
+  const mainCurrency = useMainCurrency();
   const t = dict.banking.employee;
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
 
@@ -89,9 +90,13 @@ export function EmployeeForm({
               defaultValue={initial?.baseSalary ?? ""}
             />
           </Field>
-          <Field id="currency" label={t.fields.currency} error={err("currency")}>
-            <CurrencySelect id="currency" name="currency" defaultValue={initial?.currency ?? "LYD"} />
-          </Field>
+          <CurrencyField
+            id="currency"
+            name="currency"
+            label={t.fields.currency}
+            error={err("currency")}
+            defaultValue={initial?.currency ?? mainCurrency}
+          />
         </FormGrid>
       </FormSection>
 

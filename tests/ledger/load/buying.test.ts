@@ -194,7 +194,7 @@ describe("stock loaders", () => {
   it("a manual stock-in and a write-off", async () => {
     const setup = await setupSale();
     await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: D(10) } });
-    await receiveStock({ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "4", unitCost: "50", initial: false });
+    await receiveStock({ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "4", unitCost: "10", initial: false });
     const inMove = await prisma.stockMovement.findFirstOrThrow({ where: { type: "PURCHASE_IN" } });
     expect(summary((await load("STOCK_MOVEMENT", inMove.id)).entry)).toEqual(["debit stock 40.00", "credit stockDifferences 40.00"]);
     await adjustStock({ productId: setup.productId, warehouseId: setup.warehouseId, direction: "DECREASE", quantity: "1", reasonCode: "DAMAGE", reason: "broken" });

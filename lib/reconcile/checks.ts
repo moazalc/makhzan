@@ -173,7 +173,8 @@ function measureSql(): string {
   }
 
   // Inherited rates: a payment at its cash row's, a discount at its invoice's,
-  // a landed cost payment (not in USD) at its cash row's or credit entry's.
+  // a landed cost payment the vendor fronted (not in USD) at its credit entry's.
+  // One paid in cash is worth what the cash was, which the query after it checks.
   parts.push(
     `SELECT ${failure("PaymentAllocation", "usdRate", `t."usdRate"`, `c."usdRate"`)}
      FROM "PaymentAllocation" t JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
@@ -181,12 +182,16 @@ function measureSql(): string {
     `SELECT ${failure("InvoiceDiscount", "usdRate", `t."usdRate"`, `i."usdRate"`)}
      FROM "InvoiceDiscount" t JOIN "Invoice" i ON i."id" = t."invoiceId"
      WHERE t."usdRate" IS NOT NULL AND t."usdRate" IS DISTINCT FROM i."usdRate"`,
-    `SELECT ${failure("LandedCostPayment", "usdRate", `t."usdRate"`, `COALESCE(c."usdRate", e."usdRate")`)}
+    `SELECT ${failure("LandedCostPayment", "usdRate", `t."usdRate"`, `e."usdRate"`)}
      FROM "LandedCostPayment" t
-     LEFT JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
-     LEFT JOIN "CreditEntry" e ON e."id" = t."creditEntryId"
+     JOIN "CreditEntry" e ON e."id" = t."creditEntryId"
      WHERE t."lineCurrency" IS DISTINCT FROM 'USD' AND t."usdRate" IS NOT NULL
-       AND t."usdRate" IS DISTINCT FROM COALESCE(c."usdRate", e."usdRate")`,
+       AND t."usdRate" IS DISTINCT FROM e."usdRate"`,
+    // Worth the same as the cash that paid it, to a cent of rounding.
+    `SELECT ${failure("LandedCostPayment", "amountUsd", `t."amountUsd"`, `-c."amountDeltaUsd"`)}
+     FROM "LandedCostPayment" t
+     JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
+     WHERE t."lineCurrency" IS DISTINCT FROM 'USD' AND ABS(t."amountUsd" + c."amountDeltaUsd") > 0.01`,
   );
 
   // The USD gain or loss: what the payment was worth less what the obligation
@@ -343,5 +348,28 @@ const usdCost: Check = {
 
 export const COST_CHECKS: Check[] = [usdCost];
 
-export const CHECKS: Check[] = [bankBalance, creditBalance, stockLevel, ...USD_CHECKS, ...COST_CHECKS];
+/**
+ * An account's book worth is what its movements brought in and took out since it
+ * started. Not "an empty account is worth nothing": an undo puts back exactly
+ * what its original recorded, which can leave a little on an empty account until
+ * the next movement takes it up.
+ */
+export const bookWorth: Check = {
+  key: "book-worth",
+  title: "Each account's book worth follows its movements",
+  run: (db) =>
+    db.$queryRawUnsafe<CheckFailure[]>(`
+      SELECT a."id" AS "accountId", a."ref" AS "ref", a."balance"::text AS "balance",
+             a."bookWorthMain"::text AS "bookWorth", COALESCE(t.moved, 0)::text AS "moved"
+      FROM "BankAccount" a
+      LEFT JOIN (
+        SELECT "accountId", SUM("bookWorthDeltaMain") AS moved, BOOL_AND("bookWorthDeltaMain" IS NOT NULL) AS complete
+        FROM "AccountTransaction" GROUP BY "accountId"
+      ) t ON t."accountId" = a."id"
+      WHERE a."bookWorthMain" IS NOT NULL
+        AND COALESCE(t.complete, true) AND a."bookWorthMain" <> COALESCE(t.moved, 0)
+      ORDER BY a."ref"`),
+};
+
+export const CHECKS: Check[] = [bankBalance, bookWorth, creditBalance, stockLevel, ...USD_CHECKS, ...COST_CHECKS];
 

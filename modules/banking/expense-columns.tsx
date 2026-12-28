@@ -1,8 +1,9 @@
 import Link from "next/link";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney, decimalToNumber } from "@/lib/format";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { ExpenseRow } from "./service";
@@ -22,7 +23,7 @@ const statusVariant: Record<ExpenseRow["status"], "destructive" | "outline" | "s
   PAID: "secondary",
 };
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
 
@@ -60,10 +61,8 @@ export const expenseColumns: Column<ExpenseRow>[] = [
     header: header("amount"),
     sortable: true,
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums font-medium">
-        {formatMoney(row.amount, row.currency, locale)}
-      </span>
+    cell: (row, ctx) => (
+      <MoneyPair amount={row.amount} currency={row.currency} main={row.amountUsd} ctx={ctx} className="font-medium" />
     ),
     exportValue: (row) => decimalToNumber(row.amount),
     exportFormat: "money",

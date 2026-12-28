@@ -105,7 +105,7 @@ export async function searchPurchasableProducts(params: {
         carName: true,
         retailPrice: true,
         sellPrice: true,
-        costPriceBase: true,
+        costPriceUsd: true,
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
@@ -128,10 +128,10 @@ export async function searchPurchasableProducts(params: {
       alternativeNumber: p.alternativeNumber,
       carName: p.carName,
       manufacturer: p.manufacturer?.name ?? null,
-      currency: p.currency ?? "LYD",
+      currency: p.currency,
       retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
       sellPrice: decimalToString(p.sellPrice ?? ZERO),
-      costPriceBase: decimalToString(p.costPriceBase ?? ZERO),
+      costPriceUsd: decimalToString(p.costPriceUsd),
       taxRate: decimalToString(p.taxRate ?? ZERO),
       onHand: decimalToString(onHand),
       reserved: "0",
@@ -185,6 +185,8 @@ export async function createPurchaseOrder(input: OrderInput) {
     input.currency as Currency,
     date,
     input.exchangeRate,
+    null,
+    input.perMain,
   );
   return prisma.$transaction(async (tx) => {
     const vendor = await tx.thirdParty.findUnique({
@@ -613,7 +615,6 @@ export async function payVendor(input: PaymentInput) {
       allocations: input.allocations,
       accountCurrency: account.currency,
       suppliedRate: input.rate,
-      askMethod: false,
       on: valueDate ?? new Date(),
     });
     const total = input.allocations.reduce((s, a) => s.plus(dec(a.amount)), ZERO);
@@ -631,6 +632,7 @@ export async function payVendor(input: PaymentInput) {
       externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
       exchangeRate: fx.accountToBase,
+      usdRate: fx.usdRate,
     });
 
     for (const alloc of input.allocations) {

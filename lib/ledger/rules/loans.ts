@@ -64,6 +64,10 @@ export type LoanRepaymentFacts = {
   cash: {
     /** AccountTransaction.accountId */
     bankAccountId: string;
+    /** BankAccount.currency */
+    currency: Currency;
+    /** AccountTransaction.amountDelta, absolute value */
+    amount: Prisma.Decimal;
     /** AccountTransaction.amountDeltaUsd */
     usd: Prisma.Decimal | null;
     /** AccountTransaction.exchangeRate */
@@ -96,7 +100,11 @@ export function repayLoan(f: LoanRepaymentFacts): RuleEntry {
       : side(
           { cash: cash.bankAccountId },
           otherUsd,
-          { ...loanHeld, rate: currencyPerUsd(loan.currency, cash.exchangeRate, cash.usdRate) },
+          {
+            amount: cash.amount,
+            currency: cash.currency,
+            rate: currencyPerUsd(cash.currency, cash.exchangeRate, cash.usdRate),
+          },
           { bankAccountId: cash.bankAccountId },
         );
   // What came in (or was owed) beyond what went out: a gain.

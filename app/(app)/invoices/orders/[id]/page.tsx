@@ -1,10 +1,12 @@
+import { MoneyPair } from "@/components/ui/money-pair";
+import { worthAtDocument } from "@/lib/main-money";
+import { getCellContext } from "@/components/data-table/context";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Printer } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import { getOrderById } from "@/modules/invoices/queries";
 import { OrderLinesTable } from "@/modules/invoices/components/order-lines-table";
 import { getProductAvailability } from "@/modules/products/queries";
@@ -18,7 +20,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Page, PageHeader, PageRef } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
-import { orderProfit } from "@/modules/invoices/order-profit";
+import { orderProfit, mainCostIn } from "@/modules/invoices/order-profit";
+import { invoiceMoneyView, perMainOf, progressMoney } from "@/modules/invoices/money-view";
 import { orderTone } from "@/modules/invoices/status-tone";
 import { guardPage } from "@/lib/rbac/guard";
 
@@ -48,7 +51,8 @@ export default async function OrderDetailPage({
   const user = await getCurrentUser();
   const canUpdate = can(user, "invoices:update");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.invoices.orderDetail;
@@ -58,9 +62,9 @@ export default async function OrderDetailPage({
   const grand = order.lines.reduce((sum, l) => sum + orderLineTotal(l, docDiscountPct), 0);
 
   // What the order stands to make, as the builder showed it while it was
-  // written: at today's average cost, restated at the order's frozen rate. A
+  // written: at today's average dollar cost, at the order's frozen rates. A
   // cancelled order stands to make nothing.
-  const rate = n(order.exchangeRate);
+  const perMain = Number(perMainOf(order)) || null;
   const profit =
     order.status === "CANCELLED"
       ? null
@@ -72,8 +76,8 @@ export default async function OrderDetailPage({
           })),
           docDiscountPct,
           (i) => {
-            const cost = order.lines[i].product?.costPriceBase;
-            return cost && rate > 0 ? n(cost) / rate : null;
+            const cost = order.lines[i].product?.costPriceUsd;
+            return cost ? mainCostIn(cost.toString(), perMain) : null;
           },
         );
   const tf = dict.invoices.form;
@@ -109,9 +113,7 @@ export default async function OrderDetailPage({
           date: inv.date,
           validatedAt: inv.validatedAt,
           deliveredAt: inv.delivery?.deliveredAt ?? null,
-          total: inv.total.toString(),
-          paid: inv.paidAmount.toString(),
-          currency: inv.currency,
+          ...progressMoney(inv, ctx.mainCurrency),
           settled: inv.status === "PAID",
         }
       : null,
@@ -120,6 +122,12 @@ export default async function OrderDetailPage({
     calendar,
     t: dict.invoices.sale.progress,
   });
+
+  // In the main currency at the order's frozen rates, what was agreed under the totals.
+  const view = invoiceMoneyView(order, ctx.mainCurrency, true);
+  const pair = (v: number, sign?: string) => (
+    <MoneyPair amount={v} currency={order.currency} main={worthAtDocument(v, order)} ctx={ctx} sign={sign} />
+  );
 
   return (
     <Page>
@@ -166,19 +174,19 @@ export default async function OrderDetailPage({
       <SummaryStrip>
         {docDiscountPct > 0 && (
           <>
-            <SummaryItem label={t.linesTotal} value={formatMoney(gross, order.currency, locale)} tone="muted" />
+            <SummaryItem label={t.linesTotal} value={pair(gross)} tone="muted" />
             <SummaryItem
               label={`${t.discount} (${docDiscountPct}%)`}
-              value={`−${formatMoney(gross - grand, order.currency, locale)}`}
+              value={pair(gross - grand, "−")}
               tone="muted"
             />
           </>
         )}
-        <SummaryItem label={t.total} value={formatMoney(grand, order.currency, locale)} />
+        <SummaryItem label={t.total} value={pair(grand)} />
         {profit && (
           <SummaryItem
             label={tf.potentialProfit}
-            value={profit.marginPct === null ? "—" : formatMoney(profit.profit, order.currency, locale)}
+            value={profit.marginPct === null ? "—" : pair(profit.profit)}
             tone={profit.marginPct === null ? "muted" : profit.profit < 0 ? "danger" : "success"}
             hint={
               <>
@@ -196,7 +204,7 @@ export default async function OrderDetailPage({
         )}
       </SummaryStrip>
 
-      <OrderLinesTable order={order} columns={orderLineColumns({ currency: order.currency, docDiscountPct, available })} raw={await searchParams} locale={locale} />
+      <OrderLinesTable order={order} view={view} columns={orderLineColumns({ view, docDiscountPct, available })} raw={await searchParams} locale={locale} />
     </Page>
   );
 }

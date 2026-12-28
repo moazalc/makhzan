@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Paperclip } from "lucide-react";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { LINE_KIND_TONE, lineKind } from "./line-kind";
@@ -48,7 +48,7 @@ const kinds = {
   ar: ar.thirdParties.statement.lineKind,
 };
 
-function dateCell(date: Date, ctx: CellContext) {
+function dateCell(date: Date, ctx: DateContext) {
   return <DateText value={date} ctx={ctx} />;
 }
 
@@ -84,7 +84,7 @@ function settledVia(settlement: StatementSettlement, locale: Locale) {
 }
 
 /**
- * `showRates` adds the frozen rate and base value per row. Off by default: it is
+ * `showRates` adds the frozen rate and main-currency value per row. Off by default: it is
  * genuinely useful internally and pure noise on the copy handed to a customer,
  * which is why it is a toggle rather than a decision made once for everyone.
  *
@@ -107,7 +107,7 @@ function settledVia(settlement: StatementSettlement, locale: Locale) {
 export function statementColumns({
   currency,
   direction,
-  baseCurrency,
+  mainCurrency,
   showRates,
   showLinks = false,
   showNotes = false,
@@ -121,7 +121,7 @@ export function statementColumns({
    * row's OWN side, which on a NET block differs from row to row.
    */
   direction: StatementSide;
-  baseCurrency: string;
+  mainCurrency: string;
   showRates: boolean;
   showLinks?: boolean;
   /** The row's note under its description. */
@@ -251,16 +251,16 @@ export function statementColumns({
         // The rate frozen on the entry when it was posted — not today's. Six
         // decimals, like the column it comes from.
         cell: (row, { locale }) =>
-          formatNumber(row.exchangeRate, locale, { maximumFractionDigits: 6 }),
+          formatNumber(row.perMain, locale, { maximumFractionDigits: 6 }),
       },
       {
-        id: "amountBase",
+        id: "amountMain",
         header: {
-          en: `${cols.en.valueIn} ${baseCurrency}`,
-          ar: `${cols.ar.valueIn} ${baseCurrency}`,
+          en: `${cols.en.valueIn} ${mainCurrency}`,
+          ar: `${cols.ar.valueIn} ${mainCurrency}`,
         },
         align: "end",
-        cell: (row, { locale }) => formatNumber(row.amountBase, locale),
+        cell: (row, { locale }) => formatNumber(row.amountMain, locale),
       },
     );
   }
@@ -300,7 +300,7 @@ export function statementColumns({
  * has room.
  */
 export function statementExportColumns(
-  baseCurrency: string,
+  mainCurrency: string,
 ): Column<StatementExportRow>[] {
   return [
     {
@@ -389,21 +389,21 @@ export function statementExportColumns(
       header: { en: cols.en.rate, ar: cols.ar.rate },
       align: "end",
       cell: (row, { locale }) =>
-        row.isOpening ? null : formatNumber(row.exchangeRate, locale, { maximumFractionDigits: 6 }),
-      exportValue: (row) => (row.isOpening ? null : decimalToNumber(row.exchangeRate)),
+        row.isOpening ? null : formatNumber(row.perMain, locale, { maximumFractionDigits: 6 }),
+      exportValue: (row) => (row.isOpening ? null : decimalToNumber(row.perMain)),
       exportFormat: "number",
     },
     {
-      id: "amountBase",
+      id: "amountMain",
       // Carries the base code, like the screen's does: a bare "Value in" column
       // in a spreadsheet is a number in no stated currency.
       header: {
-        en: `${cols.en.valueIn} ${baseCurrency}`,
-        ar: `${cols.ar.valueIn} ${baseCurrency}`,
+        en: `${cols.en.valueIn} ${mainCurrency}`,
+        ar: `${cols.ar.valueIn} ${mainCurrency}`,
       },
       align: "end",
-      cell: (row, { locale }) => (row.isOpening ? null : formatNumber(row.amountBase, locale)),
-      exportValue: (row) => (row.isOpening ? null : decimalToNumber(row.amountBase)),
+      cell: (row, { locale }) => (row.isOpening ? null : formatNumber(row.amountMain, locale)),
+      exportValue: (row) => (row.isOpening ? null : decimalToNumber(row.amountMain)),
       exportFormat: "money",
     },
   ];

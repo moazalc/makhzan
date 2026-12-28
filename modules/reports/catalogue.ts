@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { Boxes, Clock, TrendingUp } from "lucide-react";
+import { MEASURE_CURRENCY } from "@/lib/currencies";
+import { ArrowLeftRight, Boxes, Clock, TrendingUp } from "lucide-react";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import { defineReport, drillDateRange } from "./engine";
@@ -18,6 +19,8 @@ import type { AgingExtra, AgingRow } from "@/modules/invoices/aging-report";
 import { agingColumns } from "@/modules/invoices/aging-columns";
 import type { InventoryExtra, InventoryRow } from "@/modules/warehouses/reports";
 import { inventoryColumns } from "@/modules/warehouses/inventory-columns";
+import type { ExchangeRow } from "@/modules/books/exchange-report";
+import { exchangeColumns } from "@/modules/books/exchange-columns";
 
 // ---------------------------------------------------------------------------
 // The report catalogue — the single place that says which reports exist.
@@ -221,6 +224,28 @@ export const CATALOGUE = {
     },
   }),
 
+  "exchange-gain-loss": defineReport<ExchangeRow, Record<string, never>>({
+    key: "exchange-gain-loss",
+    permission: "reports:sales",
+    extraPermissions: ["banking:read"],
+    title: { en: t.en.exchange.title, ar: t.ar.exchange.title },
+    description: { en: t.en.exchange.description, ar: t.ar.exchange.description },
+    section: label("section"),
+    icon: ArrowLeftRight,
+    compare: true,
+    // Movements, one row each: nothing to compare row by row, or to chart.
+    dimensions: [
+      { key: "movement", label: { en: "Movements", ar: "الحركات" }, chart: "none", compareRows: false },
+    ],
+    defaultDimension: "movement",
+    columns: (params) => exchangeColumns(params.measureCurrency),
+    rowId: (row) => row.id,
+    rowLabel: (row) => row.label,
+    searchText: (row) => row.label,
+    kpis: () => ["gain"],
+    drillTo: (row) => row.href,
+  }),
+
   "receivables-aging": defineReport<AgingRow, AgingExtra>({
     key: "receivables-aging",
     permission: "reports:receivables",
@@ -267,7 +292,7 @@ export const CATALOGUE = {
       // A position keeps its currency (R1), so ONE is reported at a time and
       // the reader is told which others have a balance. Summing dinars and
       // dollars into a single "outstanding" is the bug this prevents.
-      currency: z.string().catch("LYD").default("LYD"),
+      currency: z.string().catch(MEASURE_CURRENCY).default(MEASURE_CURRENCY),
     }),
     columns: agingColumns,
     rowId: (row) => row.id,

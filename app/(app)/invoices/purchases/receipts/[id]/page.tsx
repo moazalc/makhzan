@@ -37,16 +37,16 @@ export default async function GoodsReceiptDetailPage({
       : "—";
   const totalQty = receipt.lines.reduce((s, l) => s + Number(l.quantity), 0);
 
-  // Every cost on this page is in BASE currency: the receipt is what booked the
-  // goods into stock, and stock is valued in base. The order's own currency is
+  // Every cost on this page is in the main currency: the receipt is what booked
+  // the goods into stock, and stock is valued in it. The order's own currency is
   // shown alongside the rate so the figures reconcile back to the invoice
   // instead of silently disagreeing with it.
-  const base = receipt.baseCurrency;
+  const main = receipt.mainCurrency;
   type Line = (typeof receipt.lines)[number];
   // Headers come from the viewer's own dictionary — the table only ever
   // renders in the current locale, so one string serves both slots.
   const h = (label: string) => ({ en: label, ar: label });
-  const lineValue = (l: Line) => Number(l.quantity) * Number(l.unitCost ?? 0);
+  const lineValue = (l: Line) => (l.unitCost === null ? null : Number(l.quantity) * Number(l.unitCost));
   const receiptLineColumns: Column<Line>[] = [
     {
       id: "code",
@@ -70,19 +70,18 @@ export default async function GoodsReceiptDetailPage({
     { id: "qty", header: h(t.cols.qty), align: "end", cell: (l) => Number(l.quantity) },
     {
       id: "unitCost",
-      header: h(`${t.cols.unitCost} (${base})`),
+      header: h(`${t.cols.unitCost} (${main})`),
       align: "end",
-      cell: (l) => formatMoney(l.unitCost ?? "0", base, locale),
+      cell: (l) => formatMoney(l.unitCost, main, locale),
     },
     {
       id: "lineValue",
-      header: h(`${t.cols.lineValue} (${base})`),
+      header: h(`${t.cols.lineValue} (${main})`),
       align: "end",
-      cell: (l) => formatMoney(lineValue(l), base, locale),
+      cell: (l) => formatMoney(lineValue(l), main, locale),
     },
   ];
-  const totalValue = receipt.lines.reduce((sum, l) => sum + lineValue(l), 0);
-  const crossCurrency = receipt.orderCurrency !== base;
+  const crossCurrency = receipt.orderCurrency !== main;
 
   return (
     <Page width="full">
@@ -126,14 +125,14 @@ export default async function GoodsReceiptDetailPage({
         <SummaryItem label={t.order} value={receipt.order.ref} />
         <SummaryItem label={t.date} value={dateFmt(receipt.receivedAt)} />
         <SummaryItem label={t.items} value={String(totalQty)} />
-        <SummaryItem label={t.value} value={formatMoney(receipt.totalValue, base, locale)} />
+        <SummaryItem label={t.value} value={formatMoney(receipt.totalValue, main, locale)} />
         {/* The two multipliers that separate this total from the invoice's, each
             shown only when it isn't 1. Every unit cost below already carries
             both, so without them the figures wouldn't reconcile to the PO. */}
         {crossCurrency && (
           <SummaryItem
-            label={`${t.rate} (${receipt.orderCurrency} → ${base})`}
-            value={`×${formatNumber(receipt.exchangeRate, locale, { maximumFractionDigits: 6 })}`}
+            label={t.rate}
+            value={`1 ${main} = ${formatNumber(receipt.perUsd, locale, { maximumFractionDigits: 6 })} ${receipt.orderCurrency}`}
           />
         )}
         {Number(receipt.landedRate) !== 1 && (
@@ -156,7 +155,7 @@ export default async function GoodsReceiptDetailPage({
             </StaticTableFootCell>
             <StaticTableFootCell />
             <StaticTableFootCell align="end" emphasis>
-              {formatMoney(totalValue, base, locale)}
+              {formatMoney(receipt.totalValue, main, locale)}
             </StaticTableFootCell>
           </tr>
         }

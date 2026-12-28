@@ -10,7 +10,6 @@ import * as svc from "@/modules/invoices/service";
 
 const FUNCTIONS = [
   "InvoiceError",
-  "accountCurrenciesForLine",
   "addTermDays",
   "cancelOrder",
   "confirmOrder",
@@ -60,8 +59,6 @@ const FUNCTIONS = [
   "listCostCategoryOptions",
   "listCreditNoteRefunds",
   "listCustomerOptions",
-  "listDailyBankRate",
-  "listDailyRates",
   "listInvoices",
   "listLandedCostVendorOptions",
   "listLandedCosts",

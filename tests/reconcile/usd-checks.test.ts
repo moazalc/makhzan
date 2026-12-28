@@ -28,22 +28,39 @@ async function onlyMeasureFails() {
   return r["usd-measure"]!.failures;
 }
 
-/** A $1,000 debt booked at cash 7, paid by transfer at bank 7.5 from an LYD account. */
+/**
+ * A $1,000 debt booked at 7 and paid by transfer at the bank rate 7.5, as it was
+ * stored while the dollar had two rates. Clients hold such rows and the check
+ * must keep understanding them; nothing writes them any more.
+ */
 async function transferPayment() {
   await prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom: new Date(), rateToBase: dec(7) } });
   const setup = await setupSale({ currency: "USD" });
   const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }], "USD");
   const lyd = await createAccount({ name: "مصرف", type: "CURRENT", currency: "LYD", isDefault: false });
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", type: "BANK", effectiveFrom: new Date(), rateToBase: dec("7.5") },
-  });
   await registerPayment({
     customerId: setup.customerId,
     accountId: lyd.id,
-    rateType: "BANK",
+    rate: "7.5",
     allocations: [{ invoiceId: invoice.id, amount: "1000" }],
   });
-  return (await prisma.paymentAllocation.findFirstOrThrow({ where: { invoiceId: invoice.id } })).id;
+  const alloc = await prisma.paymentAllocation.findFirstOrThrow({ where: { invoiceId: invoice.id } });
+  await prisma.accountTransaction.update({
+    where: { id: alloc.cashTxnId },
+    data: { usdRate: dec(7), amountDeltaUsd: dec("1071.43") },
+  });
+  await prisma.invoice.update({ where: { id: invoice.id }, data: { paidAmountUsd: dec("1071.43") } });
+  await prisma.paymentAllocation.update({
+    where: { id: alloc.id },
+    data: {
+      rateType: "BANK",
+      usdRate: dec(7),
+      amountUsd: dec("1071.43"),
+      bankRateDiffUsd: dec("71.43"),
+      fxGainLossUsd: dec(0),
+    },
+  });
+  return alloc.id;
 }
 
 beforeEach(async () => {

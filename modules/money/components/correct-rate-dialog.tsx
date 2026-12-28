@@ -32,11 +32,11 @@ import type { RateUsageAction, RateUsageRow } from "../service";
 
 const GROUPS: { action: RateUsageAction; tone: string }[] = [
   { action: "update", tone: "bg-blue-50 text-blue-900 dark:bg-blue-950 dark:text-blue-100" },
-  { action: "measure", tone: "bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100" },
   { action: "locked", tone: "bg-orange-50 text-orange-900 dark:bg-orange-950 dark:text-orange-100" },
 ];
 
 function hrefOf(row: RateUsageRow): string {
+  if (row.kind === "cash") return `/banking/transactions/${row.id}/voucher`;
   if (row.kind === "order") {
     return row.direction === "SALE"
       ? `/invoices/orders/${row.id}`
@@ -72,7 +72,6 @@ export function CorrectRateDialog({ rateId, entered }: { rateId: string; entered
       toast.success(
         t.done
           .replace("{updated}", String(state.result.updated))
-          .replace("{measured}", String(state.result.measured))
           .replace("{locked}", String(state.result.locked)),
       );
     }

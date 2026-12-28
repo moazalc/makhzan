@@ -219,7 +219,6 @@ describe("repricing", () => {
             categoryId: category.id,
             amount: "2000",
             currency: "USD",
-            exchangeRate: "9",
           },
         ],
       });
@@ -279,7 +278,6 @@ describe("repricing", () => {
             categoryId: category.id,
             amount: "1000",
             currency: "USD",
-            exchangeRate: "9",
           },
         ],
       });

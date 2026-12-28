@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NoteField } from "@/components/ui/note-field";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
 import { paySalaryAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
@@ -27,11 +28,14 @@ import { accountOptionLabel } from "@/modules/banking/colors";
 // defaults to whatever can be recovered now, and the cash amount to the rest.
 export function PaySalaryDialog({
   payslipId,
+  currency,
   remaining,
   advanceOutstanding,
   accounts,
 }: {
   payslipId: string;
+  /** The payslip's. Any account can pay it, at the rate typed. */
+  currency: string;
   remaining: string;
   advanceOutstanding: string;
   accounts: AccountOption[];
@@ -41,6 +45,13 @@ export function PaySalaryDialog({
   const action = paySalaryAction.bind(null, payslipId);
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
+  const rem = Number(remaining) || 0;
+  const adv = Number(advanceOutstanding) || 0;
+  const defaultDeduction = Math.min(rem, adv);
+  const defaultAmount = Math.max(rem - defaultDeduction, 0);
+  const [accountId, setAccountId] = useState("");
+  const [amount, setAmount] = useState(defaultAmount ? String(defaultAmount) : "");
+  const [date, setDate] = useState("");
   const handled = useRef(false);
 
   useEffect(() => {
@@ -58,11 +69,6 @@ export function PaySalaryDialog({
     return (dict.banking.errors as Record<string, string>)[code] ?? code;
   };
   const formError = err("_form");
-
-  const rem = Number(remaining) || 0;
-  const adv = Number(advanceOutstanding) || 0;
-  const defaultDeduction = Math.min(rem, adv);
-  const defaultAmount = Math.max(rem - defaultDeduction, 0);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -82,7 +88,7 @@ export function PaySalaryDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="pay-amount">{t.amount}</Label>
+              <Label htmlFor="pay-amount">{`${t.amount} (${currency})`}</Label>
               <Input
                 id="pay-amount"
                 name="amount"
@@ -90,7 +96,8 @@ export function PaySalaryDialog({
                 inputMode="decimal"
                 className="text-end tabular-nums"
                 autoComplete="off"
-                defaultValue={defaultAmount ? String(defaultAmount) : ""}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
               />
               {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
             </div>
@@ -111,7 +118,7 @@ export function PaySalaryDialog({
 
           <div className="space-y-2">
             <Label htmlFor="pay-account">{t.account}</Label>
-            <Select id="pay-account" name="accountId" defaultValue="">
+            <Select id="pay-account" name="accountId" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               <option value="">—</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -123,8 +130,17 @@ export function PaySalaryDialog({
 
           <div className="space-y-2">
             <Label htmlFor="pay-date">{t.date}</Label>
-            <Input id="pay-date" name="date" type="date" />
+            <Input id="pay-date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
+
+          <DealRateField
+            id="pay-rate"
+            currency={currency}
+            accountCurrency={accounts.find((a) => a.id === accountId)?.currency ?? currency}
+            amount={amount}
+            date={date}
+            error={err("rate")}
+          />
 
           <NoteField id="ps-note" />
 

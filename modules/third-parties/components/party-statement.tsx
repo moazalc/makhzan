@@ -1,3 +1,4 @@
+import { worthInMain } from "@/lib/main-money";
 import type { CreditDirection } from "@/lib/generated/prisma/client";
 import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import { SectionCard } from "@/components/layout/detail";
@@ -66,6 +67,7 @@ export function PartyStatementView({
   showLinks = false,
   showNotes = false,
   partyHref,
+  perMain,
   locale,
   calendar,
   dict,
@@ -76,6 +78,8 @@ export function PartyStatementView({
   showLinks?: boolean;
   /** Each row's note under its description. */
   showNotes?: boolean;
+  /** Today's rates, for what an old balance in another currency is worth now. */
+  perMain: Record<string, string | null>;
   /** This party's own route — the paperclip links back into its Documents tab. */
   partyHref?: string;
   locale: Locale;
@@ -106,7 +110,8 @@ export function PartyStatementView({
           showLinks={showLinks}
           showNotes={showNotes}
           partyHref={partyHref}
-          baseCurrency={statement.summary.baseCurrency}
+          mainCurrency={statement.summary.mainCurrency}
+          perMain={perMain[block.currency] ?? null}
           locale={locale}
           t={t}
         />
@@ -138,8 +143,8 @@ function IndicativeTotals({
   );
   if (currencies.size < 2) return null;
   const sides = [
-    { key: "RECEIVABLE" as const, positions: summary.receivable, base: summary.receivableBase },
-    { key: "PAYABLE" as const, positions: summary.payable, base: summary.payableBase },
+    { key: "RECEIVABLE" as const, positions: summary.receivable, main: summary.receivableMain },
+    { key: "PAYABLE" as const, positions: summary.payable, main: summary.payableMain },
   ].filter((side) => side.positions.length > 0);
 
   return (
@@ -151,7 +156,7 @@ function IndicativeTotals({
           </span>{" "}
           · {t.indicativeTotal}: ≈{" "}
           <span className="font-medium tabular-nums text-foreground">
-            {formatMoney(side.base, summary.baseCurrency, locale)}
+            {formatMoney(side.main, summary.mainCurrency, locale)}
           </span>
         </p>
       ))}
@@ -172,7 +177,8 @@ function StatementBlockCard({
   showLinks,
   showNotes,
   partyHref,
-  baseCurrency,
+  mainCurrency,
+  perMain,
   locale,
   t,
 }: {
@@ -182,15 +188,19 @@ function StatementBlockCard({
   showLinks: boolean;
   showNotes: boolean;
   partyHref?: string;
-  baseCurrency: string;
+  mainCurrency: string;
+  /** "1 main = N of this block's currency" today; null when unknown. */
+  perMain: string | null;
   locale: Locale;
   t: Dictionary["thirdParties"]["statement"];
 }) {
+  // A block already in the main currency has no rate and no second value.
+  const withRates = showRates && block.currency !== mainCurrency;
   const columns = statementColumns({
     currency: block.currency,
     direction: block.direction,
-    baseCurrency,
-    showRates,
+    mainCurrency,
+    showRates: withRates,
     showLinks,
     showNotes,
     partyHref,
@@ -200,8 +210,8 @@ function StatementBlockCard({
   // the END is what makes this survive columns being added on the LEFT — the
   // "Settled via" column lands there for exactly that reason, and this line
   // needed no change when it did.
-  const leadingSpan = columns.length - (showRates ? 5 : 3);
-  const trailingSpan = showRates ? 2 : 0;
+  const leadingSpan = columns.length - (withRates ? 5 : 3);
+  const trailingSpan = withRates ? 2 : 0;
 
   return (
     <SectionCard
@@ -233,6 +243,11 @@ function StatementBlockCard({
           <p className="text-xl font-semibold tabular-nums">
             <ClosingFigure block={block} locale={locale} />
           </p>
+          {block.currency !== mainCurrency && (
+            <p className="text-sm tabular-nums text-muted-foreground">
+              ≈ {formatMoney(worthInMain(block.closing.abs(), perMain), mainCurrency, locale)}
+            </p>
+          )}
         </div>
       }
     >
@@ -401,8 +416,8 @@ export function StatementSummaryCard({
   t: Dictionary["thirdParties"]["statement"];
 }) {
   const sides = [
-    { key: "RECEIVABLE" as const, positions: summary.receivable, base: summary.receivableBase },
-    { key: "PAYABLE" as const, positions: summary.payable, base: summary.payableBase },
+    { key: "RECEIVABLE" as const, positions: summary.receivable, main: summary.receivableMain },
+    { key: "PAYABLE" as const, positions: summary.payable, main: summary.payableMain },
   ].filter((side) => side.positions.length > 0);
 
   const asOf = formatDate(summary.asOf, { locale, calendar });
@@ -442,7 +457,7 @@ export function StatementSummaryCard({
             <p className="text-sm text-muted-foreground">
               {t.indicativeTotal}: ≈{" "}
               <span className="tabular-nums">
-                {formatMoney(side.base, summary.baseCurrency, locale)}
+                {formatMoney(side.main, summary.mainCurrency, locale)}
               </span>
             </p>
           </div>

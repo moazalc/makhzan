@@ -12,10 +12,8 @@ import { getBrandingPaths, getOrganizationName } from "@/modules/organization/se
 import { getSettings } from "@/modules/settings/service";
 import { getWhatsNew } from "@/modules/whats-new/service";
 import { WhatsNewToast } from "@/modules/whats-new/components/whats-new-toast";
-import { can } from "@/lib/rbac/access";
-import { getBaseCurrency } from "@/lib/fx";
-import { latestDailyRates, missingDailyRates } from "@/modules/money/daily";
-import { DailyRatePrompt } from "@/modules/money/components/daily-rate-prompt";
+import { shownRates } from "@/modules/money/shown-rates";
+import { RatesProvider } from "@/components/providers/rates-provider";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { fill } from "@/components/dashboard/format";
@@ -34,7 +32,7 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [theme, sidebarState, branding, org, settings, whatsNew, locale] = await Promise.all([
+  const [theme, sidebarState, branding, org, settings, whatsNew, locale, rates] = await Promise.all([
     getTheme(),
     getSidebarState(),
     // Ungated, like every other branding read (§6.3 finding 10): the shell is
@@ -46,11 +44,8 @@ export default async function AppLayout({
     getSettings(),
     getWhatsNew(),
     getLocale(),
+    shownRates(),
   ]);
-  // Only those who can enter a rate are asked for one.
-  const [dailyMissing, dailyLatest, baseCurrency] = can(user, "settings:manage")
-    ? await Promise.all([missingDailyRates(), latestDailyRates(), getBaseCurrency()])
-    : [null, null, null];
   // One toast however many updates were missed: the newest, or a count.
   const wn = (await getDictionary(locale)).whatsNew;
   const newest = whatsNew.unseen[0];
@@ -95,9 +90,6 @@ export default async function AppLayout({
           {announcement && (
             <WhatsNewToast {...announcement} seeLabel={wn.see} dismissLabel={wn.dismiss} />
           )}
-          {dailyMissing && dailyLatest && baseCurrency && (dailyMissing.cash || dailyMissing.bank) && (
-            <DailyRatePrompt missing={dailyMissing} latest={dailyLatest} baseCurrency={baseCurrency} />
-          )}
           <div className="flex min-h-0 flex-1 flex-col">
             <Topbar
               user={account}
@@ -112,7 +104,7 @@ export default async function AppLayout({
                   table would set `main`'s width and scroll the whole document
                   sideways instead of scrolling inside its own frame. */}
               <main className="min-w-0 flex-1 overflow-auto p-4 sm:p-6">
-                {children}
+                <RatesProvider rates={rates}>{children}</RatesProvider>
                 {/* Clears the fixed phone tab bar, which would otherwise cover
                     the last row of every page. A spacer rather than padding on
                     `main`: `sm:p-6` sits in a media query and would win over a

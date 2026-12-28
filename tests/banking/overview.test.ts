@@ -70,7 +70,13 @@ describe("accountFlowsThisMonth", () => {
   it("says an account that never moved never moved", async () => {
     const idle = await createAccount(account());
     const flows = await accountFlowsThisMonth([idle.id]);
-    expect(flows.get(idle.id)).toEqual({ inflow: dec(0), outflow: dec(0), lastAt: null });
+    expect(flows.get(idle.id)).toEqual({
+      inflow: dec(0),
+      outflow: dec(0),
+      inflowMain: dec(0),
+      outflowMain: dec(0),
+      lastAt: null,
+    });
   });
 });
 
@@ -116,7 +122,12 @@ describe("expense chips and totals", () => {
 
     const summary = await getExpenseSummary();
     expect(summary.counts).toEqual({ unpaid: 2, paid: 1 });
-    expect(summary.spentThisMonth).toEqual([{ currency: "LYD", total: "230" }]);
-    expect(summary.toPay).toEqual([{ currency: "LYD", total: "150" }]);
+    // One dollar total at the seeded 5 LYD per USD, and the dinars it is made of.
+    const plain = (t: typeof summary.toPay) => ({
+      main: t.main?.toString(),
+      lines: t.lines.map((l) => `${l.currency} ${l.total}`),
+    });
+    expect(plain(summary.spentThisMonth)).toEqual({ main: "46", lines: ["LYD 230"] });
+    expect(plain(summary.toPay)).toEqual({ main: "30", lines: ["LYD 150"] });
   });
 });

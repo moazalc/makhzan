@@ -422,8 +422,19 @@ async function load(db: ReconcileDb): Promise<Loaded> {
     // document date's rateMoment, among the rows that existed then (a later
     // correction or back-dated row was not there to read). Its group is the
     // movement alone (no source id), so the value is per movement.
-    if (m.sourceType === "MANUAL" && m.unitCost != null && (m.type === "PURCHASE_IN" || m.type === "INITIAL")) {
-      e.manualUnitUsd = handCostUsd(new Prisma.Decimal(m.unitCost), usdRateAt(cashRatesAsOf(m.createdAt), m.createdAt));
+    // The cost is typed in the main currency, so the stored figure is right when
+    // it agrees with its dinar twin at that rate; one that does not (or an older
+    // entry, typed in dinars) is judged from the dinars. An imported opening has
+    // no source type, and carries a main-currency cost only since they are typed.
+    const typedIn =
+      (m.sourceType === "MANUAL" && (m.type === "PURCHASE_IN" || m.type === "INITIAL")) ||
+      (m.sourceType == null && m.type === "INITIAL" && m.unitCostUsd != null);
+    if (typedIn && (m.unitCost != null || m.unitCostUsd != null)) {
+      const rate = usdRateAt(cashRatesAsOf(m.createdAt), m.createdAt);
+      const base = m.unitCost != null ? new Prisma.Decimal(m.unitCost) : null;
+      const usd = m.unitCostUsd != null ? new Prisma.Decimal(m.unitCostUsd) : null;
+      const agrees = usd != null && (rate ? base != null && usd.times(rate).toDecimalPlaces(2).equals(base) : base == null);
+      e.manualUnitUsd = agrees ? usd : handCostUsd(base, rate);
     }
   }
   for (const { productId, event } of groups.values()) push(productId, event);

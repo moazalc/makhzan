@@ -64,7 +64,7 @@ beforeEach(async () => {
 
 describe("USD backfill", () => {
   it("reproduces what the forward writes froze", async () => {
-    await usdFlow();
+    await usdFlow({ typedRates: false });
     const before = await snapshot();
     await wipeUsd();
 

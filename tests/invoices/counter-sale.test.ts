@@ -119,8 +119,7 @@ describe("counter sale", () => {
       const invoice = await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
-        currency: "LYD",
-        rateType: "CASH",
+        rate: "1",
         discountPct: "0",
         lines: [
           {
@@ -163,8 +162,7 @@ describe("counter sale", () => {
       await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
-        currency: "LYD",
-        rateType: "CASH",
+        rate: "1",
         discountPct: "0",
         lines: [
           {
@@ -200,8 +198,7 @@ describe("counter sale", () => {
       const invoice = await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
-        currency: "LYD",
-        rateType: "CASH",
+        rate: "1",
         discountPct: "0",
         walkInName: "أحمد",
         walkInPhone: "0912345678",
@@ -235,8 +232,7 @@ describe("counter sale", () => {
         sellAtCounter({
           warehouseId: setup.warehouseId,
           accountId: setup.accountId,
-          currency: "LYD",
-          rateType: "CASH",
+          rate: "1",
           discountPct: "0",
           lines: [
             {
@@ -268,8 +264,7 @@ describe("counter sale", () => {
       const invoice = await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
-        currency: "LYD",
-        rateType: "CASH",
+        rate: "1",
         discountPct: "0",
         lines: [
           {
@@ -300,9 +295,7 @@ describe("counter sale", () => {
       const invoice = await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId, // a LYD account
-        currency: "USD",
-        rateType: "CASH",
-        exchangeRate: "5",
+        rate: "5",
         discountPct: "0",
         lines: [
           {
@@ -347,8 +340,7 @@ describe("counter sale", () => {
       await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
-        currency: "LYD",
-        rateType: "CASH",
+        rate: "1",
         discountPct: "0",
         walkInName: "أحمد",
         walkInPhone: "091-234 5678",
@@ -381,8 +373,7 @@ describe("counter sale", () => {
       await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
-        currency: "LYD",
-        rateType: "CASH",
+        rate: "1",
         discountPct: "0",
         walkInName: "سالم",
         walkInPhone: "٠٩١٢٣٤٥٦٧٨",
@@ -426,8 +417,7 @@ describe("counter sale", () => {
       const sale = await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
-        currency: "LYD",
-        rateType: "CASH",
+        rate: "1",
         discountPct: "0",
         lines: [
           {
@@ -465,8 +455,7 @@ describe("counter sale", () => {
       const sale = await sellAtCounter({
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
-        currency: "LYD",
-        rateType: "CASH",
+        rate: "1",
         discountPct: "0",
         lines: [
           {

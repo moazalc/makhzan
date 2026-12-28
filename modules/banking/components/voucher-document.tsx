@@ -230,11 +230,11 @@ export function VoucherDocument({
           <span className="pad-box-v">{money(voucher.amount)}</span>
         </div>
 
-        {voucher.base && (
+        {voucher.main && (
           <p className="pad-fx">
             {t.padFx
-              .replace("{amount}", money(voucher.base.amount, voucher.base.currency))
-              .replace("{rate}", voucher.base.rate)}
+              .replace("{amount}", money(voucher.main.amount, voucher.main.currency))
+              .replace("{rate}", voucher.main.rate)}
           </p>
         )}
 

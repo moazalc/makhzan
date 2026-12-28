@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY_CODES } from "@/lib/currencies";
 
 // Validation for the application preferences form, shared by the Server Action
 // (authoritative) and the client form. Error messages are short CODES the UI
@@ -97,6 +98,8 @@ const ianaTimezone = z
   }, "INVALID_TIMEZONE");
 
 export const settingsInputSchema = z.object({
+  // Left out by a form that does not show them, which leaves them as they are.
+  otherCurrencies: z.array(z.enum(CURRENCY_CODES)).optional(),
   // documents
   fiscalYearStartMonth: z
     .string()
@@ -165,6 +168,7 @@ export function settingsFormToRaw(formData: FormData) {
   const box = (key: string) =>
     (formData.get(key) as string | null) ?? undefined;
   return {
+    otherCurrencies: formData.has("currenciesShown") ? formData.getAll("otherCurrencies") : undefined,
     fiscalYearStartMonth: str("fiscalYearStartMonth"),
     timezone: str("timezone"),
     weekStartDay: str("weekStartDay"),

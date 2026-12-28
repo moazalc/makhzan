@@ -1,4 +1,4 @@
-import type { CellContext, Column, ExportCellFormat } from "@/components/data-table/types";
+import type { DateContext, Column, ExportCellFormat } from "@/components/data-table/types";
 import type { Locale } from "@/lib/i18n/config";
 import { decimalToNumber } from "@/lib/format";
 import type { FieldFormat } from "@/lib/import/fields";
@@ -38,7 +38,7 @@ const FORMATS: Record<FieldFormat, ExportCellFormat> = {
 };
 
 type Value = string | number | boolean | Date | null;
-type Extract = (row: ProductExportRow, ctx: CellContext) => Value;
+type Extract = (row: ProductExportRow, ctx: DateContext) => Value;
 
 const BY_KEY = new Map(productImportFields.map((field) => [field.key, field]));
 
@@ -78,7 +78,7 @@ const EXTRACTORS: Record<string, Extract> = {
   currency: (row) => row.currency,
   sellPrice: (row) => number(row.sellPrice),
   retailPrice: (row) => number(row.retailPrice),
-  costPriceBase: (row) => number(row.costPriceBase),
+  costPriceUsd: (row) => number(row.costPriceUsd),
   bulkMarginPct: (row) => number(row.bulkMarginPct),
   retailMarginPct: (row) => number(row.retailMarginPct),
   taxRate: (row) => number(row.taxRate),

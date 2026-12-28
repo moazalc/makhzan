@@ -38,6 +38,8 @@ export type NavPage = {
    */
   icon?: LucideIcon;
   description?: LocalizedLabel;
+  /** Only for a company that uses another currency beside its main one. */
+  otherCurrency?: boolean;
   /** Hide from the hub grid (create/sub routes that a section card already covers). */
   hubHidden?: boolean;
 };
@@ -98,14 +100,15 @@ export const modules: ModuleNav[] = [
 
 /**
  * Permission-filtered modules for the current user. Pass-through until RBAC is
- * wired — `can` defaults to allow-all.
+ * wired — `can` defaults to allow-all. `manyCurrencies` false drops the pages
+ * that only mean something with a second currency.
  */
-export function visibleModules(can: (key: string) => boolean = () => true) {
+export function visibleModules(can: (key: string) => boolean = () => true, manyCurrencies = true) {
   return modules
     .filter((m) => !m.permission || can(m.permission))
     .map((m) => ({
       ...m,
-      pages: m.pages.filter((p) => !p.permission || can(p.permission)),
+      pages: m.pages.filter((p) => (!p.permission || can(p.permission)) && (manyCurrencies || !p.otherCurrency)),
     }));
 }
 

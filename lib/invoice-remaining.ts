@@ -131,7 +131,8 @@ export type DiscountedInvoiceLike = {
  * over the goods still held. Return half first and discount the rest by 50,
  * and the other half returns at 450, which leaves the invoice at exactly zero.
  * (A validated return's `total` is already net of its share, so total + share
- * is the goods' value at the invoice's prices.)
+ * is the goods' value at the invoice's prices.) Cash rounded UP at the counter
+ * is a negative discount, and is given back the same way.
  */
 export function discountShareOf(value: Prisma.Decimal, invoice: DiscountedInvoiceLike): Prisma.Decimal {
   const prior = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
@@ -139,6 +140,6 @@ export function discountShareOf(value: Prisma.Decimal, invoice: DiscountedInvoic
   const givenBack = prior.reduce((sum, c) => sum.plus(c.lateDiscount), ZERO);
   const left = invoice.lateDiscount.minus(givenBack);
   const held = invoice.total.minus(returnedValue);
-  if (left.lessThanOrEqualTo(0) || held.lessThanOrEqualTo(0) || value.lessThanOrEqualTo(0)) return ZERO;
+  if (left.isZero() || held.lessThanOrEqualTo(0) || value.lessThanOrEqualTo(0)) return ZERO;
   return Prisma.Decimal.min(value, value.times(left).dividedBy(held)).toDecimalPlaces(2);
 }

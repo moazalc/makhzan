@@ -7,7 +7,6 @@ import { CURRENCY_CODES } from "@/lib/currencies";
 import { decimalToString } from "@/lib/format";
 import { MEASURE_CURRENCY, measureRate, rateMoment } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
-import { businessDayStart } from "@/lib/reports/period";
 
 // ---------------------------------------------------------------------------
 // The FX chokepoint (spec §3.5.5).
@@ -69,6 +68,21 @@ export const getBaseCurrency = cache(async (): Promise<Currency> => {
   return (await getSettings()).baseCurrency;
 });
 
+/**
+ * The currency the company measures itself in: every cost, price, total and
+ * report. Still fixed (`MEASURE_CURRENCY`); it becomes a setting later, which is
+ * why screens ask for it here instead of naming a currency.
+ */
+export async function getMainCurrency(): Promise<Currency> {
+  return MEASURE_CURRENCY;
+}
+
+/** The main currency, then every other the company uses. */
+export async function getCurrencies(): Promise<[Currency, ...Currency[]]> {
+  const [main, { otherCurrencies }] = await Promise.all([getMainCurrency(), getSettings()]);
+  return [main, ...otherCurrencies.filter((c) => c !== main)];
+}
+
 /** Reads work on the global client or inside a transaction. */
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -114,50 +128,6 @@ export async function rateRowOn(
 }
 
 /**
- * Today's USD bank rate (مصرف): the latest uncorrected BANK row effective since
- * the business day began, or null. Yesterday's rate is deliberately not
- * "today's": a transfer is refused until today's is entered.
- */
-export async function todaysBankRate(
-  db: Db = prisma,
-  now: Date = new Date(),
-): Promise<Prisma.Decimal | null> {
-  return bankRateForDay(db, now, now);
-}
-
-/**
- * The USD bank rate for a payment dated `on`: the latest uncorrected BANK row
- * entered on `on`'s business day, and not after `now`. Null when that day has
- * none — a bank rate never carries over from an earlier day.
- *
- * Why a whole day rather than "at or before `on`": a payment's date comes from
- * a date picker as UTC midnight (02:00 in Tripoli), so a rate typed in at 09:00
- * the same day would otherwise be missed.
- */
-export async function bankRateForDay(
-  db: Db = prisma,
-  on: Date,
-  now: Date = new Date(),
-): Promise<Prisma.Decimal | null> {
-  const { timezone } = await getSettings();
-  const start = businessDayStart(on, timezone);
-  // 36h lands safely inside the next day whatever the DST shift, and its own
-  // start is the end of this one.
-  const nextStart = businessDayStart(new Date(start.getTime() + 36 * 3_600_000), timezone);
-  const row = await db.exchangeRate.findFirst({
-    where: {
-      currency: "USD",
-      type: "BANK",
-      effectiveFrom: { gte: start, lt: nextStart, lte: now },
-      correctedBy: { is: null },
-    },
-    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
-    select: { rateToBase: true },
-  });
-  return row?.rateToBase ?? null;
-}
-
-/**
  * The rate a row dated `date` measures its base value into USD at
  * (`lib/measure.ts`): its own `exchangeRate` when the row is in USD, else the
  * table USD rate then. Null when no USD rate is on file — a missing measurement
@@ -195,7 +165,7 @@ export async function rateOn(
 /**
  * Units of `currency` per USD on `date`, from the cash rates, to 6 places:
  * rate(USD) / rate(currency). USD is 1. Null when either rate is missing.
- * Never the bank rate. (Books: manual entries and the month-end revaluation.)
+ * Never the bank rate.
  */
 export async function perUsdRateOn(
   currency: Currency,
@@ -243,41 +213,15 @@ export async function rateOnOrNull(
 }
 
 /**
- * Today's rate, or null when there isn't one — for a form that wants to prefill
- * if it can and leave the field empty (for the user to type) if it can't.
- * Service code should use `rateOn`/`currentRate` and let the error propagate.
+ * Today's rates the way people say them: this many of each currency to one of
+ * the main currency. Null where either side has no rate on file.
  */
-export async function currentRateOrNull(
-  currency: Currency,
-  db: Db = prisma,
-): Promise<Prisma.Decimal | null> {
-  try {
-    return await currentRate(currency, db);
-  } catch (error) {
-    if (error instanceof FxError && error.code === "NO_RATE") return null;
-    throw error;
-  }
-}
-
-/**
- * Today's rate for every currency, keyed by code — what a form needs to prefill
- * a rate field and to derive a cross rate between two non-base currencies.
- * Null where no rate is on file, which the field surfaces rather than hides.
- *
- * Ungated, like `getBaseCurrency`: it is the same FX fact for everyone, and the
- * module query that calls it does the permission check. That is what lets the
- * banking transfer screen and the invoice payment dialog share one answer
- * instead of each growing its own.
- */
-export async function dailyRates(db: Db = prisma): Promise<Record<string, string | null>> {
-  const base = await getBaseCurrency();
+export async function perUsdRates(db: Db = prisma): Promise<Record<string, string | null>> {
+  const now = new Date();
   const entries = await Promise.all(
-    CURRENCY_CODES.map(async (code) => {
-      if (code === base) return [code, "1"] as const;
-      return [code, decimalToString(await currentRateOrNull(code, db))] as const;
-    }),
+    CURRENCY_CODES.map(async (code) => [code, (await perUsdRateOn(code, now, db))?.toString() ?? null] as const),
   );
-  return Object.fromEntries(entries.map(([code, rate]) => [code, rate || null]));
+  return Object.fromEntries(entries);
 }
 
 /** Pure. amount × rate, rounded to money precision. */

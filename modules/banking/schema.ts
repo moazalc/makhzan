@@ -76,7 +76,10 @@ export const transferInputSchema = z
     fromAccountId: z.string().min(1, { message: "REQUIRED" }),
     toAccountId: z.string().min(1, { message: "REQUIRED" }),
     fromAmount: money,
-    rate: rateOptional, // required by the service when currencies differ
+    /** What arrived, when the two accounts differ in currency: an exchange. */
+    toAmount: moneyOptional,
+    /** Instead of `toAmount`, for a caller that knows the rate. */
+    rate: rateOptional,
     date: text.optional(),
     note: text.optional(),
     /** The bank's reference (or SWIFT) for the transfer, on both legs. */
@@ -146,15 +149,16 @@ export const expenseInputSchema = z.object({
   categoryId: z.string().min(1, { message: "REQUIRED" }),
   accountId: z.string().min(1, { message: "REQUIRED" }),
   amount: money,
+  /** One rate, "1 of its own currency = ?" (lib/deal-rate.ts). */
+  rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
 });
 export type ExpenseInput = z.infer<typeof expenseInputSchema>;
 
 // A payment against an expense. `accountId` overrides the expense's account.
-// `rate` (expense currency → account currency) is required by the service only
-// when paying from a different-currency account; `amount` is always in the
-// expense's currency.
+// `amount` is always in the expense's currency; `rate` is the payment's one rate
+// (lib/deal-rate.ts).
 export const expensePaymentInputSchema = z.object({
   amount: money,
   accountId: text.optional(),
@@ -193,6 +197,8 @@ export const advanceInputSchema = z.object({
   employeeId: z.string().min(1, { message: "REQUIRED" }),
   amount: money,
   accountId: z.string().min(1, { message: "REQUIRED" }),
+  /** One rate, "1 of its own currency = ?" (lib/deal-rate.ts). */
+  rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
 });
@@ -210,6 +216,8 @@ export const payslipInputSchema = z.object({
     .trim()
     .regex(/^\d{4}-\d{2}$/, { message: "INVALID_PERIOD" }),
   grossSalary: moneyOptional, // defaults to the employee's baseSalary
+  /** One rate, "1 of its own currency = ?" (lib/deal-rate.ts). */
+  rate: rateOptional,
   note: text.optional(),
 });
 export type PayslipInput = z.infer<typeof payslipInputSchema>;
@@ -220,6 +228,8 @@ export const salaryPaymentInputSchema = z.object({
   amount: moneyOptional,
   advanceDeduction: moneyOptional,
   accountId: text.optional(),
+  /** One rate, "1 of its own currency = ?" (lib/deal-rate.ts). */
+  rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
 });
@@ -233,6 +243,8 @@ export const loanInputSchema = z.object({
   currency,
   principal: money,
   accountId: text.optional(), // optional cash leg
+  /** One rate, "1 of its own currency = ?" (lib/deal-rate.ts). */
+  rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
 });
@@ -241,6 +253,8 @@ export type LoanInput = z.infer<typeof loanInputSchema>;
 export const loanRepaymentInputSchema = z.object({
   amount: money,
   accountId: text.optional(),
+  /** One rate, "1 of its own currency = ?" (lib/deal-rate.ts). */
+  rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
 });
@@ -284,6 +298,7 @@ export function transferFormToRaw(fd: FormData) {
     fromAccountId: str(fd, "fromAccountId"),
     toAccountId: str(fd, "toAccountId"),
     fromAmount: str(fd, "fromAmount"),
+    toAmount: str(fd, "toAmount"),
     rate: str(fd, "rate"),
     date: str(fd, "date"),
     note: str(fd, "note"),
@@ -320,6 +335,7 @@ export function expenseFormToRaw(fd: FormData) {
     accountId: str(fd, "accountId"),
     amount: str(fd, "amount"),
     date: str(fd, "date"),
+    rate: str(fd, "rate"),
     note: str(fd, "note"),
   };
 }
@@ -354,6 +370,7 @@ export function advanceFormToRaw(fd: FormData) {
     amount: str(fd, "amount"),
     accountId: str(fd, "accountId"),
     date: str(fd, "date"),
+    rate: str(fd, "rate"),
     note: str(fd, "note"),
   };
 }
@@ -363,6 +380,7 @@ export function payslipFormToRaw(fd: FormData) {
     employeeId: str(fd, "employeeId"),
     period: str(fd, "period"),
     grossSalary: str(fd, "grossSalary"),
+    rate: str(fd, "rate"),
     note: str(fd, "note"),
   };
 }
@@ -373,6 +391,7 @@ export function salaryPaymentFormToRaw(fd: FormData) {
     advanceDeduction: str(fd, "advanceDeduction"),
     accountId: str(fd, "accountId"),
     date: str(fd, "date"),
+    rate: str(fd, "rate"),
     note: str(fd, "note"),
   };
 }
@@ -385,6 +404,7 @@ export function loanFormToRaw(fd: FormData) {
     principal: str(fd, "principal"),
     accountId: str(fd, "accountId"),
     date: str(fd, "date"),
+    rate: str(fd, "rate"),
     note: str(fd, "note"),
   };
 }
@@ -394,6 +414,7 @@ export function loanRepaymentFormToRaw(fd: FormData) {
     amount: str(fd, "amount"),
     accountId: str(fd, "accountId"),
     date: str(fd, "date"),
+    rate: str(fd, "rate"),
     note: str(fd, "note"),
   };
 }
@@ -426,6 +447,8 @@ const acknowledgement = z
 const manualBase = {
   accountId: z.string().min(1, { message: "REQUIRED" }),
   amount: money,
+  /** One rate, "1 of its own currency = ?" (lib/deal-rate.ts). */
+  rate: rateOptional,
   date: text.optional(),
   // The other side's reference for this movement. Free text and optional by
   // design: it is transcribed from whatever paper is in front of the user, and
@@ -446,6 +469,8 @@ export const manualTxnInputSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("RECEIVE"),
     counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+    /** The debt's currency, which `amount` is in. The account's when omitted. */
+    debtCurrency: currency.optional(),
     acceptCredit: acknowledgement,
     ...manualBase,
   }),
@@ -453,6 +478,8 @@ export const manualTxnInputSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("PAY"),
     counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+    /** The debt's currency, which `amount` is in. The account's when omitted. */
+    debtCurrency: currency.optional(),
     acceptCredit: acknowledgement,
     ...manualBase,
   }),
@@ -479,6 +506,8 @@ export function manualTxnFormToRaw(formData: FormData) {
     counterpartyId: formData.get("counterpartyId"),
     sign: formData.get("sign"),
     amount: formData.get("amount"),
+    rate: formData.get("rate") ?? undefined,
+    debtCurrency: formData.get("debtCurrency") ?? undefined,
     reason: formData.get("reason"),
     date: formData.get("date"),
     externalRef: formData.get("externalRef"),

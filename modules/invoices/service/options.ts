@@ -1,9 +1,9 @@
+import { worthAtDocument } from "@/lib/main-money";
 import "server-only";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
-import { dailyRates, todaysBankRate } from "@/lib/fx";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
 import {
   getAvailabilityFor,
@@ -94,13 +94,12 @@ export type SellableProductRow = {
   retailPrice: string; // per-piece (falls back to sell/bulk if unset)
   sellPrice: string; // bulk / wholesale
   /**
-   * Moving-average cost, in BASE currency. The PO picker converts it into the
-   * document's currency at the document's own rate before it reaches a line —
-   * pasting a dinar cost into a USD unit-price field is precisely the mistake
-   * Phase 3.5 exists to prevent, and a missing rate shows as "—" rather than
-   * quietly converting at 1.
+   * Moving-average cost, in USD; "" when unknown. The builders restate it in
+   * the document's currency (`mainCostIn`). Never the dinar cost: that is frozen
+   * at old rates, so restating it at today's gives a wrong cost once the dinar
+   * has moved ($100 bought at 5 came back as $71 at 7).
    */
-  costPriceBase: string;
+  costPriceUsd: string;
   taxRate: string;
   onHand: string;
   reserved: string;
@@ -167,7 +166,7 @@ export async function searchSellableProducts(params: {
         carName: true,
         retailPrice: true,
         sellPrice: true,
-        costPriceBase: true,
+        costPriceUsd: true,
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
@@ -192,10 +191,10 @@ export async function searchSellableProducts(params: {
       alternativeNumber: p.alternativeNumber,
       carName: p.carName,
       manufacturer: p.manufacturer?.name ?? null,
-      currency: p.currency ?? "LYD",
+      currency: p.currency,
       retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
       sellPrice: decimalToString(p.sellPrice ?? ZERO),
-      costPriceBase: decimalToString(p.costPriceBase ?? ZERO),
+      costPriceUsd: decimalToString(p.costPriceUsd),
       taxRate: decimalToString(p.taxRate ?? ZERO),
       onHand: stock.onHand,
       reserved: stock.reserved,
@@ -410,25 +409,6 @@ export async function listPaymentAccounts(currency: Currency) {
   ];
 }
 
-/**
- * Today's rate for every currency, keyed by code — what a form needs to prefill
- * a rate field and to derive a cross rate between two non-base currencies.
- * Null where no rate is on file, which the field surfaces rather than hides.
- */
-export async function listDailyRates(): Promise<Record<string, string | null>> {
-  await enforce("invoices:read");
-  return dailyRates();
-}
-
-/**
- * Today's USD bank rate (مصرف), or null when none is entered today — what the
- * payment forms show a transfer at, and why they disable it when missing.
- */
-export async function listDailyBankRate(): Promise<string | null> {
-  await enforce("invoices:read");
-  return decimalToString(await todaysBankRate()) || null;
-}
-
 // Every active account, for the multi-invoice payment screen. The currency isn't
 // known until the party's invoices load, so the filtering happens on the client
 // against `currency` here rather than in the query (see listPaymentAccounts,
@@ -456,6 +436,8 @@ export type OpenInvoiceRow = {
   total: string;
   paid: string;
   remaining: string;
+  /** `remaining` in the main currency at the invoice's own rate; null when unknown. */
+  remainingMain: string | null;
 };
 
 export async function listOpenInvoices(
@@ -482,6 +464,8 @@ export async function listOpenInvoices(
       total: true,
       paidAmount: true,
       lateDiscount: true,
+      exchangeRate: true,
+      usdRate: true,
       date: true,
       dueDate: true,
       creditNotes: { select: { status: true, total: true, refundedAmount: true } },
@@ -500,6 +484,7 @@ export async function listOpenInvoices(
         paid: decimalToString(r.paidAmount),
         // What's genuinely still collectable: credit notes come off the top.
         remaining: decimalToString(money(invoiceRemaining(r))),
+        remainingMain: worthAtDocument(invoiceRemaining(r), r)?.toString() ?? null,
       };
     })
     .filter((r) => Number(r.remaining) > 0);

@@ -5,6 +5,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { viewerChecker } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { groupPages } from "@/lib/navigation";
+import { getCurrencies } from "@/lib/fx";
 import { settingsNav } from "@/modules/settings/nav";
 import {
   Card,
@@ -26,9 +27,12 @@ export default async function SettingsPage() {
   const dict = await getDictionary(locale);
   const can = viewerChecker(await getCurrentUser());
 
+  const manyCurrencies = (await getCurrencies()).length > 1;
+
   const sections = groupPages(
     settingsNav.pages.filter(
-      (page) => !page.hubHidden && (!page.permission || can(page.permission)),
+      (page) =>
+        !page.hubHidden && (!page.permission || can(page.permission)) && (manyCurrencies || !page.otherCurrency),
     ),
   );
 

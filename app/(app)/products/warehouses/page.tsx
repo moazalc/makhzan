@@ -8,7 +8,7 @@ import { DataTable } from "@/components/data-table/data-table";
 import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getWarehouseListFigures, getWarehouses } from "@/modules/warehouses/queries";
-import { MEASURE_CURRENCY } from "@/lib/measure";
+import { getMainCurrency } from "@/lib/fx";
 import { WAREHOUSE_SORTABLE } from "@/modules/warehouses/service";
 import { warehouseColumns } from "@/modules/warehouses/columns";
 import { warehouseFilters } from "@/modules/warehouses/filters";
@@ -43,10 +43,11 @@ export default async function WarehousesPage({
   const figures = can(user, "stock:read")
     ? await getWarehouseListFigures(rows.map((r) => r.id))
     : null;
+  const mainCurrency = await getMainCurrency();
   const listRows = rows.map((row) => ({
     ...row,
     figures: figures?.get(row.id) ?? null,
-    measureCurrency: MEASURE_CURRENCY,
+    measureCurrency: mainCurrency,
   }));
 
   const locale = await getLocale();

@@ -1,4 +1,5 @@
 import "server-only";
+import { perUsdRateOn } from "@/lib/fx";
 import { Prisma, type ProductNature, type BoxType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -229,12 +230,13 @@ export async function peekNextProductRef(): Promise<string> {
 export async function createProduct(input: ProductInput) {
   await enforce("products:create");
   const user = await getCurrentUser();
+  const perMain = await perUsdRateOn(input.currency, new Date());
   return prisma.$transaction(async (tx) => {
     const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "product");
     const product = await tx.product.create({
       data: {
         ref,
-        ...toData(input),
+        ...toData(input, perMain),
         ...(input.manufacturerId
           ? { manufacturer: { connect: { id: input.manufacturerId } } }
           : {}),
@@ -245,12 +247,12 @@ export async function createProduct(input: ProductInput) {
         },
       },
     });
-    // A typed cost is a change from "none": record it in USD (same transaction).
-    if (input.costPriceBase != null) {
+    // A typed cost is a change from "none": record it (same transaction).
+    if (input.costPriceUsd != null) {
       await recordHandCost(
         tx,
         product.id,
-        new Prisma.Decimal(input.costPriceBase).toDecimalPlaces(2),
+        new Prisma.Decimal(input.costPriceUsd).toDecimalPlaces(6),
         "FORM",
         user?.id ?? null,
       );
@@ -262,13 +264,14 @@ export async function createProduct(input: ProductInput) {
 export async function updateProduct(id: string, input: ProductInput) {
   await enforce("products:update");
   const user = await getCurrentUser();
+  const perMain = await perUsdRateOn(input.currency, new Date());
   return prisma.$transaction(async (tx) => {
-    const before = await tx.product.findUnique({ where: { id }, select: { costPriceBase: true, costPriceUsd: true } });
+    const before = await tx.product.findUnique({ where: { id }, select: { costPriceUsd: true } });
     const product = await tx.product.update({
       where: { id },
       data: {
         ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
-        ...toData(input, before?.costPriceUsd ?? null),
+        ...toData(input, perMain),
         manufacturer: input.manufacturerId
           ? { connect: { id: input.manufacturerId } }
           : { disconnect: true },
@@ -281,12 +284,12 @@ export async function updateProduct(id: string, input: ProductInput) {
         },
       },
     });
-    // Only an actual change to the typed cost is recorded (70 vs "70.00" is none).
+    // Only an actual change to the typed cost is recorded (10 vs "10.00" is none).
     const next =
-      input.costPriceBase != null
-        ? new Prisma.Decimal(input.costPriceBase).toDecimalPlaces(2)
+      input.costPriceUsd != null
+        ? new Prisma.Decimal(input.costPriceUsd).toDecimalPlaces(6)
         : null;
-    const prev = before?.costPriceBase ?? null;
+    const prev = before?.costPriceUsd ?? null;
     const changed = next == null || prev == null ? next !== prev : !next.equals(prev);
     if (changed) await recordHandCost(tx, id, next, "FORM", user?.id ?? null);
     return product;
@@ -317,18 +320,16 @@ export async function restoreProduct(id: string) {
 // the point: the import inherits the price/margin reconciliation rather than
 // reimplementing it, which is what keeps `reconcileMargin` defined once.
 //
-// `costPriceUsd` is the product's stored USD cost. A product listed in USD has
-// dollar prices, so its margins reconcile against that cost; one listed in any
-// other currency reconciles against the typed base cost as before. With no USD
-// cost known yet (a new product, an import) a USD-listed product's submitted
-// margin simply stands.
-export function toData(input: ProductInput, costPriceUsd: Prisma.Decimal | null = null) {
+// `perMain` is today's rate for the list currency ("1 main = N"). The cost is
+// typed in the main currency, so a product listed in another one reconciles
+// against that cost restated; with no rate, the submitted margin stands.
+//
+// The cost itself is not in the row: `recordHandCosts` writes it.
+export function toData(input: ProductInput, perMain: Prisma.Decimal | null) {
   const cost =
-    input.currency === "USD"
-      ? costPriceUsd
-      : input.costPriceBase != null
-        ? new Prisma.Decimal(input.costPriceBase)
-        : null;
+    input.costPriceUsd != null && perMain != null
+      ? new Prisma.Decimal(input.costPriceUsd).times(perMain)
+      : null;
   const price = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);
   const pct = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);
   return {
@@ -350,7 +351,6 @@ export function toData(input: ProductInput, costPriceUsd: Prisma.Decimal | null 
     currency: input.currency,
     sellPrice: input.sellPrice ?? null,
     retailPrice: input.retailPrice ?? null,
-    costPriceBase: input.costPriceBase ?? null,
     bulkMarginPct: reconcileMargin(cost, price(input.sellPrice), pct(input.bulkMarginPct), input.currency),
     retailMarginPct: reconcileMargin(cost, price(input.retailPrice), pct(input.retailMarginPct), input.currency),
     priceLocked: input.priceLocked,

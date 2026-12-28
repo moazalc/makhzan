@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney, decimalToNumber } from "@/lib/format";
+import { worthAtDocument } from "@/lib/main-money";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { PayslipRow } from "./service";
@@ -54,8 +56,8 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
       id: "gross",
       header: header("gross"),
       align: "end",
-      cell: (row, { locale }) => (
-        <span className="tabular-nums">{formatMoney(row.grossSalary, row.currency, locale)}</span>
+      cell: (row, ctx) => (
+        <MoneyPair amount={row.grossSalary} currency={row.currency} main={row.grossSalaryUsd} ctx={ctx} />
       ),
       exportValue: (row) => decimalToNumber(row.grossSalary),
       exportFormat: "money",
@@ -64,12 +66,16 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
       id: "remaining",
       header: header("remaining"),
       align: "end",
-      cell: (row, { locale }) => {
+      cell: (row, ctx) => {
         const remaining = row.grossSalary.minus(row.paidAmount).minus(row.advanceDeducted);
         return (
-          <span className="tabular-nums font-medium">
-            {formatMoney(remaining, row.currency, locale)}
-          </span>
+          <MoneyPair
+            amount={remaining}
+            currency={row.currency}
+            main={worthAtDocument(remaining, row)}
+            ctx={ctx}
+            className="font-medium"
+          />
         );
       },
       exportValue: (row) =>

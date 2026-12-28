@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CURRENCY_CODES, DEFAULT_CURRENCY } from "@/lib/currencies";
+import { CURRENCY_CODES } from "@/lib/currencies";
 
 // Single source of truth for product validation, imported by the Server Action
 // (authoritative) and available to the client form. Error messages are short
@@ -75,7 +75,7 @@ export const productInputSchema = z
     currency: z.enum(CURRENCY_CODES),
     sellPrice: numeric,
     retailPrice: numeric,
-    costPriceBase: numeric,
+    costPriceUsd: numeric,
     // Margins may be negative (clearing stock under cost) and may exceed 100
     // (a markup OVER cost, not a share of the price), so they cannot reuse the
     // `numeric` used for money.
@@ -136,10 +136,10 @@ export function productFormToRaw(formData: FormData) {
     nature: str("nature"),
     manufacturerId: str("manufacturerId"),
     country: str("country"),
-    currency: str("currency") || DEFAULT_CURRENCY,
+    currency: str("currency"),
     sellPrice: str("sellPrice"),
     retailPrice: str("retailPrice"),
-    costPriceBase: str("costPriceBase"),
+    costPriceUsd: str("costPriceUsd"),
     bulkMarginPct: str("bulkMarginPct"),
     retailMarginPct: str("retailMarginPct"),
     priceLocked: formData.get("priceLocked") === "on",

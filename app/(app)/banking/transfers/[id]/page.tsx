@@ -1,10 +1,12 @@
+import { quoteRate } from "@/lib/cross-rate";
+import { getCellContext } from "@/components/data-table/context";
+import { MoneyPair } from "@/components/ui/money-pair";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import { getTransferById, getSourceTransactions } from "@/modules/banking/queries";
 import { TransferReverseButton } from "@/modules/banking/components/transfer-reverse-button";
 import { LedgerHistory } from "@/modules/banking/components/ledger-history";
@@ -32,7 +34,8 @@ export default async function TransferDetailPage({
   const user = await getCurrentUser();
   const canReverse = can(user, "banking:transfer");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
 
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
@@ -50,6 +53,9 @@ export default async function TransferDetailPage({
   const errorMsg = error
     ? (dict.banking.errors as Record<string, string>)[error as string] ?? (error as string)
     : undefined;
+
+  const worth = (type: "TRANSFER_OUT" | "TRANSFER_IN") =>
+    transfer.transactions.find((l) => l.type === type)?.amountDeltaUsd?.abs() ?? null;
 
   return (
     <Page>
@@ -84,18 +90,43 @@ export default async function TransferDetailPage({
         <SummaryItem
           label={td.out}
           tone="danger"
-          value={`−${formatMoney(transfer.fromAmount, transfer.fromAccount.currency, locale)}`}
+          value={
+            <MoneyPair
+              amount={transfer.fromAmount}
+              currency={transfer.fromAccount.currency}
+              main={worth("TRANSFER_OUT")}
+              ctx={ctx}
+              lead="own"
+              sign="−"
+            />
+          }
         />
         <SummaryItem
           label={td.in}
           tone="success"
-          value={`+${formatMoney(transfer.toAmount, transfer.toAccount.currency, locale)}`}
+          value={
+            <MoneyPair
+              amount={transfer.toAmount}
+              currency={transfer.toAccount.currency}
+              main={worth("TRANSFER_IN")}
+              ctx={ctx}
+              lead="own"
+              sign="+"
+            />
+          }
         />
         {crossCurrency && (
           <SummaryItem
             label={t.rate}
             tone="muted"
-            value={formatNumber(transfer.rate, locale, { maximumFractionDigits: 8 })}
+            value={
+              <bdi dir="ltr">{quoteRate(
+                transfer.fromAccount.currency,
+                transfer.toAccount.currency,
+                Number(transfer.toAmount) / Number(transfer.fromAmount),
+                locale,
+              )}</bdi>
+            }
           />
         )}
         <SummaryItem label={t.date} value={dateFmt} tone="muted" />
@@ -130,7 +161,7 @@ export default async function TransferDetailPage({
 
       {transfer.note && <p className="text-sm text-muted-foreground">{transfer.note}</p>}
 
-      <LedgerHistory rows={ledger} locale={locale} calendar={calendar} />
+      <LedgerHistory rows={ledger} ctx={ctx} />
     </Page>
   );
 }

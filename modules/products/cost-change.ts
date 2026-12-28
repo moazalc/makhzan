@@ -1,25 +1,26 @@
 import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { CostChangeSource } from "@/lib/generated/prisma/enums";
-import { handCostUsd } from "@/lib/cost-usd";
-import { MEASURE_CURRENCY, rateRowOn } from "@/lib/fx";
+import { MEASURE_CURRENCY, rateRowOn, toBase } from "@/lib/fx";
 
+type HandCostSource = Extract<CostChangeSource, "FORM" | "IMPORT">;
 
 /**
- * A cost typed by hand (product form, edit, import): writes the
- * ProductCostChange row and sets Product.costPriceUsd. The conversion uses the
- * CASH rate now (rateRowOn default); no rate on file leaves the USD cost null.
+ * A cost typed by hand (product form, edit, import), in the main currency:
+ * writes the ProductCostChange row and both product cost columns. The dinar
+ * figure is derived at the CASH rate now (rateRowOn default) and stays empty
+ * with no rate on file; the typed figure is always kept as it is.
  * Callers invoke it only when the typed cost actually changed, inside the same
  * transaction as the product write.
  */
 export async function recordHandCost(
   tx: Prisma.TransactionClient,
   productId: string,
-  costBase: Prisma.Decimal | null,
-  source: Extract<CostChangeSource, "FORM" | "IMPORT">,
+  costUsd: Prisma.Decimal | null,
+  source: HandCostSource,
   userId: string | null,
 ): Promise<void> {
-  await recordHandCosts(tx, [{ productId, costBase }], source, userId);
+  await recordHandCosts(tx, [{ productId, costUsd }], source, userId);
 }
 
 /**
@@ -29,23 +30,27 @@ export async function recordHandCost(
  */
 export async function recordHandCosts(
   tx: Prisma.TransactionClient,
-  entries: { productId: string; costBase: Prisma.Decimal | null }[],
-  source: Extract<CostChangeSource, "FORM" | "IMPORT">,
+  entries: { productId: string; costUsd: Prisma.Decimal | null }[],
+  source: HandCostSource,
   userId: string | null,
 ): Promise<void> {
   if (entries.length === 0) return;
   const rate = (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null;
   const rows = entries.map((e) => ({
     productId: e.productId,
-    costBase: e.costBase,
-    usdRate: e.costBase == null ? null : rate,
-    costUsd: handCostUsd(e.costBase, rate),
+    costUsd: e.costUsd,
+    usdRate: e.costUsd == null ? null : rate,
+    costBase: e.costUsd == null || rate == null ? null : toBase(e.costUsd, rate),
   }));
   await tx.productCostChange.createMany({ data: rows.map((r) => ({ ...r, source, userId })) });
 
   // One statement whatever the number of distinct costs.
   await tx.$executeRaw`
-    UPDATE "Product" p SET "costPriceUsd" = v."cost"
-    FROM unnest(${rows.map((r) => r.productId)}::text[], ${rows.map((r) => r.costUsd?.toFixed(6) ?? null)}::numeric[]) AS v("id", "cost")
+    UPDATE "Product" p SET "costPriceUsd" = v."usd", "costPriceBase" = v."base"
+    FROM unnest(
+      ${rows.map((r) => r.productId)}::text[],
+      ${rows.map((r) => r.costUsd?.toFixed(6) ?? null)}::numeric[],
+      ${rows.map((r) => r.costBase?.toFixed(2) ?? null)}::numeric[]
+    ) AS v("id", "usd", "base")
     WHERE p."id" = v."id"`;
 }

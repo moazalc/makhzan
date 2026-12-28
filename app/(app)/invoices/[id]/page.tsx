@@ -1,7 +1,10 @@
+import { MoneyPair, moneyText } from "@/components/ui/money-pair";
+import { worthAtDocument } from "@/lib/main-money";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { getCellContext } from "@/components/data-table/context";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText, MoreHorizontal, Pencil, Printer, Truck, Undo2 } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -10,8 +13,6 @@ import {
   getCreditNoteRefunds,
   getInvoiceDetailById,
   getPaymentAccounts,
-  getDailyRates,
-  getDailyBankRate,
   getRefundableForCreditNote,
   getRefundFloorForCreditNote,
   getWarehouseStockForProducts,
@@ -38,9 +39,8 @@ import { returnStatus } from "@/modules/invoices/credit-note-status";
 import { settlementRows } from "@/modules/invoices/settlements";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
 import { InvoiceSettlements } from "@/modules/invoices/components/invoice-settlements";
-import { SettlementRatesToggle } from "@/modules/invoices/components/settlement-rates-toggle";
-import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
-import { getBaseCurrency } from "@/lib/fx";
+import { invoiceMoneyView, wantsMainView, progressMoney } from "@/modules/invoices/money-view";
+import { getBaseCurrency, getMainCurrency } from "@/lib/fx";
 import { CurrencyToggle } from "@/components/ui/currency-toggle";
 import { formatNumber } from "@/lib/format";
 import { can } from "@/lib/rbac/access";
@@ -129,7 +129,8 @@ export default async function InvoiceDetailPage({
   const canDelete = can(user, "invoices:delete");
   const canDiscount = can(user, "invoices:discount");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
 
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
@@ -139,16 +140,27 @@ export default async function InvoiceDetailPage({
     ? ((dict.invoices.errors as Record<string, string>)[errorCode] ?? errorCode)
     : undefined;
 
-  // Which currency this page states its money in. A USD invoice can be read in
-  // base without anything stored changing — the document's own frozen rate does
-  // the restating (see modules/invoices/money-view). `money` is for figures that
-  // only exist in document currency; `stated` is for a stored `*Base` twin,
-  // which must never be run through the converter a second time.
-  const view = invoiceMoneyView(invoice, await getBaseCurrency(), wantsBaseView(sp));
+  // Which currency this page states its money in: the document's own, or — only
+  // when that is another currency — the main one, at the document's frozen rate
+  // (see modules/invoices/money-view). `money` converts a document-currency
+  // figure; `stated` renders a stored `*Usd` twin, never converted twice.
+  const view = invoiceMoneyView(invoice, await getMainCurrency(), wantsMainView(sp));
   const money = (v: Parameters<typeof view.m>[0]) =>
     formatMoney(view.m(v), view.currency, locale);
   const stated = (v: Parameters<typeof formatMoney>[0]) =>
     formatMoney(v, view.currency, locale);
+
+  // The headline figures say both, whichever view is on: an old dinar debt is
+  // still owed in dinars.
+  const pair = (own: Prisma.Decimal, main: Prisma.Decimal | null) => (
+    <MoneyPair
+      amount={own}
+      currency={invoice.currency}
+      main={main}
+      ctx={ctx}
+      lead={view.showMain ? "main" : "own"}
+    />
+  );
 
   // A credit note is an Invoice row too, so this page renders both — the type
   // decides which chrome and which actions apply.
@@ -176,31 +188,26 @@ export default async function InvoiceDetailPage({
   // drift from the rest of the system again.
   const remaining = invoiceRemaining(invoice);
 
-  // The header figures, picked per view. In base these are the STORED totals —
-  // paid and credited especially: a payment carries the rate of the day it was
-  // made, so `paidAmountBase` is not `paidAmount × this document's rate`, and
-  // that gap is exactly the exchange gain or loss. Restating it would erase it.
-  const creditedBase = validCredits.reduce((s, c) => s + Number(c.totalBase), 0);
-  const creditRefundedBase = validCredits.reduce(
-    (s, c) => s + Number(c.refundedAmountBase),
+  // The header figures, picked per view. In the main currency these are the
+  // STORED values — paid and credited especially: a payment carries the rate of
+  // the day it was made, and restating it would erase the exchange gain or loss.
+  const creditedUsd = validCredits.reduce((s, c) => s + Number(c.totalUsd ?? 0), 0);
+  const creditRefundedUsd = validCredits.reduce(
+    (s, c) => s + Number(c.refundedAmountUsd ?? 0),
     0,
   );
-  const headline = view.showBase
+  const headline = view.showMain
     ? {
-        subtotal: invoice.subtotalBase,
-        tax: invoice.taxTotalBase,
-        total: invoice.totalBase,
-        paid: invoice.paidAmountBase,
-        lateDiscount: invoice.lateDiscountBase,
-        credited: creditedBase,
-        creditRefunded: creditRefundedBase,
-        remaining:
-          Number(invoice.totalBase) -
-          Number(invoice.paidAmountBase) -
-          (isCreditNote ? 0 : Number(invoice.lateDiscountBase)) -
-          creditedBase +
-          creditRefundedBase,
-        refunded: invoice.refundedAmountBase,
+        subtotal: invoice.subtotalUsd ?? 0,
+        tax: invoice.taxTotalUsd ?? 0,
+        total: invoice.totalUsd ?? 0,
+        paid: invoice.paidAmountUsd ?? 0,
+        lateDiscount: invoice.lateDiscountUsd ?? 0,
+        credited: creditedUsd,
+        creditRefunded: creditRefundedUsd,
+        // At the document's own rate, so a settled document reads 0 here too.
+        remaining: view.m(remaining),
+        refunded: invoice.refundedAmountUsd ?? 0,
       }
     : {
         subtotal: invoice.subtotal,
@@ -229,9 +236,6 @@ export default async function InvoiceDetailPage({
     credited < Number(invoice.total);
 
   const payAccounts = canUpdate && payable ? await getPaymentAccounts(invoice.currency) : [];
-  // Prefills the rate field when the chosen account is in another currency.
-  const dailyRates = canUpdate && payable ? await getDailyRates() : {};
-  const dailyBankRate = canUpdate && payable ? await getDailyBankRate() : null;
 
   // Refund: a validated credit note against a paid invoice leaves the customer
   // in credit; `refundable` is how much cash can be handed back now.
@@ -273,7 +277,8 @@ export default async function InvoiceDetailPage({
     creditNotes: invoice.creditNotes,
     refunds,
     discounts: isCreditNote ? [] : invoice.discounts,
-    exchangeRate: invoice.exchangeRate,
+    currency: invoice.currency,
+    baseCurrency: await getBaseCurrency(),
   });
   // What the tab foots to, taken from the SAME figures the header states rather
   // than re-summed off the rows: a draft or cancelled credit note is listed but
@@ -288,9 +293,6 @@ export default async function InvoiceDetailPage({
   const openTotal = isCreditNote
     ? Number(headline.total) - Number(headline.refunded)
     : Number(headline.remaining);
-  // The rate/base columns, off by default (`?rates=1`). Only offered on a
-  // document that isn't already in base — there is no second figure to show.
-  const showRates = view.crossCurrency && (Array.isArray(sp.rates) ? sp.rates[0] : sp.rates) === "1";
 
   // The tab bar only exists when there is a second tab to go to, and each tab
   // only when it has something behind it. In practice anyone with
@@ -307,12 +309,10 @@ export default async function InvoiceDetailPage({
         ? "documents"
         : "lines";
   // Carries the currency toggle across a tab switch. Without this, opening
-  // Documents and coming back silently drops the reader out of the base-currency
+  // Documents and coming back silently drops the reader out of the main-currency
   // view they had chosen — which matters now that switching tabs is routine.
   const tabHref = (next: Tab) =>
-    `/invoices/${invoice.id}?tab=${next}${sp.cur === "base" ? "&cur=base" : ""}${
-      showRates ? "&rates=1" : ""
-    }`;
+    `/invoices/${invoice.id}?tab=${next}${sp.cur === "doc" ? "&cur=doc" : ""}`;
 
   // Settled-ness is read off the document-currency figure in both views: it is
   // the same fact either way, and `Decimal.isZero()` beats comparing a float.
@@ -365,9 +365,7 @@ export default async function InvoiceDetailPage({
           date: invoice.date,
           validatedAt: invoice.validatedAt,
           deliveredAt: invoice.delivery?.deliveredAt ?? null,
-          total: invoice.total.toString(),
-          paid: invoice.paidAmount.toString(),
-          currency: invoice.currency,
+          ...progressMoney(invoice, ctx.mainCurrency),
           settled,
         },
         hasGoods: hasDeliverable,
@@ -394,10 +392,10 @@ export default async function InvoiceDetailPage({
       <span>
         {t.tax} <span className="tabular-nums text-foreground">{stated(headline.tax)}</span>
       </span>
-      {!isCreditNote && Number(invoice.lateDiscount) > 0 && (
+      {!isCreditNote && Number(invoice.lateDiscount) !== 0 && (
         <span>
-          {t.lateDiscount}{" "}
-          <span className="tabular-nums text-foreground">−{stated(headline.lateDiscount)}</span>
+          {invoice.discounts.some((d) => d.rounding) ? t.rounding : t.lateDiscount}{" "}
+          <span className="tabular-nums text-foreground">{stated(-Number(headline.lateDiscount))}</span>
         </span>
       )}
       {credited > 0 && (
@@ -417,12 +415,12 @@ export default async function InvoiceDetailPage({
       {/* The rate that restated everything above, stated alongside it — the
           same courtesy the goods receipt pays, so the figures can be walked
           back to the document's own currency by hand. */}
-      {view.showBase && (
+      {view.crossCurrency && (
         <span>
-          {dict.common.rate} ({invoice.currency} → {view.base}){" "}
-          <span className="tabular-nums text-foreground">
-            ×{formatNumber(view.rate, locale, { maximumFractionDigits: 6 })}
-          </span>
+          {dict.common.rate}{" "}
+          <bdi dir="ltr" className="tabular-nums text-foreground">
+            1 {view.main} = {formatNumber(view.perMain, locale, { maximumFractionDigits: 6 })} {invoice.currency}
+          </bdi>
         </span>
       )}
     </>
@@ -492,7 +490,7 @@ export default async function InvoiceDetailPage({
             </Link>
             {owed && (
               <span className="text-muted-foreground">
-                · {fill(s.owesTotal, { amount: formatMoney(owed.balance, owed.currency, locale) })}
+                · {fill(s.owesTotal, { amount: moneyText(owed.balance, owed.currency, ctx) })}
               </span>
             )}
             {!isCreditNote && (
@@ -537,13 +535,13 @@ export default async function InvoiceDetailPage({
         actions={
           <>
           {/* Not an action — a view switch. Only on a document that isn't
-              already in base, since otherwise there is nothing to switch to. */}
+              already in the main currency, since otherwise there is nothing to switch to. */}
           {view.crossCurrency && (
             <CurrencyToggle
               label={dict.common.displayCurrency}
               docCurrency={invoice.currency}
-              baseCurrency={view.base}
-              showBase={view.showBase}
+              mainCurrency={view.main}
+              showMain={view.showMain}
             />
           )}
 
@@ -602,8 +600,6 @@ export default async function InvoiceDetailPage({
               remaining={remaining.toString()}
               currency={invoice.currency}
               accounts={payAccounts}
-              dailyRates={dailyRates}
-              dailyBankRate={dailyBankRate}
               canDiscount={canDiscount}
             />
           )}
@@ -687,15 +683,18 @@ export default async function InvoiceDetailPage({
       )}
 
       <SummaryStrip>
-        <SummaryItem label={t.total} value={stated(headline.total)} />
+        <SummaryItem
+          label={t.total}
+          value={pair(invoice.total, view.crossCurrency ? invoice.totalUsd : null)}
+        />
         {!isCreditNote && (
           <>
-            <SummaryItem label={t.paid} value={stated(headline.paid)} tone="success" />
+            <SummaryItem label={t.paid} value={pair(invoice.paidAmount, invoice.paidAmountUsd)} tone="success" />
             {/* A settled invoice used to state a grey `0.00`, which reads as a
                 missing number rather than as good news. */}
             <SummaryItem
               label={t.remaining}
-              value={stated(headline.remaining)}
+              value={pair(remaining, worthAtDocument(remaining, invoice))}
               tone={settled ? "success" : due.kind === "late" ? "danger" : "warning"}
               hint={settled ? t.fullyPaid : (dueNote ?? undefined)}
             />
@@ -721,9 +720,9 @@ export default async function InvoiceDetailPage({
           {breakdown}
         </p>
         {/* Why "paid" does not equal "total x rate" is the single most asked
-            question about the base view, and the answer was set in grey 12px
+            question about the main-currency view, and the answer was set in grey 12px
             under a wall of figures. */}
-        {view.showBase && <Banner tone="info">{dict.common.baseViewNote}</Banner>}
+        {view.showMain && <Banner tone="info">{dict.common.baseViewNote}</Banner>}
         {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
       </div>
 
@@ -731,6 +730,8 @@ export default async function InvoiceDetailPage({
         <ReturnsCard
           rows={returnRows}
           currency={invoice.currency}
+          mainCurrency={view.main}
+          perMain={view.perMain}
           accounts={returnAccounts}
           canRefund={canRefundReturns}
           isPurchase={false}
@@ -786,22 +787,13 @@ export default async function InvoiceDetailPage({
       {tab === "payments" && (
         <InvoiceSettlements
           rows={settlements}
-          direction="SALE"
           currency={view.currency}
-          baseCurrency={view.base}
-          showBase={view.showBase}
-          showRates={showRates}
+          mainCurrency={view.main}
+          showMain={view.showMain}
+          showMainColumn={view.crossCurrency}
           settled={settledTotal}
           remaining={openTotal}
           undoDiscountsOf={canDiscount && !isCreditNote ? invoice.id : undefined}
-          ratesToggle={
-            view.crossCurrency && (
-              <SettlementRatesToggle
-                label={dict.invoices.settlement.showRates}
-                checked={showRates}
-              />
-            )
-          }
         />
       )}
 

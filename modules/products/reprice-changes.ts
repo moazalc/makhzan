@@ -62,10 +62,11 @@ export function rowChange(
     bulkMarginPct: string;
     retailMarginPct: string;
     skip: string | null;
-    /** Applying moves a non-USD product to USD, so that alone is a change. */
+    /** Applying moves the product to the main currency, so that alone is a change. */
     currency?: string;
   },
   draft: { bulkMargin: string; retailMargin: string; bulkPrice: string; retailPrice: string },
+  mainCurrency: string,
 ): RowChange {
   const none: TierChange = { from: num(row.sellPrice), to: null, changed: false };
   if (row.skip != null) {
@@ -77,7 +78,7 @@ export function rowChange(
       crossCurrency: false,
     };
   }
-  const crossCurrency = row.currency != null && row.currency !== "USD";
+  const crossCurrency = row.currency != null && row.currency !== mainCurrency;
   const bulk = tier(row.sellPrice, { margin: draft.bulkMargin, price: draft.bulkPrice }, row.bulkMarginPct);
   const retail = tier(
     row.retailPrice,

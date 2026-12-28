@@ -1,4 +1,5 @@
 import "server-only";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -17,7 +18,7 @@ import { InvoiceError, ZERO, dec, documentRates, lineAmounts, money, orderInclud
  * this; the service stays general so older LYD documents keep working.
  */
 export function saleCurrencyAllowed(next: Currency, current: Currency | null): boolean {
-  return next === "USD" || next === current;
+  return next === MEASURE_CURRENCY || next === current;
 }
 
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -250,8 +251,8 @@ export async function getOrder(id: string) {
           carName: true,
           manufacturer: { select: { name: true } },
           unit: true,
-          // Moving-average cost, base currency — the order page's potential profit.
-          costPriceBase: true,
+          // Moving-average cost, USD — the order page's potential profit.
+          costPriceUsd: true,
         },
       })
     : [];
@@ -279,6 +280,8 @@ export async function createOrder(input: OrderInput) {
     input.currency as Currency,
     date,
     input.exchangeRate,
+    null,
+    input.perMain,
   );
   return prisma.$transaction(async (tx) => {
     const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "order.sale");
@@ -321,13 +324,14 @@ async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "
   const date = input.date ? new Date(input.date) : new Date();
   const previous = await prisma.order.findUnique({
     where: { id },
-    select: { exchangeRate: true, rateId: true },
+    select: { exchangeRate: true, rateId: true, usdRate: true, usdRateId: true },
   });
   const { exchangeRate, ...rateLinks } = await documentRates(
     input.currency as Currency,
     date,
     input.exchangeRate,
     previous,
+    input.perMain,
   );
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({

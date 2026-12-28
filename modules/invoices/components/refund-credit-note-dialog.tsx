@@ -18,6 +18,8 @@ import { AmountField } from "@/components/ui/amount-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RateField } from "@/components/ui/rate-field";
+import { useDailyRate } from "@/components/providers/rates-provider";
 import { NoteField } from "@/components/ui/note-field";
 import {
   PaymentPaperworkFields,
@@ -29,10 +31,9 @@ import { accountOptionLabel } from "@/modules/banking/colors";
 
 export type RefundAccount = { id: string; name: string; currency: string; color: string | null };
 
-// Settle cash against a validated credit note, either direction. Accounts are
-// pre-filtered to the note's currency (a refund settles in that currency), so
-// there's no rate field — unlike a landed-cost payment. `refundable` is the
-// credit still outstanding, and it prefills and bounds the amount.
+// Settle cash against a validated credit note, either direction. What is owed is
+// in the note's currency; an account in another asks for the day's rate.
+// `refundable` is the credit still outstanding: it prefills and bounds the amount.
 //
 // On a SALE note the cash goes OUT to the customer; on a PURCHASE note it comes
 // IN from the vendor. Only the wording changes here — the service reads the
@@ -63,6 +64,10 @@ export function RefundCreditNoteDialog({
   const [open, setOpen] = useState(false);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const [amount, setAmount] = useState(refundable);
+  const [date, setDate] = useState("");
+  const [rate, setRate] = useState("");
+  const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? currency;
+  const daily = useDailyRate(currency, accountCurrency, date);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
   const paperwork = usePaymentPaperwork();
@@ -70,7 +75,11 @@ export function RefundCreditNoteDialog({
   // Each open starts from what's currently refundable — an earlier partial
   // refund in this session may have moved it since the dialog last closed.
   const handleOpenChange = (next: boolean) => {
-    if (next) setAmount(refundable);
+    if (next) {
+      setAmount(refundable);
+      setDate("");
+      setRate("");
+    }
     setOpen(next);
   };
 
@@ -136,7 +145,10 @@ export function RefundCreditNoteDialog({
               id="rf-account"
               name="accountId"
               value={accountId}
-              onChange={(e) => setAccountId(e.target.value)}
+              onChange={(e) => {
+                setAccountId(e.target.value);
+                setRate("");
+              }}
             >
               <option value="" disabled>
                 —
@@ -150,9 +162,29 @@ export function RefundCreditNoteDialog({
             {err("accountId") && <p className="text-sm text-destructive">{err("accountId")}</p>}
           </div>
 
+          <RateField
+            id="rf-rate"
+            name="rate"
+            from={currency}
+            to={accountCurrency}
+            amount={amount}
+            dailyRate={daily?.rate ?? null}
+            since={daily?.since}
+            value={rate || daily?.rate || ""}
+            onValueChange={setRate}
+            error={err("rate")}
+          />
+
           <div className="space-y-2">
             <Label htmlFor="rf-date">{t.refundDate}</Label>
-            <Input id="rf-date" name="date" type="date" min={minDate ?? undefined} />
+            <Input
+              id="rf-date"
+              name="date"
+              type="date"
+              min={minDate ?? undefined}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
           </div>
 
           <NoteField id="rf-note" />

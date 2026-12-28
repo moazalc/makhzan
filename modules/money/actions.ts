@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { recordDailyRates } from "./daily";
+import { getCurrentUser } from "@/lib/rbac/session";
+import type { ShownRates } from "@/lib/cross-rate";
+import { shownRates } from "./shown-rates";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { isPeriodClosed } from "@/lib/ledger/shadow";
 import {
-  dailyRatesSchema,
   exchangeRateCorrectionSchema,
   exchangeRateFormToRaw,
   exchangeRateInputSchema,
@@ -51,7 +52,7 @@ export async function recordExchangeRateAction(
   }
 
   revalidatePath("/settings/exchange-rates");
-  // The daily prompt lives in the shared layout.
+  // Every rate box reads the rates from the shared layout.
   revalidatePath("/", "layout");
   return { ok: true };
 }
@@ -88,31 +89,14 @@ export async function correctExchangeRateAction(
   }
 
   revalidatePath("/settings/exchange-rates");
-  // The daily prompt lives in the shared layout.
+  // Every rate box reads the rates from the shared layout.
   revalidatePath("/", "layout");
   return { ok: true, result };
 }
 
-/** The daily prompt: today's cash and/or bank dollar rate, from the shell dialog. */
-export async function recordDailyRatesAction(
-  _prev: MoneyFormState,
-  formData: FormData,
-): Promise<MoneyFormState> {
-  const parsed = dailyRatesSchema.safeParse({
-    cash: (formData.get("cash") as string | null) ?? "",
-    bank: (formData.get("bank") as string | null) ?? "",
-  });
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
-
-  try {
-    await recordDailyRates(parsed.data);
-  } catch (error) {
-    if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
-    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof MoneyError) return { errors: { _form: [error.code] } };
-    throw error;
-  }
-
-  revalidatePath("/", "layout");
-  return { ok: true };
+/** The rates in force on a past day, for a form whose date was changed. */
+export async function shownRatesAction(date: string): Promise<ShownRates | null> {
+  if (!(await getCurrentUser())) return null;
+  const day = new Date(date);
+  return Number.isNaN(day.getTime()) ? null : shownRates(day);
 }

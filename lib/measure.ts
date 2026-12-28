@@ -1,5 +1,6 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/enums";
+import { MEASURE_CURRENCY } from "@/lib/currencies";
 
 // ---------------------------------------------------------------------------
 // The USD measurement rule.
@@ -18,8 +19,7 @@ import type { Currency } from "@/lib/generated/prisma/enums";
 // replay exactly what the forward writes froze. `lib/fx.ts` adds the lookup.
 // ---------------------------------------------------------------------------
 
-/** The currency every document also measures itself in (see `usdRate`). */
-export const MEASURE_CURRENCY: Currency = "USD";
+export { MEASURE_CURRENCY };
 
 /**
  * The moment a document dated `date` reads its rate at. A rate takes effect

@@ -4,33 +4,33 @@ import { useTableUrl } from "@/components/data-table/use-table-url";
 import { cn } from "@/lib/utils";
 
 /**
- * Two-chip switch between a document's own currency and the base currency.
+ * Two-chip switch between a document's own currency and the main currency.
  *
- * URL-synced through the same write-path the table controls use (`?cur=base`),
+ * URL-synced through the same write-path the table controls use (`?cur=doc`),
  * so the choice survives a refresh, is shareable as a link, and the page stays
  * a Server Component — this only rewrites the query string, the page does the
  * restating. `replace` because switching the view isn't a navigation step
  * anyone wants to walk back through.
  *
  * Render it only when the document is actually in another currency; on a
- * base-currency document there is nothing to switch to.
+ * main-currency document there is nothing to switch to.
  */
 export function CurrencyToggle({
   label,
   docCurrency,
-  baseCurrency,
-  showBase,
+  mainCurrency,
+  showMain,
 }: {
   label: string;
   docCurrency: string;
-  baseCurrency: string;
-  showBase: boolean;
+  mainCurrency: string;
+  showMain: boolean;
 }) {
   const updateUrl = useTableUrl();
 
   const options = [
-    { code: docCurrency, value: null, active: !showBase },
-    { code: baseCurrency, value: "base", active: showBase },
+    { code: docCurrency, value: "doc", active: !showMain },
+    { code: mainCurrency, value: null, active: showMain },
   ];
 
   return (

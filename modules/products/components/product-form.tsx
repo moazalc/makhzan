@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useMainCurrency } from "@/components/providers/i18n-provider";
 import { DuplicateWarning } from "@/components/ui/duplicate-warning";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -18,8 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
-import { CurrencySelect } from "@/components/ui/currency-select";
-import { DEFAULT_CURRENCY } from "@/lib/currencies";
+import { CurrencyField } from "@/components/ui/currency-select";
 import { CountrySelect } from "@/components/ui/country-select";
 import { CategoryMultiSelect } from "./category-multi-select";
 import { PriceMarginFields } from "./price-margin-fields";
@@ -59,7 +58,10 @@ export function ProductForm({
   categories,
   manufacturers,
   existingPhotos = [],
+  perMain,
 }: {
+  /** Today's rates, "1 main = N of the code". */
+  perMain: Record<string, string | null>;
   action: Action;
   initial?: ProductFormValues;
   nextRef?: string;
@@ -75,6 +77,8 @@ export function ProductForm({
   const dict = useDict();
   const t = dict.products;
   const router = useRouter();
+  const mainCurrency = useMainCurrency();
+  const [currency, setCurrency] = useState<string>(initial?.currency ?? mainCurrency);
 
   // NOT `useActionState`. This form runs TWO server round trips in order — save
   // the product, then apply its photos to the id that comes back — and it
@@ -371,19 +375,23 @@ export function ProductForm({
       {/* Pricing */}
       <FormSection title={t.sections.pricing}>
         <FormGrid columns={3}>
-          <Field id="currency" label={t.fields.currency} hint={t.currencyHint}>
-            <CurrencySelect id="currency" name="currency" defaultValue={initial?.currency ?? DEFAULT_CURRENCY} />
-          </Field>
+          <CurrencyField
+            id="currency"
+            name="currency"
+            label={t.fields.currency}
+            hint={t.currencyHint}
+            value={currency} onChange={(e) => setCurrency(e.target.value)}
+          />
           {/* Cost, both prices and both margins move together — see the
               component. Grouped rather than listed as six independent fields
               because they are not independent: five of them are views of the
               same decision. */}
           <PriceMarginFields
+            currency={currency}
+            perMain={perMain[currency] ?? null}
             errors={err}
             initial={{
-              costPriceBase: initial?.costPriceBase ?? "",
               costPriceUsd: initial?.costPriceUsd ?? "",
-              currency: initial?.currency ?? "",
               sellPrice: initial?.sellPrice ?? "",
               retailPrice: initial?.retailPrice ?? "",
               bulkMarginPct: initial?.bulkMarginPct ?? "",

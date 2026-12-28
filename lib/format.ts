@@ -56,7 +56,7 @@ export function formatNumber(
  */
 export function formatMoney(
   value: DecimalLike,
-  currencyCode: string | null | undefined,
+  currencyCode: string,
   locale: Locale = "en",
   { empty = "—" }: { empty?: string } = {},
 ): string {

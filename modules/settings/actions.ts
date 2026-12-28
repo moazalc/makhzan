@@ -10,7 +10,7 @@ import {
   sequenceInputSchema,
   sequenceFormToRaw,
 } from "./schema";
-import { updateSettings, updateSequence } from "./service";
+import { SettingsError, updateSettings, updateSequence } from "./service";
 
 /** The form posts the key as a string; narrow it against the catalog. */
 function isSequenceKey(value: string): value is SequenceKey {
@@ -44,6 +44,7 @@ export async function updateSettingsAction(
     if (error instanceof ForbiddenError) {
       return { errors: { _form: ["FORBIDDEN"] } };
     }
+    if (error instanceof SettingsError) return { errors: { otherCurrencies: [error.code] } };
     throw error;
   }
 

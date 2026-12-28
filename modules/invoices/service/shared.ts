@@ -1,8 +1,7 @@
 import "server-only";
-import { Prisma, type Currency, type RateType } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import {
   FxError,
-  bankRateForDay,
   MEASURE_CURRENCY,
   getBaseCurrency,
   rateOn,
@@ -11,14 +10,7 @@ import {
   toBase,
 } from "@/lib/fx";
 import { plusUsd, toUsd } from "@/lib/measure";
-import { businessDayStart } from "@/lib/reports/period";
-import { getSettings } from "@/modules/settings/service";
 import { lineAmounts } from "@/lib/purchase-cost";
-import { paymentRatesNeedMethod } from "../payment-defaults";
-
-export { paymentRatesNeedMethod };
-
-
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError and banking's BankError.
@@ -71,11 +63,8 @@ export class InvoiceError extends Error {
       | "VENDOR_REQUIRED" // "the vendor paid it" needs a vendor on the invoice
       | "RATE_REQUIRED" // a cross-currency amount arrived without an exchange rate
       | "MIXED_CURRENCIES" // one payment tried to settle invoices in different currencies
-      | "PAYMENT_METHOD_REQUIRED" // a USD debt paid in dinars must say cash or transfer
-      | "NO_BANK_RATE_TODAY" // a transfer, and no USD bank rate entered on its day
       | "SALE_MUST_BE_USD" // a sale order outside USD that is not an existing draft's own
-      | "COUNTER_MUST_BE_LYD" // a transfer on a counter sale that is not in base currency
-      | "BANK_RATE_CHANGED", // the screen's bank rate is no longer the one the server would use
+      | "ROUNDING_TOO_LARGE", // the counter's cash is further from the total than rounding explains
     /**
      * One piece of context the message needs to be actionable — currently the
      * earliest date a refund may carry. Without it REFUND_BEFORE_SETTLEMENT
@@ -128,9 +117,19 @@ export async function documentRates(
   currency: Currency,
   date: Date,
   supplied?: string | null,
-  previous?: { exchangeRate: Prisma.Decimal; rateId: string | null } | null,
+  previous?: {
+    exchangeRate: Prisma.Decimal;
+    rateId: string | null;
+    usdRate: Prisma.Decimal | null;
+    usdRateId: string | null;
+  } | null,
+  /** "1 main = N of `currency`", as the forms send it. */
+  perMain?: string | null,
 ) {
   const base = await getBaseCurrency();
+  if (perMain && currency !== MEASURE_CURRENCY) {
+    return ratesFromPerMain(currency, date, perMain, base, previous ?? null);
+  }
   const row = await rateRowOn(currency, date);
   let exchangeRate: Prisma.Decimal;
   let rateId: string | null = null;
@@ -156,62 +155,90 @@ export async function documentRates(
 }
 
 /**
- * The two rates a payment runs on, resolved once for the whole document.
- *
- * Every allocation in one payment must share a currency — one real cash-in
- * cannot settle a USD invoice and an LYD invoice at a single rate, and pretending
- * otherwise would silently mis-state one of them. The UI already groups the
- * picker by currency, so this is a guard, not a restriction.
- *
- * A customer paying a USD debt in dinars says HOW (Phase 1c, Decisions 4–6):
- * cash at the cash rate in force, a transfer at its day's bank rate (مصرف). The
- * rate comes from the table and a typed one is ignored. `cashInvoiceToAccount`
- * is the cash rate for the same pair either way — what `paymentFx` measures the
- * bank rate difference against. Purchases, the counter and every other pair
- * keep the supplied rate, with no method.
+ * `documentRates` for a rate typed as "1 main = N". The typed figure is compared
+ * at the six places the screen showed, so an untouched prefill keeps the saved
+ * document's rates or the table's own rows, and only a real edit is hand-typed.
  */
-/**
- * Refuse a transfer struck at a bank rate the server would no longer use
- * (Phase 1c): the screen sends the bank rate it showed (`shown`) — today's —
- * and if a new one was entered since, the dinar figures on that screen are
- * stale. Only judged for a transfer dated today (business timezone): a
- * backdated one settles at its own day's rate, which the screen never showed.
- * Absent `shown` (a caller with no screen) is not checked. Compared as
- * numbers, so "7.5" and "7.500000" agree; something not a number never does.
- */
-export async function assertShownBankRate(
-  shown: string | null | undefined,
-  rate: Prisma.Decimal,
-  on: Date,
-  now: Date = new Date(),
+async function ratesFromPerMain(
+  currency: Currency,
+  date: Date,
+  perMain: string,
+  base: Currency,
+  previous: NonNullable<Parameters<typeof documentRates>[3]> | null,
 ) {
-  if (shown == null) return;
-  const { timezone } = await getSettings();
-  if (businessDayStart(on, timezone).getTime() !== businessDayStart(now, timezone).getTime()) return;
-  let same = false;
-  try {
-    same = new Prisma.Decimal(shown).equals(rate);
-  } catch {
-    same = false;
+  const n = parsePerMain(perMain);
+  const same = (rate: Prisma.Decimal, usdRate: Prisma.Decimal | null) =>
+    usdRate !== null && usdRate.dividedBy(rate).toDecimalPlaces(6).equals(n);
+
+  if (previous && same(previous.exchangeRate, previous.usdRate)) {
+    const { exchangeRate, rateId, usdRate, usdRateId } = previous;
+    return { exchangeRate, rateId, usdRate, usdRateId };
   }
-  if (!same) throw new InvoiceError("BANK_RATE_CHANGED");
+  const [row, usd] = await Promise.all([rateRowOn(currency, date), rateRowOn(MEASURE_CURRENCY, date)]);
+  if (row && usd && same(row.rate, usd.rate)) {
+    return { exchangeRate: row.rate, rateId: row.id, usdRate: usd.rate, usdRateId: usd.id };
+  }
+  // The books' own currency is 1 to itself, so the typed figure IS its rate to
+  // the main one; any other currency is placed against the day's main rate.
+  if (currency === base) {
+    return { exchangeRate: new Prisma.Decimal(1), rateId: null, usdRate: n, usdRateId: null };
+  }
+  if (!usd) throw new FxError("NO_RATE", MEASURE_CURRENCY);
+  return {
+    exchangeRate: usd.rate.dividedBy(n).toDecimalPlaces(6),
+    rateId: null,
+    usdRate: usd.rate,
+    usdRateId: usd.id,
+  };
 }
 
+/** A typed rate as a positive number, or RATE_REQUIRED. */
+function parsePerMain(value: string): Prisma.Decimal {
+  const n = /^\d+(\.\d+)?$/.test(value.trim()) ? new Prisma.Decimal(value.trim()).toDecimalPlaces(6) : ZERO;
+  if (n.lessThanOrEqualTo(0)) throw new InvoiceError("RATE_REQUIRED");
+  return n;
+}
+
+/**
+ * The rates money moves at against a document, resolved once per payment.
+ *
+ * There is ONE rate and the person types it: how much of the account's currency
+ * one unit of the document's currency buys. On a document in the main currency
+ * that rate also says what the cash is worth, so $100 paid as 700 LYD brings in
+ * exactly $100 of dinars, whatever the rate list says that day.
+ */
+export async function settlementRates(
+  tx: Prisma.TransactionClient,
+  args: {
+    documentCurrency: Currency;
+    accountCurrency: Currency;
+    rate: Prisma.Decimal;
+    on: Date;
+  },
+) {
+  const accountToBase = await rateOn(args.accountCurrency, args.on, tx);
+  return {
+    invoiceToAccount: args.rate,
+    accountToBase,
+    /** What to value the cash at; null leaves it to the rate list. */
+    usdRate:
+      args.documentCurrency === MEASURE_CURRENCY && args.accountCurrency !== MEASURE_CURRENCY
+        ? args.rate.times(accountToBase).toDecimalPlaces(6)
+        : null,
+  };
+}
+
+/**
+ * `settlementRates` for a payment. Every invoice in one payment must share a
+ * currency: one real cash movement cannot settle a USD invoice and an LYD one
+ * at a single rate, and pretending otherwise would mis-state one of them.
+ */
 export async function paymentRates(
   tx: Prisma.TransactionClient,
   args: {
     allocations: { invoiceId: string }[];
     accountCurrency: Currency;
     suppliedRate?: string | null;
-    rateType?: RateType | null;
-    /** The bank rate the payment screen showed — see `assertShownBankRate`. */
-    shownRate?: string | null;
-    /**
-     * Whether this payment may be asked cash-or-transfer at all: a customer
-     * paying. Not a vendor payment, and not the counter, which derives its rate
-     * from the sale it settles in the same transaction.
-     */
-    askMethod: boolean;
     on: Date;
   },
 ) {
@@ -221,37 +248,13 @@ export async function paymentRates(
   });
   const currencies = new Set(invoices.map((i) => i.currency));
   if (currencies.size > 1) throw new InvoiceError("MIXED_CURRENCIES");
-  const invoiceCurrency = [...currencies][0] ?? args.accountCurrency;
-
-  if (!args.askMethod || !paymentRatesNeedMethod(invoiceCurrency, args.accountCurrency)) {
-    return {
-      invoiceCurrency,
-      // The negotiated leg: what the invoice's currency bought in the account's.
-      invoiceToAccount: resolveRate(invoiceCurrency, args.accountCurrency, args.suppliedRate),
-      // The measurement leg: what the account's currency is worth in base today.
-      accountToBase: await rateOn(args.accountCurrency, args.on, tx),
-      rateType: null,
-      cashInvoiceToAccount: null,
-    };
-  }
-
-  if (!args.rateType) throw new InvoiceError("PAYMENT_METHOD_REQUIRED");
-  // Always the CASH table rate — the one the cash row's usdRate is read at.
-  const cash = await rateOn(invoiceCurrency, args.on, tx);
-  let invoiceToAccount = cash;
-  if (args.rateType === "BANK") {
-    const bank = await bankRateForDay(tx, args.on);
-    if (!bank) throw new InvoiceError("NO_BANK_RATE_TODAY");
-    await assertShownBankRate(args.shownRate, bank, args.on);
-    invoiceToAccount = bank;
-  }
-  return {
-    invoiceCurrency,
-    invoiceToAccount,
-    accountToBase: await rateOn(args.accountCurrency, args.on, tx),
-    rateType: args.rateType,
-    cashInvoiceToAccount: cash,
-  };
+  const documentCurrency = [...currencies][0] ?? args.accountCurrency;
+  return settlementRates(tx, {
+    documentCurrency,
+    accountCurrency: args.accountCurrency,
+    rate: resolveRate(documentCurrency, args.accountCurrency, args.suppliedRate),
+    on: args.on,
+  });
 }
 
 /**
@@ -283,29 +286,18 @@ export function paymentFx(args: {
   usdRate: Prisma.Decimal | null;
   invoiceUsdRate: Prisma.Decimal | null;
   direction: "SALE" | "PURCHASE";
-  /** How it was paid, when a method applies (see `paymentRates`). */
-  rateType?: RateType | null;
-  /** The cash rate for the same pair, when a method applies. */
-  cashInvoiceToAccount?: Prisma.Decimal | null;
+  /** The cash that really moved, when it was rounded at the counter. */
+  cash?: Prisma.Decimal;
 }) {
-  const cash = money(args.amount.times(args.invoiceToAccount));
+  const cash = args.cash ?? money(args.amount.times(args.invoiceToAccount));
   const amountBase = toBase(cash, args.accountToBase);
   const bookedBase = toBase(args.amount, args.invoiceToBase);
-  // A transfer brings in more dinars than the debt was worth at the cash rate.
-  // That gap is the bank rate difference (Decision 8), not FX: booked on its
-  // own and taken out of both FX figures. In base it is the dinars above the
-  // cash-rate value; in USD that gap at the payment's usdRate.
-  const bankRateDiffBase =
-    args.rateType === "BANK" && args.cashInvoiceToAccount
-      ? toBase(cash.minus(money(args.amount.times(args.cashInvoiceToAccount))), args.accountToBase)
-      : null;
-  const bankRateDiffUsd = bankRateDiffBase && toUsd(bankRateDiffBase, args.usdRate);
-  const delta = amountBase.minus(bookedBase).minus(bankRateDiffBase ?? 0);
+  const delta = amountBase.minus(bookedBase);
   // The same gap in USD: what the settlement was worth in dollars against what
   // the obligation was booked at in dollars. Unknown if either side is.
   const amountUsd = toUsd(amountBase, args.usdRate);
   const bookedUsd = toUsd(bookedBase, args.invoiceUsdRate);
-  const deltaUsd = amountUsd && bookedUsd && amountUsd.minus(bookedUsd).minus(bankRateDiffUsd ?? 0);
+  const deltaUsd = amountUsd && bookedUsd && amountUsd.minus(bookedUsd);
   return {
     cash,
     amountBase,
@@ -315,8 +307,6 @@ export function paymentFx(args: {
     fxGainLossBase: args.direction === "SALE" ? delta : delta.negated(),
     amountUsd,
     fxGainLossUsd: deltaUsd && (args.direction === "SALE" ? deltaUsd : deltaUsd.negated()),
-    bankRateDiffBase,
-    bankRateDiffUsd,
   };
 }
 
@@ -422,6 +412,8 @@ export const orderInclude = {
       paidAmount: true,
       lateDiscount: true,
       currency: true,
+      exchangeRate: true,
+      usdRate: true,
       delivery: { select: { ref: true, deliveredAt: true } },
     },
   },
@@ -449,7 +441,7 @@ export const invoiceInclude = {
           ref: true,
           externalRef: true,
           valueDate: true,
-          account: { select: { id: true, name: true, nameEn: true } },
+          account: { select: { id: true, name: true, nameEn: true, currency: true } },
         },
       },
     },
@@ -459,7 +451,7 @@ export const invoiceInclude = {
   // statement, where the reversal explains them.
   discounts: {
     where: { cancelledAt: null },
-    select: { id: true, amount: true, amountBase: true, date: true, note: true },
+    select: { id: true, amount: true, amountUsd: true, date: true, note: true, rounding: true },
     orderBy: { date: "asc" },
   },
   // Credit notes raised against this document, and (when this row IS one) the
@@ -476,17 +468,13 @@ export const invoiceInclude = {
       number: true,
       status: true,
       total: true,
-      // The credit note's own frozen base figure — what the base-currency view
+      // The credit note's own frozen dollar figure — what the main-currency view
       // of the parent invoice subtracts, rather than re-converting `total`.
-      totalBase: true,
-      // The note's own frozen rate, for the settlement table's rate column: it
-      // was raised on its own day, so it is not the parent invoice's rate.
-      exchangeRate: true,
+      totalUsd: true,
       refundedAmount: true,
-      // The refund's own frozen base twin, for the same reason `totalBase` is
-      // here: the base view subtracts stored figures rather than re-converting,
-      // so the exchange gain or loss survives the restatement.
-      refundedAmountBase: true,
+      // The refund's own frozen dollar figure, for the same reason: the exchange
+      // gain or loss survives the restatement.
+      refundedAmountUsd: true,
       // What the return opened as credit — its status and its refund room.
       creditOpened: true,
       // For the invoice's Returns card: what came back, and whether to stock.

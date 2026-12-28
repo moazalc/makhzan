@@ -21,6 +21,8 @@ model AppSettings {
   // this. Changing it later is a re-costing exercise, not a setting — every
   // frozen base value in history was computed against the old one.
   baseCurrency           Currency @default(LYD)
+  // What the company also sells, buys or pays in. Empty hides every currency box.
+  otherCurrencies        Currency[] @default([LYD])
   fiscalYearStartMonth   Int      @default(1) // 1–12; also drives YEARLY sequence resets
   // The business's clock. Every reporting period boundary is computed in this
   // zone rather than the server's: without it "this month" is decided by

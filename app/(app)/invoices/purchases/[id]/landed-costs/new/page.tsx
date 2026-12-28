@@ -9,7 +9,7 @@ import {
 import { LandedCostBuilder } from "@/modules/invoices/components/landed-cost-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency, perUsdRates } from "@/lib/fx";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 
@@ -51,8 +51,9 @@ export default async function NewLandedCostPage({
         heading={{ title: t.newTitle, subtitle: t.subtitle }}
         invoiceId={invoice.id}
         invoiceRef={invoice.vendorRef ?? invoice.ref}
-        baseCurrency={await getBaseCurrency()}
-        invoiceNetBase={invoice.subtotalBase.toString()}
+        mainCurrency={await getMainCurrency()}
+        invoiceNet={invoice.subtotalUsd?.toString() ?? ""}
+        perUsd={await perUsdRates()}
         categories={categories}
         canCreateCategory={canCreateCategory}
         backHref={`/invoices/purchases/${invoice.id}`}

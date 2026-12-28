@@ -1,5 +1,8 @@
 import Link from "next/link";
-import type { Column } from "@/components/data-table/types";
+import type { CellContext, Column } from "@/components/data-table/types";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { worthInMain } from "@/lib/main-money";
+import type { Prisma } from "@/lib/generated/prisma/client";
 import { formatNumber, formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -25,6 +28,14 @@ const lineValue = (
   price: StockLevelRow["product"]["costPriceUsd"],
   qty: StockLevelRow["quantity"],
 ) => (price == null ? null : price.mul(qty));
+
+/** A list price in main, with the old list currency under it when it has one. */
+const priceCell = (price: Prisma.Decimal | null, currency: string, ctx: CellContext) =>
+  price ? (
+    <MoneyPair amount={price} currency={currency} main={worthInMain(price, ctx.perMain[currency])} ctx={ctx} />
+  ) : (
+    "—"
+  );
 
 export function stockColumns({
   warehouses,
@@ -130,11 +141,7 @@ export function stockColumns({
       id: "sellPrice",
       header: header("sellPrice"),
       align: "end",
-      cell: (row, { locale }) => (
-        <span className="whitespace-nowrap tabular-nums">
-          {formatMoney(row.product.sellPrice, row.product.currency, locale)}
-        </span>
-      ),
+      cell: (row, ctx) => priceCell(row.product.sellPrice, row.product.currency, ctx),
       exportValue: (row) => decimalToNumber(row.product.sellPrice),
       exportFormat: "money",
     },
@@ -142,11 +149,7 @@ export function stockColumns({
       id: "totalSell",
       header: header("totalSell"),
       align: "end",
-      cell: (row, { locale }) => (
-        <span className="whitespace-nowrap tabular-nums">
-          {formatMoney(lineValue(row.product.sellPrice, row.quantity), row.product.currency, locale)}
-        </span>
-      ),
+      cell: (row, ctx) => priceCell(lineValue(row.product.sellPrice, row.quantity), row.product.currency, ctx),
       exportValue: (row) => decimalToNumber(lineValue(row.product.sellPrice, row.quantity)),
       exportFormat: "money",
     },

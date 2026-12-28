@@ -64,7 +64,7 @@ export const receiveStockSchema = z.object({
   productId: z.string().min(1, { message: "REQUIRED" }),
   warehouseId: z.string().min(1, { message: "REQUIRED" }),
   quantity: positiveQty,
-  unitCost: numeric, // cost per unit at this receipt — feeds valuation later
+  unitCost: numeric, // cost per unit at this receipt, main currency — feeds valuation later
   initial: z.boolean().default(false), // true → INITIAL opening balance
   reason: text.optional(),
 });

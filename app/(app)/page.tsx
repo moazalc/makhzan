@@ -1,7 +1,7 @@
+import { getCellContext } from "@/components/data-table/context";
+import { moneyText } from "@/components/ui/money-pair";
 import { FileText, Package, Plus, Receipt } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getCalendar } from "@/lib/calendar/calendar";
 import { Page, PageHeader } from "@/components/layout/page";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { can } from "@/lib/rbac/access";
@@ -61,8 +61,8 @@ import { BooksBadge } from "@/components/dashboard/books-badge";
  * - **Every widget is permission-gated.** A gated service is only touched when
  *   the viewer may read it; a null fetch is how a widget knows not to render.
  * - **Positions are per-currency; flows are in base** (spec §3.5.9). Cash on
- *   hand and the آجل balances are listed one line per currency and never
- *   totalled. Sales, margin and cash in/out are FLOWS and are single base
+ *   hand and the آجل balances are one main-currency figure at today's rates,
+ *   with the currencies they are held in under it. Sales, margin and cash in/out are FLOWS and are single base
  *   figures. See components/dashboard/kpi-tiles.tsx.
  */
 export default async function DashboardPage({
@@ -70,13 +70,13 @@ export default async function DashboardPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [locale, calendar, user, settings, raw] = await Promise.all([
-    getLocale(),
-    getCalendar(),
+  const [ctx, user, settings, raw] = await Promise.all([
+    getCellContext(),
     getCurrentUser(),
     getSettings(),
     searchParams,
   ]);
+  const { locale, calendar } = ctx;
   const dict = await getDictionary(locale);
   const d = dict.dashboard;
 
@@ -137,7 +137,7 @@ export default async function DashboardPage({
       href: href(inv.id),
       title: inv.party,
       ref: inv.ref,
-      value: money(inv.balance, inv.currency),
+      value: moneyText(inv.balance, inv.currency, ctx),
       detail: fill(t.daysLate, { n: count(inv.daysLate) }),
       severe: inv.daysLate >= 60,
     }));
@@ -271,7 +271,7 @@ export default async function DashboardPage({
           credit={credit}
           aging={openInvoices?.sale ?? null}
           month={month}
-          locale={locale}
+          ctx={ctx}
           d={d}
         />
       )}
@@ -325,7 +325,7 @@ export default async function DashboardPage({
             <div className={showTrend ? "" : "lg:col-span-3"}>
               <RecentCard
                 invoices={recentInvoices}
-                locale={locale}
+                ctx={ctx}
                 d={d.recent}
                 statusLabels={dict.invoices.list.status}
               />

@@ -8,7 +8,7 @@ import { JournalError } from "@/lib/ledger/post";
 import { LedgerError } from "@/lib/ledger/accounts";
 import type { LedgerAccountType } from "@/lib/generated/prisma/client";
 import { BooksError, createUserAccount, nextUserCode, renameUserAccount } from "./accounts";
-import { perUsdRate, postManualEntry, reverseManualEntry } from "./manual";
+import {  entryRates, type EntryRates, postManualEntry, reverseManualEntry } from "./manual";
 import { closePeriod, reopenPeriod } from "./periods";
 import {
   accountFormToRaw,
@@ -128,13 +128,11 @@ export async function reverseManualEntryAction(entryId: string, _prev: BooksForm
   redirect(`/books/journal/${id}`);
 }
 
-/** The cash rates (units per USD) the form prefills for an entry date; null where none is on file. */
-export async function ratesForDateAction(date: string): Promise<{ LYD: string | null; AED: string | null }> {
+/** Today's or a past day's rates ("1 main = N") for the form's other currencies; null where none is on file. */
+export async function ratesForDateAction(date: string): Promise<EntryRates> {
   await enforce("books:read");
   const d = date.trim() ? new Date(date) : new Date();
-  if (Number.isNaN(d.getTime())) return { LYD: null, AED: null };
-  const [lyd, aed] = await Promise.all([perUsdRate("LYD", d), perUsdRate("AED", d)]);
-  return { LYD: lyd?.toString() ?? null, AED: aed?.toString() ?? null };
+  return entryRates(Number.isNaN(d.getTime()) ? null : d);
 }
 
 /**

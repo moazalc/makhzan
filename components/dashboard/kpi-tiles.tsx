@@ -6,6 +6,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { SalesPulse } from "@/modules/invoices/sales-pulse";
 import type { OpenInvoiceBucket } from "@/modules/invoices/service";
 import { Card, CardContent } from "@/components/ui/card";
+import { MainTotal, moneyText, type MoneyContext } from "@/components/ui/money-pair";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { fill, monthName } from "./format";
@@ -15,8 +16,8 @@ import { fill, monthName } from "./format";
 //
 // Two shapes of money live here and must not be confused (spec §3.5.9):
 // sales, margin and cash in/out are FLOWS, measured over a period and stated in
-// base currency; cash on hand and what is owed are POSITIONS, one line per
-// currency and never totalled. Each tile renders only when its data was
+// main currency; cash on hand and what is owed are POSITIONS, one main total at
+// today's rates with the currencies it is held in under it. Each tile renders only when its data was
 // fetched, which is the page's permission gate.
 // ---------------------------------------------------------------------------
 
@@ -34,11 +35,12 @@ export type KpiData = {
 type Props = KpiData & {
   /** This month, "2026-09", in the business's timezone. */
   month: string;
-  locale: Locale;
+  ctx: MoneyContext;
   d: Dictionary["dashboard"];
 };
 
-export function KpiTiles({ sales, cash, cashFlow, credit, aging, month, locale, d }: Props) {
+export function KpiTiles({ sales, cash, cashFlow, credit, aging, month, ctx, d }: Props) {
+  const { locale } = ctx;
   const money = (v: Prisma.Decimal | string | number, currency: string) =>
     formatMoney(v, currency, locale);
   const k = d.kpi;
@@ -104,7 +106,7 @@ export function KpiTiles({ sales, cash, cashFlow, credit, aging, month, locale, 
 
       {cash && (
         <Tile href="/banking" label={k.cash}>
-          <Lines lines={cash} money={money} empty={k.nothing} />
+          <Lines lines={cash} ctx={ctx} empty={k.nothing} />
           {cashFlow && (
             <div className="mt-3 border-t pt-2 text-xs text-muted-foreground">
               <div>{fill(k.cashPeriod, { month: currentMonth })}</div>
@@ -125,15 +127,15 @@ export function KpiTiles({ sales, cash, cashFlow, credit, aging, month, locale, 
       {credit && (
         <Tile href="/banking/credit" label={k.owed}>
           <div className="text-xs text-muted-foreground">{k.toUs}</div>
-          <Lines lines={credit.receivable} money={money} empty={k.nothing} />
+          <Lines lines={credit.receivable} ctx={ctx} empty={k.nothing} />
           <div className="mt-2 text-xs text-muted-foreground">{k.byUs}</div>
-          <Lines lines={credit.payable} money={money} empty={k.nothing} small />
+          <Lines lines={credit.payable} ctx={ctx} empty={k.nothing} small />
           {aging && aging.some((b) => b.overdue > 0) && (
             <div className="mt-3 space-y-2 border-t pt-2">
               {aging
                 .filter((b) => b.overdue > 0)
                 .map((b) => (
-                  <AgingBar key={b.currency} bucket={b} money={money} k={k} />
+                  <AgingBar key={b.currency} bucket={b} money={(v, c) => moneyText(v, c, ctx)} k={k} />
                 ))}
             </div>
           )}
@@ -181,30 +183,19 @@ function Big({ children, muted }: { children: React.ReactNode; muted?: boolean }
 
 function Lines({
   lines,
-  money,
+  ctx,
   empty,
   small,
 }: {
   lines: Money[];
-  money: (v: Prisma.Decimal, currency: string) => string;
+  ctx: MoneyContext;
   empty: string;
   small?: boolean;
 }) {
   if (lines.length === 0) {
     return <div className="text-sm text-muted-foreground">{empty}</div>;
   }
-  return (
-    <div className="space-y-0.5">
-      {lines.map((l) => (
-        <div
-          key={l.currency}
-          className={cn("font-semibold tabular-nums", small ? "text-sm" : "text-lg")}
-        >
-          {money(l.total, l.currency)}
-        </div>
-      ))}
-    </div>
-  );
+  return <MainTotal lines={lines} ctx={ctx} className={cn("flex font-semibold", small ? "text-sm" : "text-lg")} />;
 }
 
 /** ▲ 12% — against the same days of last month, never the whole of it. */

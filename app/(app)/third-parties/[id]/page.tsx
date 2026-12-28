@@ -1,3 +1,4 @@
+import { getCellContext } from "@/components/data-table/context";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronDown, Pencil, Phone, Plus, Wallet } from "lucide-react";
@@ -199,6 +200,7 @@ export default async function ThirdPartyDetailPage({
   const lastPayment = lastPaymentRow
     ? {
         amount: lastPaymentRow.amountDelta.abs(),
+        main: lastPaymentRow.amountDeltaUsd?.abs() ?? null,
         currency: lastPaymentRow.account.currency,
         date: lastPaymentRow.valueDate,
       }
@@ -220,6 +222,7 @@ export default async function ThirdPartyDetailPage({
         // A sale brings money in, a credit note on it sends money back.
         flow: sale !== credit ? "in" : "out",
         amount: inv.total.toString(),
+        main: inv.totalUsd?.toString() ?? null,
         currency: inv.currency,
         date: inv.date,
         status: { ...paymentDocTone(inv.status), label: statusLabel(inv.status) },
@@ -236,6 +239,7 @@ export default async function ThirdPartyDetailPage({
             : `/invoices/purchases/orders/${order.id}`,
         flow: null,
         amount: null,
+        main: null,
         currency: order.currency,
         date: order.date,
       }),
@@ -248,6 +252,7 @@ export default async function ThirdPartyDetailPage({
         href: `/banking/${m.account.id}`,
         flow: m.amountDelta.greaterThan(0) ? "in" : "out",
         amount: m.amountDelta.abs().toString(),
+        main: m.amountDeltaUsd?.abs().toString() ?? null,
         currency: m.account.currency,
         date: m.valueDate,
       }),
@@ -340,6 +345,8 @@ export default async function ThirdPartyDetailPage({
       {record.city && <bdi>{record.city}</bdi>}
     </span>
   );
+
+  const ctx = await getCellContext();
 
   return (
     <Page>
@@ -477,7 +484,7 @@ export default async function ThirdPartyDetailPage({
                   lastPayment={lastPayment}
                   isVendorOnly={isVendorOnly}
                   now={now}
-                  locale={locale}
+                  ctx={ctx}
                   t={t}
                 />
               )}
@@ -489,7 +496,7 @@ export default async function ThirdPartyDetailPage({
                   viewAllHref={`${base}?tab=invoices`}
                   graceDays={settings.overdueInvoiceAlertDays}
                   now={now}
-                  locale={locale}
+                  ctx={ctx}
                   calendar={calendar}
                   t={o}
                 />
@@ -502,7 +509,7 @@ export default async function ThirdPartyDetailPage({
                   viewAllHref={`${base}?tab=invoices${isCustomer ? "&dir=purchase" : ""}`}
                   graceDays={settings.overdueInvoiceAlertDays}
                   now={now}
-                  locale={locale}
+                  ctx={ctx}
                   calendar={calendar}
                   t={o}
                 />
@@ -531,7 +538,7 @@ export default async function ThirdPartyDetailPage({
                 />
               )}
               {partyDocs && (
-                <RecentCard items={recent} locale={locale} calendar={calendar} t={o} />
+                <RecentCard items={recent} ctx={ctx} calendar={calendar} t={o} />
               )}
             </>
           }
@@ -579,13 +586,14 @@ export default async function ThirdPartyDetailPage({
             showRates={url.showRates}
             showLinks={url.showLinks}
             showNotes={url.showNotes}
+            perMain={ctx.perMain}
             partyHref={base}
             locale={locale}
             calendar={calendar}
             dict={dict}
           />
           {discounts && (
-            <PartyDiscountsCard discounts={discounts} locale={locale} t={t.statement.discounts} />
+            <PartyDiscountsCard discounts={discounts} ctx={ctx} t={t.statement.discounts} />
           )}
         </div>
       )}

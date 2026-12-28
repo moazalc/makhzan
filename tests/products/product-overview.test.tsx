@@ -22,9 +22,9 @@ import {
 //      back — read off the stock ledger, never a purchase or a transfer.
 //   2. "Last bought" is the newest real purchase at the price actually paid;
 //      a draft is not a purchase and a sale is not buying.
-//   3. The margin under a price is over cost, measured in ONE currency: a
-//      dollar price is restated at today's rate, and with no rate the margin
-//      is unknown rather than dollars over dinars.
+//   3. The margin under a price is over cost, both in dollars: a price listed
+//      in another currency is restated at today's rate, and with no rate the
+//      margin is unknown rather than dinars over dollars.
 //   4. The stock tile writes out where the stock is, rather than hiding it
 //      behind a hover a phone cannot do.
 // ---------------------------------------------------------------------------
@@ -51,9 +51,9 @@ describe("priceMargin", () => {
       kind: "known",
       belowCost: false,
     });
-    const usd = priceMargin({ price: dec(30), rate: dec(5), cost: dec(100) });
-    // $30 at 5 is 150 dinars on a 100-dinar cost: 50%, not −70%.
-    expect(usd.kind === "known" && usd.pct.toNumber()).toBe(50);
+    const listedInDinars = priceMargin({ price: dec(150), rate: dec("0.2"), cost: dec(20) });
+    // 150 dinars at 5 is $30 on a $20 cost: 50%, not 650%.
+    expect(listedInDinars.kind === "known" && listedInDinars.pct.toNumber()).toBe(50);
   });
 
   it("flags a price under cost, and admits what it cannot know", () => {

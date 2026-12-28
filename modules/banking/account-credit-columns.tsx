@@ -1,7 +1,9 @@
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney, decimalToNumber } from "@/lib/format";
+import { worthInMain } from "@/lib/main-money";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { CreditEntryRow } from "./service";
@@ -12,7 +14,7 @@ const txnCols = { en: en.banking.txn.columns, ar: ar.banking.txn.columns };
 const entryType = { en: en.banking.creditEntryType, ar: ar.banking.creditEntryType };
 const directions = { en: en.banking.credit.directions, ar: ar.banking.credit.directions };
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
 
@@ -54,10 +56,8 @@ export const accountCreditColumns: Column<CreditEntryRow>[] = [
     id: "amount",
     header: { en: txnCols.en.amount, ar: txnCols.ar.amount },
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums font-medium">
-        {formatMoney(row.amountDelta, row.currency, locale)}
-      </span>
+    cell: (row, ctx) => (
+      <MoneyPair amount={row.amountDelta} currency={row.currency} main={row.amountDeltaUsd} ctx={ctx} className="font-medium" />
     ),
     exportValue: (row) => decimalToNumber(row.amountDelta),
     exportFormat: "money",
@@ -66,10 +66,14 @@ export const accountCreditColumns: Column<CreditEntryRow>[] = [
     id: "balance",
     header: { en: txnCols.en.balance, ar: txnCols.ar.balance },
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums text-muted-foreground">
-        {formatMoney(row.balanceAfter, row.currency, locale)}
-      </span>
+    cell: (row, ctx) => (
+      <MoneyPair
+        amount={row.balanceAfter}
+        currency={row.currency}
+        main={worthInMain(row.balanceAfter, ctx.perMain[row.currency])}
+        ctx={ctx}
+        className="text-muted-foreground"
+      />
     ),
     exportValue: (row) => decimalToNumber(row.balanceAfter),
     exportFormat: "money",

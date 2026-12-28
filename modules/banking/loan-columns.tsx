@@ -1,8 +1,10 @@
 import Link from "next/link";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney, decimalToNumber } from "@/lib/format";
+import { worthInMain } from "@/lib/main-money";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { LoanRow } from "./service";
@@ -17,7 +19,7 @@ const dirLabel = (v: LoanRow["direction"], locale: "en" | "ar") =>
 const statusLabel = (v: LoanRow["status"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).banking.loan.loanStatus[v];
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
 
@@ -52,8 +54,8 @@ export const loanColumns: Column<LoanRow>[] = [
     header: header("principal"),
     sortable: true,
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums">{formatMoney(row.principal, row.currency, locale)}</span>
+    cell: (row, ctx) => (
+      <MoneyPair amount={row.principal} currency={row.currency} main={row.principalUsd} ctx={ctx} />
     ),
     exportValue: (row) => decimalToNumber(row.principal),
     exportFormat: "money",
@@ -62,10 +64,15 @@ export const loanColumns: Column<LoanRow>[] = [
     id: "outstanding",
     header: header("outstanding"),
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums font-medium">
-        {formatMoney(row.outstanding, row.currency, locale)}
-      </span>
+    // Still owed, so it is worth what it would settle at today.
+    cell: (row, ctx) => (
+      <MoneyPair
+        amount={row.outstanding}
+        currency={row.currency}
+        main={worthInMain(row.outstanding, ctx.perMain[row.currency])}
+        ctx={ctx}
+        className="font-medium"
+      />
     ),
     exportValue: (row) => decimalToNumber(row.outstanding),
     exportFormat: "money",

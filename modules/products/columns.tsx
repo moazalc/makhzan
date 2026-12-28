@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ImageOff } from "lucide-react";
 import type { Column } from "@/components/data-table/types";
-import { formatMoney, decimalToNumber } from "@/lib/format";
+import { worthInMain } from "@/lib/main-money";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { ProductRowWithStock } from "./service";
@@ -103,11 +105,17 @@ export const productColumns: Column<ProductRowWithStock>[] = [
     header: header("sellPrice"),
     sortable: true,
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="whitespace-nowrap tabular-nums">
-        {formatMoney(row.sellPrice, row.currency, locale)}
-      </span>
-    ),
+    cell: (row, ctx) =>
+      row.sellPrice ? (
+        <MoneyPair
+          amount={row.sellPrice}
+          currency={row.currency}
+          main={worthInMain(row.sellPrice, ctx.perMain[row.currency])}
+          ctx={ctx}
+        />
+      ) : (
+        "—"
+      ),
     exportValue: (row) => decimalToNumber(row.sellPrice),
     exportFormat: "money",
   },
@@ -116,11 +124,17 @@ export const productColumns: Column<ProductRowWithStock>[] = [
     header: header("retailPrice"),
     sortable: true,
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="whitespace-nowrap tabular-nums">
-        {formatMoney(row.retailPrice, row.currency, locale)}
-      </span>
-    ),
+    cell: (row, ctx) =>
+      row.retailPrice ? (
+        <MoneyPair
+          amount={row.retailPrice}
+          currency={row.currency}
+          main={worthInMain(row.retailPrice, ctx.perMain[row.currency])}
+          ctx={ctx}
+        />
+      ) : (
+        "—"
+      ),
     exportValue: (row) => decimalToNumber(row.retailPrice),
     exportFormat: "money",
   },

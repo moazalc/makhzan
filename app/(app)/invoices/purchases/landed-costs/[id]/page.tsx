@@ -1,3 +1,5 @@
+import { MoneyPair } from "@/components/ui/money-pair";
+import { worthInMain } from "@/lib/main-money";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
@@ -89,7 +91,7 @@ export default async function LandedCostDetailPage({
   // over and the dialog narrows them per cost — a dollar freight bill can come
   // out of the dollar account or the dinar one, and nothing else, because those
   // are the only two currencies the line's frozen rate can reach.
-  const canPay = canUpdate && Number(doc.remaining) > 0;
+  const canPay = canUpdate && doc.lines.some((l) => Number(l.remaining) > 0);
   const payAccounts = canPay ? await getAllPaymentAccounts() : [];
 
   const locale = await getLocale();
@@ -98,11 +100,10 @@ export default async function LandedCostDetailPage({
   // Inline table headers come from the viewer's own dictionary — the table only
   // renders in the current locale, so one string serves both slots.
   const h = (label: string) => ({ en: label, ar: label });
-  const base = doc.baseCurrency;
+  const main = doc.mainCurrency;
 
-  // Every figure it totals is base-denominated, which is why the base column is
-  // the one the footer sits under (see landedCostPaymentColumns).
-  const paymentColumns = landedCostPaymentColumns({ baseCurrency: base, showRates });
+  // The main-currency column is the one the footer sits under (see landedCostPaymentColumns).
+  const paymentColumns = landedCostPaymentColumns({ mainCurrency: main, showRates });
 
   const tone =
     doc.status === "PAID" ? "secondary" : doc.status === "PARTIAL" ? "outline" : "destructive";
@@ -133,7 +134,6 @@ export default async function LandedCostDetailPage({
               <PayLandedCostDialog
                 landedCostId={doc.id}
                 invoiceId={doc.invoiceId}
-                baseCurrency={base}
                 lines={doc.lines}
                 accounts={payAccounts}
                 vendorName={doc.vendorId ? doc.vendorName : null}
@@ -169,23 +169,23 @@ export default async function LandedCostDetailPage({
         </Field>
       </section>
 
-      {/* All four are base-denominated (see t.totalIsBase below), so they are
+      {/* All four are in the main currency (see t.totalIsBase below), so they are
           commensurable with each other and with the invoice net. */}
       <SummaryStrip>
-        <SummaryItem label={t.total} value={formatMoney(doc.total, base, locale)} />
+        <SummaryItem label={t.total} value={formatMoney(doc.total, main, locale)} />
         <SummaryItem
           label={t.paid}
-          value={formatMoney(doc.paidAmount, base, locale)}
+          value={formatMoney(doc.paidAmount, main, locale)}
           tone="success"
         />
         <SummaryItem
           label={t.remaining}
-          value={formatMoney(doc.remaining, base, locale)}
-          tone={Number(doc.remaining) === 0 ? "muted" : "warning"}
+          value={formatMoney(doc.remaining, main, locale)}
+          tone={!doc.lines.some((l) => Number(l.remaining) > 0) ? "muted" : "warning"}
         />
         <SummaryItem
           label={t.invoiceNet}
-          value={formatMoney(doc.invoiceNetBase, base, locale)}
+          value={formatMoney(doc.invoiceNetUsd, main, locale)}
           tone="muted"
         />
       </SummaryStrip>
@@ -216,8 +216,8 @@ export default async function LandedCostDetailPage({
       {tab === "details" && (
         <>
 
-      {/* The cost lines broken out: freight $200 @ 9.4 = 1,880 LYD, customs
-          1,500 LYD @ 1. Both halves shown, because the agreed number and the
+      {/* The cost lines broken out: freight $200, customs 1,500 LYD @ 7.5 =
+          $200. Both halves shown, because the agreed number and the
           booked number are different facts and either can be the one queried. */}
       <section className="space-y-3">
         <h2 className="text-lg font-medium">{t.lines}</h2>
@@ -235,7 +235,9 @@ export default async function LandedCostDetailPage({
               id: "amount",
               header: h(t.cols.amount),
               align: "end",
-              cell: (l) => formatMoney(l.amount, l.currency, locale),
+              cell: (l, ctx) => (
+                <MoneyPair amount={l.amount} currency={l.currency} main={l.amountUsd} ctx={ctx} lead="own" />
+              ),
             },
             {
               id: "rate",
@@ -243,25 +245,30 @@ export default async function LandedCostDetailPage({
               align: "end",
               cell: (l) => (
                 <span className="text-muted-foreground">
-                  {formatNumber(l.exchangeRate, locale, { maximumFractionDigits: 6 })}
+                  {l.currency === main ? "—" : formatNumber(l.perUsd, locale, { maximumFractionDigits: 6 })}
                 </span>
               ),
             },
             {
               id: "converted",
-              header: h(`${t.cols.converted} (${base})`),
+              header: h(`${t.cols.converted} (${main})`),
               align: "end",
-              cell: (l) => <span className="font-medium">{formatMoney(l.amountBase, base, locale)}</span>,
+              cell: (l) => <span className="font-medium">{formatMoney(l.amountUsd, main, locale)}</span>,
             },
             {
               id: "remaining",
               header: h(t.remaining),
               align: "end",
-              cell: (l) =>
+              cell: (l, ctx) =>
                 Number(l.remaining) <= 0 ? (
                   <Badge variant="secondary">{t.status.PAID}</Badge>
                 ) : (
-                  formatMoney(l.remaining, l.currency, locale)
+                  <MoneyPair
+                    amount={l.remaining}
+                    currency={l.currency}
+                    main={worthInMain(l.remaining, l.perUsd)}
+                    ctx={ctx}
+                  />
                 ),
             },
           ] satisfies Column<(typeof doc.lines)[number]>[]}
@@ -271,11 +278,7 @@ export default async function LandedCostDetailPage({
             <tr>
               <StaticTableFootCell colSpan={4}>{dict.dataTable.total}</StaticTableFootCell>
               <StaticTableFootCell align="end" emphasis>
-                {formatMoney(
-                  doc.lines.reduce((sum, l) => sum + Number(l.amountBase), 0),
-                  base,
-                  locale,
-                )}
+                {formatMoney(doc.total, main, locale)}
               </StaticTableFootCell>
               <StaticTableFootCell />
             </tr>
@@ -291,7 +294,7 @@ export default async function LandedCostDetailPage({
         <section className="space-y-3">
           <h2 className="text-lg font-medium">{t.adjustments}</h2>
           <StaticTable
-            columns={landedCostAdjustmentColumns("USD")}
+            columns={landedCostAdjustmentColumns(main)}
             rows={flattenAdjustments(doc.adjustments)}
             getRowId={(r) => r.id}
           />
@@ -325,7 +328,7 @@ export default async function LandedCostDetailPage({
                     {t.paid}
                   </StaticTableFootCell>
                   <StaticTableFootCell align="end">
-                    {formatMoney(doc.paidAmount, base, locale)}
+                    {formatMoney(doc.paidAmount, main, locale)}
                   </StaticTableFootCell>
                 </tr>
                 <tr>
@@ -333,7 +336,7 @@ export default async function LandedCostDetailPage({
                     {t.remaining}
                   </StaticTableFootCell>
                   <StaticTableFootCell align="end" emphasis>
-                    {formatMoney(doc.remaining, base, locale)}
+                    {formatMoney(doc.remaining, main, locale)}
                   </StaticTableFootCell>
                 </tr>
               </>

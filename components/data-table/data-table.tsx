@@ -1,5 +1,3 @@
-import { getLocale } from "@/lib/i18n/locale";
-import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
   pageCount as computePageCount,
@@ -7,6 +5,7 @@ import {
   type Sort,
 } from "@/lib/list-params";
 import { cn } from "@/lib/utils";
+import { getCellContext } from "./context";
 import { DataTableSearch } from "./data-table-search";
 import { DataTableFilters } from "./data-table-filters";
 import { DataTablePagination } from "./data-table-pagination";
@@ -85,8 +84,8 @@ export async function DataTable<Row>({
   export: exportProps,
   totals,
 }: DataTableProps<Row>) {
-  const locale = await getLocale();
-  const calendar = await getCalendar();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const t = (await getDictionary(locale)).dataTable;
   const count = computePageCount(total, pageSize);
   // Every column but the first (the row's identity) can be hidden, unless it
@@ -163,7 +162,7 @@ export async function DataTable<Row>({
                       col.align === "end" && "text-end tabular-nums",
                     )}
                   >
-                    {col.cell(row, { locale, calendar })}
+                    {col.cell(row, ctx)}
                   </td>
                 ));
                 return href ? (

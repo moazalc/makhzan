@@ -51,18 +51,23 @@ export default async function PeriodsPage() {
           ""
         ),
     },
-    {
-      id: "revaluation",
-      header: header("revaluation"),
-      cell: (r) =>
-        r.revaluationEntry ? (
-          <Link href={`/books/journal/${r.revaluationEntry.id}`} className="font-mono text-xs text-primary hover:underline">
-            {r.revaluationEntry.number}
-          </Link>
-        ) : (
-          ""
-        ),
-    },
+    // Months closed before revaluation was dropped still link to theirs.
+    ...(rows.some((r) => r.revaluationEntry)
+      ? [
+        {
+          id: "revaluation",
+          header: header("revaluation"),
+          cell: (r) =>
+            r.revaluationEntry ? (
+              <Link href={`/books/journal/${r.revaluationEntry.id}`} className="font-mono text-xs text-primary hover:underline">
+                {r.revaluationEntry.number}
+              </Link>
+            ) : (
+              ""
+            ),
+        } satisfies Column<PeriodRow>,
+        ]
+      : []),
     {
       id: "actions",
       header: header("actions"),

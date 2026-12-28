@@ -25,7 +25,7 @@ export type SaleSetup = {
   accountId: string;
 };
 
-/** Customer + product + warehouse + a LYD cash account. */
+/** Customer + product + warehouse + a cash account, in dinars unless told otherwise. */
 export async function setupSale(options: { openingBalance?: number; currency?: "LYD" | "USD" } = {}) {
   const currency = options.currency ?? "LYD";
   const [customer, product, warehouse] = await Promise.all([
@@ -98,10 +98,11 @@ export async function makeValidatedInvoice(
 export async function makeDraftInvoice(
   setup: Pick<SaleSetup, "customerId" | "productId">,
   lines: LineSpec[] = [{ quantity: 1, unitPrice: 100 }],
+  currency: "LYD" | "USD" = "LYD",
 ) {
   const order = await createOrder({
     customerId: setup.customerId,
-    currency: "LYD",
+    currency,
     discountPct: "0",
     lines: lines.map(toLineInput(setup.productId)),
   });

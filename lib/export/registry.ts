@@ -1,3 +1,4 @@
+import { worthInMain } from "@/lib/main-money";
 import "server-only";
 import { REPORT_EXPORTS } from "./reports";
 import type { Column } from "@/components/data-table/types";
@@ -8,11 +9,11 @@ import {
 } from "@/components/data-table/parse-filters";
 import { decimalToNumber } from "@/lib/format";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency, perUsdRates } from "@/lib/fx";
 import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getInvoiceDetailById, getInvoiceLandedCosts, getOrderById } from "@/modules/invoices/queries";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
-import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
+import { invoiceMoneyView, wantsMainView } from "@/modules/invoices/money-view";
 import { purchaseLineColumns } from "@/modules/invoices/purchase-line-columns";
 import { orderLineColumns } from "@/modules/invoices/order-line-columns";
 import {
@@ -128,7 +129,8 @@ import {
   LOAN_SORTABLE,
   PAYSLIP_SORTABLE,
   type LedgerRow,
-  type CreditEntryRow,
+  type CreditBalanceRow,
+  CreditEntryRow,
   type ExpenseRow,
   type LoanRow,
   type PayslipRow,
@@ -172,6 +174,16 @@ import {
   type AnyExportResource,
   type RawParams,
 } from "./types";
+
+/** What the row's amount is worth in the main currency, beside the amount that really moved. */
+function mainValueColumn<Row>(main: string, value: (row: Row) => Prisma.Decimal | null): Column<Row> {
+  return exportOnlyColumn<Row>({
+    id: "mainValue",
+    header: { en: `Value (${main})`, ar: `القيمة (${main})` },
+    exportValue: (row) => decimalToNumber(value(row)),
+    exportFormat: "money",
+  });
+}
 
 // ---------------------------------------------------------------------------
 // EXPORTABLES — the catalog (spec §5.3).
@@ -450,7 +462,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Invoices", ar: "الفواتير" },
     sortable: INVOICE_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
-    columns: () => [
+    columns: async () => [
       ...invoiceColumns,
       // The screen shows what is still owed; the file keeps what was paid too,
       // as it always had, for whoever reconciles it.
@@ -461,6 +473,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportFormat: "money",
       }),
       exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+      mainValueColumn<InvoiceRow>(await getMainCurrency(), (row) => row.totalUsd),
     ],
     load: async ({ raw, params }) => {
       // The same filters and chip the screen applied, so the file is the list.
@@ -490,7 +503,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Purchase invoices", ar: "فواتير الشراء" },
     sortable: INVOICE_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
-    columns: () => [
+    columns: async () => [
       ...vendorInvoiceColumns,
       // As on the sales export: the screen shows what is still to pay, the
       // file keeps what was paid too.
@@ -501,6 +514,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportFormat: "money",
       }),
       exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+      mainValueColumn<InvoiceRow>(await getMainCurrency(), (row) => row.totalUsd),
     ],
     load: ({ raw, params }) => {
       // The same filters and chip the screen applied, so the file is the list.
@@ -520,14 +534,14 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
 
   // Landed costs across every shipment (spec §3.5.8). Reuses the page's own
   // filters and list query per §5.3, so the file matches what is on screen.
-  // Only summable at all because every total is base currency now.
+  // Only summable at all because every total is in the main currency.
   "landed-costs": defineExport({
     key: "landed-costs",
     permission: "invoices:read",
     title: { en: "Landed costs", ar: "تكاليف الاستيراد" },
     sortable: LANDED_COST_SORTABLE,
     defaultSort: { field: "date", dir: "desc" },
-    columns: async () => landedCostColumns(await getBaseCurrency()),
+    columns: async () => landedCostColumns(await getMainCurrency()),
     load: async ({ raw, params }) => {
       // The vendor chip's options are data-driven, so the definitions have to be
       // rebuilt here exactly as the page builds them or `parseFilters` would
@@ -553,15 +567,15 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     permission: "invoices:read",
     title: { en: "Invoice items", ar: "أصناف الفاتورة" },
     sortable: INVOICE_LINE_SORTABLE,
-    // The invoice only decides the money view (document currency, or base when
-    // the page's toggle is on); without one — the registry's own checks — the
-    // columns are the same, stated in base.
+    // The invoice only decides the money view (document currency, or the main
+    // one when the page's toggle is on); without one — the registry's own checks — the
+    // columns are the same, stated in the main currency.
     columns: async (raw) => {
-      const base = await getBaseCurrency();
+      const main = await getMainCurrency();
       const id = typeof raw.invoiceId === "string" ? raw.invoiceId : undefined;
       const invoice = id ? await getInvoiceDetailById(id) : null;
-      const doc = invoice ?? { currency: base, exchangeRate: new Prisma.Decimal(1) };
-      return invoiceLineColumns(invoiceMoneyView(doc, base, wantsBaseView(raw)));
+      const doc = invoice ?? { currency: main, exchangeRate: new Prisma.Decimal(1), usdRate: null };
+      return invoiceLineColumns(invoiceMoneyView(doc, main, wantsMainView(raw)));
     },
     load: async ({ raw, params }) => {
       const invoice = await invoiceForExport(raw);
@@ -587,13 +601,13 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Purchase invoice items", ar: "أصناف فاتورة الشراء" },
     sortable: PURCHASE_LINE_SORTABLE,
     columns: async (raw) => {
-      const base = await getBaseCurrency();
+      const main = await getMainCurrency();
       const id = typeof raw.invoiceId === "string" ? raw.invoiceId : undefined;
       const invoice = id ? await getInvoiceDetailById(id) : null;
       const landed = invoice && invoice.type !== "CREDIT_NOTE" ? await getInvoiceLandedCosts(invoice.id) : null;
-      const doc = invoice ?? { currency: base, exchangeRate: new Prisma.Decimal(1) };
+      const doc = invoice ?? { currency: main, exchangeRate: new Prisma.Decimal(1), usdRate: null };
       return purchaseLineColumns(
-        invoiceMoneyView(doc, base, wantsBaseView(raw)),
+        invoiceMoneyView(doc, main, wantsMainView(raw)),
         landed ? Number(landed.rate) : 1,
       );
     },
@@ -624,7 +638,9 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       const id = typeof raw.orderId === "string" ? raw.orderId : undefined;
       const order = id ? await getOrderById(id) : null;
       return orderLineColumns({
-        currency: order?.currency ?? (await getBaseCurrency()),
+        view: order
+          ? invoiceMoneyView(order, await getMainCurrency(), true)
+          : { currency: await getMainCurrency(), m: Number },
         docDiscountPct: order ? Number(order.discountPct.toString()) : 0,
         purchase: order?.direction === "PURCHASE",
       });
@@ -657,13 +673,14 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Account transactions", ar: "حركات الحساب" },
     sortable: TXN_SORTABLE,
     defaultSort: { field: "valueDate", dir: "desc" },
-    columns: () => [
+    columns: async () => [
       ...transactionColumns({ showAccount: true }),
       exportOnlyColumn<LedgerRow>({
         id: "currency",
         header: CURRENCY,
         exportValue: (row) => row.account.currency,
       }),
+      mainValueColumn<LedgerRow>(await getMainCurrency(), (row) => row.amountDeltaUsd),
     ],
     load: async ({ raw, params }) =>
       getTransactions({
@@ -699,7 +716,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     permission: "banking:read",
     title: { en: "Statement of account", ar: "كشف حساب" },
     sortable: [],
-    columns: async () => statementExportColumns(await getBaseCurrency()),
+    columns: async () => statementExportColumns(await getMainCurrency()),
     load: async ({ raw, params }) => {
       const statement = await getStatement(
         // The same reader the statement tab and the print route use, so all
@@ -718,7 +735,14 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     permission: "banking:read",
     title: { en: "Credit balances", ar: "أرصدة الآجل" },
     sortable: [],
-    columns: () => creditColumns,
+    // An open balance has no rate of its own: it is worth what today's rate says.
+    columns: async () => {
+      const [main, perMain] = await Promise.all([getMainCurrency(), perUsdRates()]);
+      return [
+        ...creditColumns,
+        mainValueColumn<CreditBalanceRow>(main, (row) => worthInMain(row.balance, perMain[row.currency])),
+      ];
+    },
     load: ({ raw, params }) => {
       const filters = parseFilters(raw, creditFilters);
       return getCreditBalances({
@@ -735,9 +759,10 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     permission: "banking:read",
     title: { en: "Credit entries", ar: "حركات الآجل" },
     sortable: [],
-    columns: () => [
+    columns: async () => [
       ...accountCreditColumns,
       exportOnlyColumn<CreditEntryRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+      mainValueColumn<CreditEntryRow>(await getMainCurrency(), (row) => row.amountDeltaUsd),
     ],
     load: ({ raw, params }) =>
       getAccountCreditSettlements({ ...params, accountId: requireParam(raw, "accountId") }),
@@ -749,7 +774,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Expenses", ar: "المصروفات" },
     sortable: EXPENSE_SORTABLE,
     defaultSort: { field: "date", dir: "desc" },
-    columns: () => [
+    columns: async () => [
       ...expenseColumns,
       exportOnlyColumn<ExpenseRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
       exportOnlyColumn<ExpenseRow>({
@@ -758,6 +783,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportValue: (row) => decimalToNumber(row.paidAmount),
         exportFormat: "money",
       }),
+      mainValueColumn<ExpenseRow>(await getMainCurrency(), (row) => row.amountUsd),
     ],
     load: async ({ raw, params }) => {
       const filters = parseFilters(raw, expenseFilters(await getExpenseCategories()));
@@ -781,7 +807,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Party settlements", ar: "التسويات بين الأطراف" },
     sortable: SETTLEMENT_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
-    columns: () => [
+    columns: async () => [
       ...settlementColumns,
       // Both legs' currencies, which the screen carries inside its money cells.
       exportOnlyColumn<SettlementRow>({
@@ -800,6 +826,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportValue: (row) => Number(row.rate),
         exportFormat: "number",
       }),
+      mainValueColumn<SettlementRow>(await getMainCurrency(), (row) => row.fromMain),
     ],
     load: ({ raw, params }) => {
       const filters = parseFilters(raw, transferFilters);
@@ -814,9 +841,10 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Loans", ar: "القروض" },
     sortable: LOAN_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
-    columns: () => [
+    columns: async () => [
       ...loanColumns,
       exportOnlyColumn<LoanRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+      mainValueColumn<LoanRow>(await getMainCurrency(), (row) => row.principalUsd),
     ],
     load: ({ raw, params }) => {
       const filters = parseFilters(raw, loanFilters);
@@ -836,7 +864,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Payslips", ar: "قسائم الرواتب" },
     sortable: PAYSLIP_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
-    columns: () => [
+    columns: async () => [
       ...payslipColumns(),
       exportOnlyColumn<PayslipRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
       exportOnlyColumn<PayslipRow>({
@@ -851,6 +879,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportValue: (row) => decimalToNumber(row.advanceDeducted),
         exportFormat: "money",
       }),
+      mainValueColumn<PayslipRow>(await getMainCurrency(), (row) => row.grossSalaryUsd),
     ],
     load: ({ params }) => getPayslips(params),
   }),

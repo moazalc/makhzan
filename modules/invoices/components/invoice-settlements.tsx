@@ -17,42 +17,33 @@ import type { SettlementRow } from "../settlements";
  */
 export async function InvoiceSettlements({
   rows,
-  direction,
   currency,
-  baseCurrency,
-  showBase,
-  showRates,
+  mainCurrency,
+  showMain,
+  showMainColumn,
   settled,
   remaining,
-  ratesToggle,
   undoDiscountsOf,
 }: {
   rows: SettlementRow[];
-  direction: "SALE" | "PURCHASE";
   /** The currency the page is stating its money in right now. */
   currency: string;
-  baseCurrency: string;
-  showBase: boolean;
-  showRates: boolean;
+  mainCurrency: string;
+  showMain: boolean;
+  showMainColumn: boolean;
   /** Everything that has come off the total, as the header counts it. */
   settled: number;
   remaining: number;
-  /**
-   * The rate/base checkbox, passed in rather than rendered here: it is a Client
-   * Component and this one is not, and only the page knows whether the document
-   * is in a currency where a rate column means anything.
-   */
-  ratesToggle?: React.ReactNode;
   /** The invoice whose late discounts the viewer may undo, if they may. */
   undoDiscountsOf?: string;
 }) {
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.invoices.settlement;
-  const columns = settlementColumns({ direction, currency, baseCurrency, showBase, showRates, undoDiscountsOf });
+  const columns = settlementColumns({ currency, mainCurrency, showMain, showMainColumn, undoDiscountsOf });
 
   // The footer's figures belong under the amount column, wherever it has ended
-  // up: the rate columns are appended AFTER it, so counting from the left is
+  // up: the main-value column is appended AFTER it, so counting from the left is
   // what keeps the totals lined up with the numbers they total.
   const amountAt = columns.findIndex((c) => c.id === "amount");
   const trailing = columns.length - amountAt - 1;
@@ -72,10 +63,7 @@ export async function InvoiceSettlements({
 
   return (
     <section className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">{t.title}</h2>
-        {ratesToggle}
-      </div>
+      <h2 className="text-sm font-semibold">{t.title}</h2>
       <StaticTable
         columns={columns}
         rows={rows}

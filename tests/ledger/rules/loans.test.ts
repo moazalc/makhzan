@@ -16,7 +16,7 @@ const lent: LoanFacts = {
 const borrowed: LoanFacts = { ...lent, direction: "PAYABLE" };
 const repayment: LoanRepaymentFacts = {
   creditEntryId: "c1", date, loan: lent, amount: D(3500), repaidBefore: D(0),
-  cash: { bankAccountId: "b1", usd: D("486.11"), exchangeRate: D(1), usdRate: D("7.2") },
+  cash: { bankAccountId: "b1", currency: "LYD", amount: D(3500), usd: D("486.11"), exchangeRate: D(1), usdRate: D("7.2") },
 };
 
 describe("loans", () => {

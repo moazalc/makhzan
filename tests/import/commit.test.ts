@@ -88,7 +88,7 @@ describe("commitImport", () => {
     // The commit reuses `toData` rather than reimplementing the price/margin
     // rule, so this is the test that keeps `reconcileMargin` in one place.
     await planAndCommit(
-      ["label", "costPriceBase", "sellPrice"],
+      ["label", "costPriceUsd", "sellPrice"],
       [["فلتر", "100", "130"]],
     );
 
@@ -147,7 +147,7 @@ describe("commitImport — typed costs in USD", () => {
     await prisma.exchangeRate.create({
       data: { currency: "USD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToBase: new Prisma.Decimal("9") },
     });
-    await planAndCommit(["label", "costPriceBase"], [["أ", "90"], ["ب", "45"], ["ج", "90"], ["د", ""]]);
+    await planAndCommit(["label", "costPriceUsd"], [["أ", "10"], ["ب", "5"], ["ج", "10"], ["د", ""]]);
 
     const usd = async (label: string) =>
       (await prisma.product.findFirstOrThrow({ where: { label } })).costPriceUsd?.toString() ?? null;
@@ -196,7 +196,8 @@ describe("commitImport — opening stock (D56)", () => {
     });
 
     const movement = await prisma.stockMovement.findFirstOrThrow();
-    expect(movement.unitCost?.toString()).toBe("32.5");
+    expect(movement.unitCostUsd?.toString()).toBe("32.5");
+    expect(movement.unitCost?.toString()).toBe("162.5"); // the seeded 5 LYD per USD
   });
 
   it("skips a row whose quantity is blank", async () => {
@@ -253,7 +254,8 @@ describe("commitImport — opening stock (D56)", () => {
         warehouseId: warehouse.id,
         type: "INITIAL",
         qtyDelta: new Prisma.Decimal("12"),
-        unitCost: new Prisma.Decimal("32.50"),
+        unitCost: new Prisma.Decimal("162.50"),
+        unitCostUsd: new Prisma.Decimal("32.50"),
       }),
     );
     const viaHelper = await prisma.stockMovement.findFirstOrThrow({
@@ -268,6 +270,7 @@ describe("commitImport — opening stock (D56)", () => {
       qtyDelta: m.qtyDelta.toString(),
       qtyAfter: m.qtyAfter.toString(),
       unitCost: m.unitCost?.toString() ?? null,
+      unitCostUsd: m.unitCostUsd?.toString() ?? null,
       warehouseId: m.warehouseId,
       reasonCode: m.reasonCode,
       reason: m.reason,

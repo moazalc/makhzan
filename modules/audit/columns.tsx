@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { formatDate } from "@/lib/format";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
@@ -35,12 +35,12 @@ const RESULT_TONE: Record<string, StatusTone> = {
   ERROR: "danger",
 };
 
-export function formatAt(at: Date, ctx: CellContext) {
+export function formatAt(at: Date, ctx: DateContext) {
   return <DateText value={at} ctx={ctx} timeStyle="short" />;
 }
 
 /** The dialog trigger, shared by the list column and the entity Activity card. */
-export function auditDetailFor(row: AuditRow, ctx: CellContext) {
+export function auditDetailFor(row: AuditRow, ctx: DateContext) {
   const { locale } = ctx;
   return (
     <AuditDetail

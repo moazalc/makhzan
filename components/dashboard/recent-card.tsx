@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import type { Prisma } from "@/lib/generated/prisma/client";
-import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
-import { formatMoney } from "@/lib/format";
+import { MoneyPair, type MoneyContext } from "@/components/ui/money-pair";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
@@ -16,6 +15,7 @@ type RecentInvoice = {
   status: string;
   currency: string;
   total: Prisma.Decimal;
+  totalUsd: Prisma.Decimal | null;
   customer: { name: string; displayName: string | null };
 };
 
@@ -26,12 +26,12 @@ type RecentInvoice = {
  */
 export function RecentCard({
   invoices,
-  locale,
+  ctx,
   d,
   statusLabels,
 }: {
   invoices: RecentInvoice[];
-  locale: Locale;
+  ctx: MoneyContext;
   d: Dictionary["dashboard"]["recent"];
   statusLabels: Record<string, string>;
 }) {
@@ -73,9 +73,13 @@ export function RecentCard({
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <span className="whitespace-nowrap text-sm font-medium tabular-nums">
-                    {formatMoney(inv.total, inv.currency, locale)}
-                  </span>
+                  <MoneyPair
+                    amount={inv.total}
+                    currency={inv.currency}
+                    main={inv.totalUsd}
+                    ctx={ctx}
+                    className="items-end text-sm font-medium"
+                  />
                   <StatusBadge
                     {...paymentDocTone(inv.status)}
                     label={statusLabels[inv.status] ?? inv.status}

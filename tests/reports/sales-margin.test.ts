@@ -3,8 +3,7 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { createAccount } from "@/modules/banking/service";
 import { dec, makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
-import { makeValidatedInvoice, makeDraftInvoice, setupSale } from "../helpers/invoice-flow";
-import { applyMovement } from "@/modules/warehouses/service";
+import { makeValidatedInvoice, makeDraftInvoice } from "../helpers/invoice-flow";
 import {
   confirmOrder,
   createCreditNote,
@@ -17,7 +16,6 @@ import {
   validateVendorInvoice,
   sellAtCounter,
   giveDiscount,
-  refundAtCounter,
 } from "@/modules/invoices/service";
 import { runSalesMargin, salesMarginFilters } from "@/modules/invoices/reports";
 import { registerPayment } from "@/modules/invoices/service";
@@ -176,8 +174,7 @@ async function sellOverCounter(
   const invoice = await sellAtCounter({
     warehouseId: s.warehouseId,
     accountId: account.id,
-    currency: "LYD",
-    rateType: "CASH",
+    rate: "1",
     discountPct: "0",
     lines: [
       {
@@ -706,11 +703,12 @@ describe("sales margin — the walk-in row is split out of the ranking", () => {
     expect(result.rows).toHaveLength(2);
     // Pinned first though it is the smaller.
     expect(result.rows[0].counter).toBe(true);
-    expect(num(result.rows[0].revenueBase)).toBe(100);
+    expect(num(result.rows[0].revenueUsd)).toBe(100);
     expect(result.rows[1]).toMatchObject({ id: s.customerId });
     expect(result.rows[1].counter).toBeUndefined();
     expect(result.asides ?? []).toHaveLength(0);
-    expect(num(result.totals!.revenueBase)).toBe(600);
+    // $100 at the counter, and an old dinar sale of 500 at 5.
+    expect(num(result.totals!.revenueUsd)).toBe(200);
   });
 
   it("keeps the walk-in party inside the ranking on other dimensions", async () => {
@@ -1274,83 +1272,5 @@ describe("sales margin — measured in dollars", () => {
     expect(none.revenueUsd).toBeNull();
     expect(none.costedRevenueUsd).toBeNull();
     expect(none.marginUsd).toBeNull();
-  });
-});
-
-describe("sales margin — a transfer counter sale in dollars", () => {
-  // Cash 7, bank 7.5: a part listed at $100 sells for 750 LYD by transfer.
-  beforeEach(async () => {
-    await resetDb();
-    await asSuperAdmin();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "CASH", effectiveFrom: new Date(), rateToBase: dec("7") },
-    });
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "BANK", effectiveFrom: new Date(Date.now() - 1000), rateToBase: dec("7.5") },
-    });
-  });
-
-  async function transferSale() {
-    const s = await setupSale();
-    await prisma.product.update({
-      where: { id: s.productId },
-      // A known dollar cost, so the refund has a cost to reverse.
-      data: { currency: "USD", retailPrice: dec("100"), sellPrice: dec("90"), costPriceUsd: dec("60") },
-    });
-    await applyMovement(prisma, {
-      productId: s.productId,
-      warehouseId: s.warehouseId,
-      type: "ADJUSTMENT",
-      qtyDelta: dec(5),
-      unitCost: dec(10),
-      sourceType: "ADJUSTMENT",
-      sourceId: null,
-      userId: null,
-    });
-    const invoice = await sellAtCounter({
-      warehouseId: s.warehouseId,
-      accountId: s.accountId,
-      currency: "LYD",
-      rateType: "BANK",
-      discountPct: "0",
-      lines: [
-        {
-          productId: s.productId,
-          description: "Part",
-          quantity: "1",
-          unitPrice: "750",
-          discountPct: "0",
-          taxRate: "0",
-        },
-      ],
-    });
-    await dateInvoice(invoice.id, "2026-05-10");
-    return { s, invoice };
-  }
-
-  it("a transfer counter sale counts at its USD price", async () => {
-    await transferSale();
-
-    const result = await runSalesMargin(params("2026-05"));
-    expect(result.totals!.revenueBase).toBe("750");
-    expect(result.totals!.revenueUsd).toBe("100");
-  });
-
-  it("a refunded transfer counter sale nets to zero", async () => {
-    const { s, invoice } = await transferSale();
-    const line = await prisma.invoiceLine.findFirstOrThrow({ where: { invoiceId: invoice.id } });
-    const note = await refundAtCounter({
-      invoiceId: invoice.id,
-      accountId: s.accountId,
-      returnToStock: true,
-      lines: [{ invoiceLineId: line.id, quantity: "1", warehouseId: s.warehouseId }],
-    });
-    await dateInvoice(note.id, "2026-05-12");
-
-    const result = await runSalesMargin(params("2026-05"));
-    expect(result.totals!.revenueUsd).toBe("0");
-    // The goods came back: their dollar cost is reversed with the revenue.
-    expect(result.totals!.cogsUsd).toBe("0");
-    expect(result.totals!.marginUsd).toBe("0");
   });
 });

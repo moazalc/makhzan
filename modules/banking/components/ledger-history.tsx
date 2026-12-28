@@ -1,8 +1,8 @@
+import { MoneyPair } from "@/components/ui/money-pair";
 import Link from "next/link";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { Locale } from "@/lib/i18n/config";
-import type { Calendar } from "@/lib/calendar/config";
+import type { CellContext } from "@/components/data-table/types";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { TransactionRow } from "../service";
@@ -19,13 +19,12 @@ import { TABLE, TABLE_FRAME, TABLE_HEAD, TD, TH, TR } from "@/components/data-ta
 // ledger for a balance to run along.
 export function LedgerHistory({
   rows,
-  locale,
-  calendar,
+  ctx,
 }: {
   rows: TransactionRow[];
-  locale: Locale;
-  calendar: Calendar;
+  ctx: CellContext;
 }) {
+  const { locale, calendar } = ctx;
   const t = (locale === "ar" ? ar : en).banking;
   const fmtDate = (d: Date) => formatDate(d, { locale, calendar });
 
@@ -69,8 +68,15 @@ export function LedgerHistory({
                           : "text-destructive",
                       )}
                     >
-                      {positive ? "+" : "−"}
-                      {formatMoney(row.amountDelta.abs(), row.account.currency, locale)}
+                      <MoneyPair
+                        amount={row.amountDelta.abs()}
+                        currency={row.account.currency}
+                        main={row.amountDeltaUsd?.abs() ?? null}
+                        ctx={ctx}
+                        lead="own"
+                        sign={positive ? "+" : "−"}
+                        className="items-end"
+                      />
                     </td>
                   </tr>
                 );

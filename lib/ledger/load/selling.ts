@@ -146,18 +146,21 @@ const loadRefund: Loader = async (tx, id, ctx) => {
   const n = await tx.invoice.findUniqueOrThrow({ where: { id: t.sourceId } });
   const u = await invoiceUsd(n, ctx, fills);
   const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate, base: t.amountDeltaBase, usd: t.amountDeltaUsd }, ctx, fills, "AccountTransaction", id);
-  const earlier = await tx.accountTransaction.findMany({
-    where: { sourceType: "CREDIT_NOTE_REFUND", sourceId: n.id, ...before(t) },
-    select: { amountDelta: true },
+  // In the note's currency, off the party side of each refund: the cash may be in another.
+  const refunds = await tx.creditEntry.findMany({
+    where: { sourceType: "CREDIT_NOTE_REFUND", sourceId: n.id, OR: [{ cashTxnId: t.id }, { cashTxn: before(t) }] },
+    select: { amountDelta: true, cashTxnId: true },
   });
+  const sum = (own: boolean) =>
+    refunds.filter((r) => (r.cashTxnId === t.id) === own).reduce((s, r) => s.plus(r.amountDelta.abs()), ZERO);
   return {
     fills,
     entry: creditNoteRefund({
       cashTxnId: t.id, date: t.valueDate, direction: n.direction, counterpartyId: n.customerId,
-      bankAccountId: t.accountId, currency: t.account.currency, cashAmount: t.amountDelta,
-      cashExchangeRate: t.exchangeRate, cashUsdRate: cm.usdRate, cashUsd: cm.usd,
+      bankAccountId: t.accountId, currency: n.currency, amount: sum(true), cashCurrency: t.account.currency,
+      cashAmount: t.amountDelta, cashExchangeRate: t.exchangeRate, cashUsdRate: cm.usdRate, cashUsd: cm.usd,
       total: n.total, creditOpened: n.creditOpened, totalUsd: u.totalUsd, exchangeRate: n.exchangeRate, usdRate: u.usdRate,
-      refundedBefore: earlier.reduce((s, r) => s.plus(r.amountDelta.abs()), ZERO),
+      refundedBefore: sum(false),
     }),
   };
 };

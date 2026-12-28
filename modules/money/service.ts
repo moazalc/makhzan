@@ -1,19 +1,16 @@
 import "server-only";
-import { repostIfPosted } from "@/lib/ledger/shadow";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type {
   Currency,
   InvoiceDirection,
-  InvoiceType,
   RateType,
 } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { command, type CommandCtx } from "@/lib/command";
-import { getBaseCurrency, toBase } from "@/lib/fx";
-import { counterBankRateDiffUsd, plusUsd, toUsd } from "@/lib/measure";
+import { getCurrencies, getBaseCurrency, getMainCurrency, toBase } from "@/lib/fx";
+import { MEASURE_CURRENCY, plusUsd, toUsd } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
-import { CURRENCIES } from "@/lib/currencies";
 import { getSettings } from "@/modules/settings/service";
 import { businessIsoDay } from "@/lib/reports/period";
 import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
@@ -32,8 +29,8 @@ import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
 //   - a NEW rate: the market moved. Earlier documents were right; it applies
 //     from now on.
 //   - a CORRECTION: the last number was a typo. Earlier documents froze a wrong
-//     number, so the correction lists them (through their rateId / usdRateId
-//     links) and fixes the ones that can still change.
+//     number, so the correction fixes the drafts and lists what was already
+//     posted, to be undone and entered again by hand.
 //
 // The base currency never gets a row — its rate is 1 by definition, and a row
 // saying otherwise would be a contradiction the FX layer would have to resolve.
@@ -43,10 +40,8 @@ export class MoneyError extends Error {
   constructor(
     public readonly code:
       | "BASE_CURRENCY" // tried to record a rate for the base currency itself
-      | "BANK_RATE_USD_ONLY" // only the dollar has a bank rate
       | "NOT_FOUND" // the rate being corrected does not exist
       | "ALREADY_CORRECTED" // that rate was corrected already: correct the correction
-      | "REQUIRED" // the daily prompt was submitted with no rate at all
       | "SAME_RATE", // the correction is the number it corrects
   ) {
     super(code);
@@ -75,10 +70,7 @@ export type ExchangeRateRow = {
 /** The currency's latest rate, for the "today" panel at the top of the page. */
 export type LatestRate = {
   currency: Currency;
-  /** The cash rate. */
   rate: ExchangeRateRow | null;
-  /** The bank (مصرف) rate: always null for a currency other than USD. */
-  bank: ExchangeRateRow | null;
 };
 
 /** Parse a "YYYY-MM-DD" form value into UTC midnight, the start of that day. */
@@ -139,45 +131,30 @@ export async function listExchangeRates(limit = 200): Promise<ExchangeRateRow[]>
 export async function getLatestRates(): Promise<LatestRate[]> {
   await enforce("settings:read");
   const base = await getBaseCurrency();
-  const foreign = CURRENCIES.map((c) => c.code).filter((code) => code !== base);
+  const foreign = (await getCurrencies()).filter((code) => code !== base);
 
   const rows = await Promise.all(
     foreign.map(async (currency) => {
-      const latest = async (type: RateType) => {
-        const row = await prisma.exchangeRate.findFirst({
-          where: {
-            currency,
-            type,
-            effectiveFrom: { lte: new Date() },
-            correctedBy: { is: null },
-          },
-          orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
-          select: SELECT,
-        });
-        return row ? toRow(row) : null;
-      };
-      return {
-        currency,
-        rate: await latest("CASH"),
-        bank: currency === "USD" ? await latest("BANK") : null,
-      };
+      const row = await prisma.exchangeRate.findFirst({
+        where: {
+          currency,
+          // Old bank rates stay in the history and are never "the" rate.
+          type: "CASH",
+          effectiveFrom: { lte: new Date() },
+          correctedBy: { is: null },
+        },
+        orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+        select: SELECT,
+      });
+      return { currency, rate: row ? toRow(row) : null };
     }),
   );
   return rows;
 }
 
-/**
- * The one place a rate row is written, so the one-rate form and the daily
- * prompt share every rule (base refused, bank is USD-only, "today" is now).
- */
-export async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
+async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
   const base = await getBaseCurrency();
   if (input.currency === base) throw new MoneyError("BASE_CURRENCY");
-  const type = input.type ?? "CASH";
-  if (type === "BANK" && input.currency !== "USD") {
-    throw new MoneyError("BANK_RATE_USD_ONLY");
-  }
-
   // Today (or no day) takes effect NOW. A missed earlier day is entered from
   // that day's start, so it covers the whole day it was missing for.
   const now = new Date();
@@ -190,7 +167,6 @@ export async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
   const row = await ctx.tx.exchangeRate.create({
     data: {
       currency: input.currency,
-      type,
       effectiveFrom,
       rateToBase: new Prisma.Decimal(input.rateToBase),
       note: input.note ?? null,
@@ -203,7 +179,6 @@ export async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
     entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
     after: {
       currency: row.currency,
-      type: row.type,
       effectiveFrom: row.effectiveFrom.toISOString(),
       rateToBase: decimalToString(row.rateToBase),
     },
@@ -226,23 +201,24 @@ export function recordExchangeRate(input: ExchangeRateInput) {
 // --- Corrections ------------------------------------------------------------
 
 /**
- * What a correction does to one document that froze the wrong rate:
+ * What a correction does to something that used the wrong rate:
  *
  *   update   still a draft (or an order nothing has been built on): its rate
- *            and base figures are re-frozen at the corrected number.
- *   measure  posted, but the wrong rate was only its DOLLAR rate (an LYD sale):
- *            that is a measurement nobody owes against, so it is updated.
- *   locked   posted, and the wrong rate decided what is owed (a USD invoice):
- *            it stays as issued and is fixed the usual way, with a return.
+ *            and frozen figures move to the corrected number.
+ *   locked   posted. Changing a payment's rate would change how much of the
+ *            debt it paid, so it stays, and is undone and entered again by hand.
+ *
+ * A posted document in the main currency is not listed at all: its figures are
+ * in that currency, so no rate decided them.
  */
-export type RateUsageAction = "update" | "measure" | "locked";
+export type RateUsageAction = "update" | "locked";
 
 export type RateUsageRow = {
-  kind: "order" | "invoice";
+  kind: "order" | "invoice" | "cash";
   id: string;
   label: string;
-  direction: InvoiceDirection;
-  type: InvoiceType | null;
+  direction: InvoiceDirection | null;
+  /** A customer or vendor; for a cash row, the account. */
   partyName: string;
   currency: Currency;
   date: Date;
@@ -262,6 +238,7 @@ async function rateOrThrow(db: Db, id: string) {
       type: true,
       effectiveFrom: true,
       rateToBase: true,
+      createdAt: true,
       correctedBy: { select: { id: true } },
     },
   });
@@ -269,11 +246,16 @@ async function rateOrThrow(db: Db, id: string) {
   return row;
 }
 
-/** Every order and invoice that froze rate `id`, and what a correction does to each. */
-async function usageOf(db: Db, id: string) {
-  const [orders, invoices] = await Promise.all([
+/** Everything that used `rate`: the drafts a correction moves, and what is posted. */
+async function usageOf(db: Db, rate: Awaited<ReturnType<typeof rateOrThrow>>) {
+  const main = await getMainCurrency();
+  const linked = { OR: [{ rateId: rate.id }, { usdRateId: rate.id }] };
+  const [orders, invoices, posted, cash] = await Promise.all([
     db.order.findMany({
-      where: { OR: [{ rateId: id }, { usdRateId: id }] },
+      where: {
+        receipts: { none: {} },
+        AND: [linked, { OR: [{ invoice: { is: null } }, { invoice: { status: "DRAFT" } }] }],
+      },
       select: {
         id: true,
         ref: true,
@@ -283,98 +265,111 @@ async function usageOf(db: Db, id: string) {
         rateId: true,
         usdRateId: true,
         customer: { select: { name: true } },
-        invoice: { select: { status: true } },
-        _count: { select: { receipts: true } },
       },
-      orderBy: { date: "asc" },
     }),
     db.invoice.findMany({
-      where: { OR: [{ rateId: id }, { usdRateId: id }] },
+      where: { ...linked, status: "DRAFT" },
       select: {
-        id: true,
-        ref: true,
-        number: true,
-        direction: true,
-        type: true,
-        status: true,
-        currency: true,
-        date: true,
-        total: true,
+        ...INVOICE_ROW,
         subtotal: true,
         taxTotal: true,
         rateId: true,
         usdRateId: true,
-        exchangeRate: true,
         usdRate: true,
         subtotalBase: true,
         taxTotalBase: true,
         refundedAmountBase: true,
         lateDiscountBase: true,
-        totalBase: true,
         totalUsd: true,
-        priceRateType: true,
-        priceRate: true,
-        lines: { select: { lineSubtotal: true, lineTax: true, bankPriced: true } },
-        customer: { select: { name: true } },
-        walkInName: true,
       },
-      orderBy: { date: "asc" },
+    }),
+    db.invoice.findMany({
+      where: { ...linked, status: { not: "DRAFT" }, currency: { not: main } },
+      select: INVOICE_ROW,
+    }),
+    // Money freezes the number, not a link to it, so it is found by the number:
+    // movements entered since this rate was, at exactly it.
+    db.accountTransaction.findMany({
+      where: {
+        createdAt: { gte: rate.createdAt },
+        account: { currency: { not: main } },
+        reversalOf: { is: null },
+        reversedBy: { is: null },
+        OR: [
+          { account: { currency: rate.currency }, exchangeRate: rate.rateToBase },
+          ...(rate.currency === MEASURE_CURRENCY ? [{ usdRate: rate.rateToBase }] : []),
+        ],
+      },
+      select: {
+        id: true,
+        ref: true,
+        amountDelta: true,
+        valueDate: true,
+        account: { select: { name: true, currency: true } },
+      },
+      take: 500,
     }),
   ]);
-
-  const orderRows = orders.map((o) => {
-    // An order is still open to change until something was built on its rate:
-    // goods received at it, or an invoice issued from it.
-    const open = o._count.receipts === 0 && (!o.invoice || o.invoice.status === "DRAFT");
-    const action: RateUsageAction = open ? "update" : o.rateId === id ? "locked" : "measure";
-    return { source: o, action };
-  });
-  const invoiceRows = invoices.map((i) => {
-    const action: RateUsageAction =
-      i.status === "DRAFT" ? "update" : i.rateId === id ? "locked" : "measure";
-    return { source: i, action };
-  });
-  return { orderRows, invoiceRows };
+  return { orders, invoices, posted, cash };
 }
 
-/**
- * The documents that froze rate `id` — what the correction dialog lists before
- * anything changes.
- */
+const INVOICE_ROW = {
+  id: true,
+  ref: true,
+  number: true,
+  direction: true,
+  currency: true,
+  date: true,
+  total: true,
+  customer: { select: { name: true } },
+  walkInName: true,
+} as const;
+
+/** What used rate `id` — what the correction dialog lists before anything changes. */
 export async function getRateUsage(id: string): Promise<RateUsageRow[]> {
   await enforce("settings:read");
-  await rateOrThrow(prisma, id);
-  const { orderRows, invoiceRows } = await usageOf(prisma, id);
+  const { orders, invoices, posted, cash } = await usageOf(prisma, await rateOrThrow(prisma, id));
+  const invoiceRow = (i: (typeof posted)[number], action: RateUsageAction): RateUsageRow => ({
+    kind: "invoice",
+    id: i.id,
+    label: i.number ?? i.ref,
+    direction: i.direction,
+    partyName: i.walkInName ?? i.customer.name,
+    currency: i.currency,
+    date: i.date,
+    total: decimalToString(i.total),
+    action,
+  });
   const rows: RateUsageRow[] = [
-    ...orderRows.map(({ source: o, action }) => ({
+    ...orders.map((o) => ({
       kind: "order" as const,
       id: o.id,
       label: o.ref,
       direction: o.direction,
-      type: null,
       partyName: o.customer.name,
       currency: o.currency,
       date: o.date,
       total: null,
-      action,
+      action: "update" as const,
     })),
-    ...invoiceRows.map(({ source: i, action }) => ({
-      kind: "invoice" as const,
-      id: i.id,
-      label: i.number ?? i.ref,
-      direction: i.direction,
-      type: i.type,
-      partyName: i.walkInName ?? i.customer.name,
-      currency: i.currency,
-      date: i.date,
-      total: decimalToString(i.total),
-      action,
+    ...invoices.map((i) => invoiceRow(i, "update")),
+    ...posted.map((i) => invoiceRow(i, "locked")),
+    ...cash.map((c) => ({
+      kind: "cash" as const,
+      id: c.id,
+      label: c.ref ?? "—",
+      direction: null,
+      partyName: c.account.name,
+      currency: c.account.currency,
+      date: c.valueDate,
+      total: decimalToString(c.amountDelta),
+      action: "locked" as const,
     })),
   ];
   return rows.sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
-/** An invoice's USD figures at `usdRate`, the way the invoice service writes them. */
+/** A draft invoice's USD figures at `usdRate`, the way the invoice service writes them. */
 function measureInvoice(i: {
   subtotalBase: Prisma.Decimal;
   taxTotalBase: Prisma.Decimal;
@@ -393,81 +388,7 @@ function measureInvoice(i: {
   };
 }
 
-/**
- * What hangs off an invoice's USD rate: its discounts are measured at it, and
- * each payment's USD gain or loss is booked against it. The payments' own USD
- * value stays — it is the cash row's, frozen when the money moved.
- */
-async function remeasureDependents(
-  tx: Prisma.TransactionClient,
-  invoiceId: string,
-  exchangeRate: Prisma.Decimal,
-  usdRate: Prisma.Decimal | null,
-) {
-  const invoice = await tx.invoice.findUniqueOrThrow({
-    where: { id: invoiceId },
-    select: { direction: true },
-  });
-  const discounts = await tx.invoiceDiscount.findMany({
-    where: { invoiceId, usdRate: { not: null } },
-    select: { id: true, amountBase: true },
-  });
-  for (const d of discounts) {
-    await tx.invoiceDiscount.update({
-      where: { id: d.id },
-      data: { usdRate, amountUsd: toUsd(d.amountBase, usdRate) },
-    });
-  }
-  const allocations = await tx.paymentAllocation.findMany({
-    where: { invoiceId, usdRate: { not: null } },
-    select: { id: true, amount: true, amountUsd: true, bankRateDiffUsd: true },
-  });
-  for (const a of allocations) {
-    const booked = toUsd(toBase(a.amount, exchangeRate), usdRate);
-    const delta = a.amountUsd && booked && a.amountUsd.minus(booked);
-    await tx.paymentAllocation.update({
-      where: { id: a.id },
-      data: {
-        // Less the bank rate difference a transfer books on its own (1c): it
-        // follows the cash row, not the invoice's rate, so it stays as it is.
-        fxGainLossUsd:
-          delta && (invoice.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffUsd ?? 0),
-      },
-    });
-  }
-}
-
-/**
- * Books 2d, Decision 11: every journal entry built from figures the correction
- * just rewrote is reversed and posted again — the document, its discounts, its
- * payments and, for a credit note, its refunds.
- */
-async function repostCorrected(tx: Prisma.TransactionClient, invoiceIds: string[], userId: string) {
-  const opts = { reason: "Exchange rate corrected", createdById: userId };
-  const cashRows = new Set<string>();
-  for (const id of invoiceIds) {
-    const inv = await tx.invoice.findUniqueOrThrow({ where: { id }, select: { type: true } });
-    await repostIfPosted(tx, inv.type === "CREDIT_NOTE" ? "CREDIT_NOTE" : "INVOICE", id, opts);
-    for (const d of await tx.invoiceDiscount.findMany({ where: { invoiceId: id }, select: { id: true } })) {
-      await repostIfPosted(tx, "INVOICE_DISCOUNT", d.id, opts);
-    }
-    for (const a of await tx.paymentAllocation.findMany({ where: { invoiceId: id }, select: { cashTxnId: true } })) {
-      cashRows.add(a.cashTxnId);
-    }
-    if (inv.type === "CREDIT_NOTE") {
-      const refunds = await tx.accountTransaction.findMany({ where: { sourceType: "CREDIT_NOTE_REFUND", sourceId: id }, select: { id: true } });
-      for (const r of refunds) await repostIfPosted(tx, "CREDIT_NOTE_REFUND", r.id, opts);
-    }
-  }
-  for (const id of cashRows) await repostIfPosted(tx, "PAYMENT", id, opts);
-}
-
-export type CorrectionResult = {
-  id: string;
-  updated: number;
-  measured: number;
-  locked: number;
-};
+export type CorrectionResult = { id: string; updated: number; locked: number };
 
 const correctExchangeRateCmd = command({
   permission: "settings:manage",
@@ -492,52 +413,23 @@ const correctExchangeRateCmd = command({
       },
     });
 
-    const { orderRows, invoiceRows } = await usageOf(ctx.tx, wrong.id);
-    let updated = 0;
-    let measured = 0;
-    let locked = 0;
-
-    for (const { source: o, action } of orderRows) {
-      if (action === "locked") {
-        locked++;
-        continue;
-      }
-      const docRate = action === "update" && o.rateId === wrong.id;
+    const { orders, invoices, posted, cash } = await usageOf(ctx.tx, wrong);
+    for (const o of orders) {
       await ctx.tx.order.update({
         where: { id: o.id },
         data: {
-          ...(docRate && { exchangeRate: rate, rateId: row.id }),
+          ...(o.rateId === wrong.id && { exchangeRate: rate, rateId: row.id }),
           ...(o.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
         },
       });
-      if (action === "update") updated++;
-      else measured++;
     }
-
-    const touched: string[] = [];
-    for (const { source: i, action } of invoiceRows) {
-      if (action === "locked") {
-        locked++;
-        continue;
-      }
-      touched.push(i.id);
-      const docRate = action === "update" && i.rateId === wrong.id;
+    for (const i of invoices) {
       // A draft's base figures were frozen at the wrong rate too. Same
       // arithmetic as the invoice service's `baseTotals`.
-      const subtotalBase = toBase(i.subtotal, rate);
-      const taxTotalBase = toBase(i.taxTotal, rate);
-      // Its USD figures follow whichever of its two rates moved (lib/measure.ts).
-      // An invoice not yet measured (`totalUsd` null) is left to the backfill,
-      // which reads the rate as it then stands.
-      const usdMoved = i.usdRateId === wrong.id;
-      const usdRate = usdMoved ? rate : i.usdRate;
-      const usdFigures = measureInvoice({
-        subtotalBase: docRate ? subtotalBase : i.subtotalBase,
-        taxTotalBase: docRate ? taxTotalBase : i.taxTotalBase,
-        refundedAmountBase: i.refundedAmountBase,
-        lateDiscountBase: i.lateDiscountBase,
-        usdRate,
-      });
+      const docRate = i.rateId === wrong.id;
+      const subtotalBase = docRate ? toBase(i.subtotal, rate) : i.subtotalBase;
+      const taxTotalBase = docRate ? toBase(i.taxTotal, rate) : i.taxTotalBase;
+      const usdRate = i.usdRateId === wrong.id ? rate : i.usdRate;
       await ctx.tx.invoice.update({
         where: { id: i.id },
         data: {
@@ -549,32 +441,12 @@ const correctExchangeRateCmd = command({
             totalBase: subtotalBase.plus(taxTotalBase),
           }),
           ...(i.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
-          ...(i.totalUsd !== null && usdFigures),
-          // A counter sale priced at the bank rate measures its bank rate
-          // difference at its cash USD rate, so it follows it — the one
-          // formula the sale, its credit notes and the reconcile check use
-          // (Phase 1c, `counterBankRateDiffUsd` in lib/measure.ts).
-          ...(i.totalUsd !== null &&
-            i.priceRateType === "BANK" && {
-              bankRateDiffUsd: counterBankRateDiffUsd({
-                lines: i.lines,
-                exchangeRate: docRate ? rate : i.exchangeRate,
-                usdRate,
-                priceRate: i.priceRate,
-              }),
-            }),
+          ...(i.totalUsd !== null && measureInvoice({ ...i, subtotalBase, taxTotalBase, usdRate })),
         },
       });
-      // Its discounts and payments may be measured even when the invoice itself
-      // is not yet (written before measurement, paid after the deploy): they
-      // follow its rate regardless, or the backfill could never pass.
-      if (usdMoved)
-        await remeasureDependents(ctx.tx, i.id, docRate ? rate : i.exchangeRate, usdRate);
-      if (action === "update") updated++;
-      else measured++;
     }
-
-    await repostCorrected(ctx.tx, touched, ctx.user.id);
+    const updated = orders.length + invoices.length;
+    const locked = posted.length + cash.length;
 
     ctx.audit({
       entityId: row.id,
@@ -584,18 +456,16 @@ const correctExchangeRateCmd = command({
         rateToBase: decimalToString(row.rateToBase),
         reason: input.note,
         documentsUpdated: updated,
-        documentsMeasured: measured,
         documentsLocked: locked,
       },
     });
-    return { id: row.id, updated, measured, locked };
+    return { id: row.id, updated, locked };
   },
 });
 
 /**
  * Fix a mistyped rate: a new row replacing it from the same moment, and every
- * document that froze the wrong number moved to the right one where it still
- * can be (see RateUsageAction).
+ * draft that froze the wrong number moved to the right one (see RateUsageAction).
  */
 export function correctExchangeRate(input: ExchangeRateCorrectionInput) {
   return correctExchangeRateCmd(input);

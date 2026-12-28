@@ -1,3 +1,4 @@
+import { CURRENCY_CODES } from "@/lib/currencies";
 import { z } from "zod";
 
 // Validation for the books module's forms. Messages are short codes the UI maps
@@ -46,7 +47,7 @@ const manualLineSchema = z.object({
   accountId: z.string().min(1, { message: "REQUIRED" }),
   side: z.enum(["DEBIT", "CREDIT"]),
   amount: z.string().trim().refine((v) => fits(v, 14, 2), { message: "AMOUNT_INVALID" }),
-  currency: z.enum(["USD", "LYD", "AED"]),
+  currency: z.enum(CURRENCY_CODES),
   rate: z.string().trim().refine((v) => fits(v, 12, 6), { message: "RATE_INVALID" }),
 });
 

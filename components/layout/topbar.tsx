@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Menu, Package, PanelLeft } from "lucide-react";
 import { activeModuleId, visibleModules } from "@/lib/navigation";
 import { accessChecker, type AccessSnapshot } from "@/lib/rbac/access";
-import { useI18n } from "@/components/providers/i18n-provider";
+import { useCurrencies, useI18n } from "@/components/providers/i18n-provider";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
@@ -37,7 +37,7 @@ export function Topbar({
   const pathname = usePathname();
   const { locale, dict } = useI18n();
   const activeId = activeModuleId(pathname);
-  const items = visibleModules(accessChecker(access));
+  const items = visibleModules(accessChecker(access), useCurrencies().length > 1);
   const { collapsed, toggleCollapsed, setMobileOpen } = useNav();
 
   // Nothing to open or collapse when the active module has no sub-pages.

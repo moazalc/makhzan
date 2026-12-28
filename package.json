@@ -26,6 +26,7 @@
     "db:reconcile": "tsx --conditions=react-server prisma/reconcile.ts",
     "db:backfill:usd": "tsx prisma/backfill-usd.ts",
     "db:backfill:cost-usd": "tsx prisma/backfill-cost-usd.ts",
+    "db:move:main-currency": "tsx --conditions=react-server prisma/move-main-currency.ts",
     "db:replay:journal": "tsx --conditions=react-server prisma/replay-journal.ts"
   },
   "dependencies": {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { fill } from "@/components/dashboard/format";
-import { formatMoney } from "@/lib/format";
+import { moneyWithMain } from "@/lib/main-money-text";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { RefundCreditNoteDialog, type RefundAccount } from "./refund-credit-note-dialog";
 import { returnTone } from "../status-tone";
@@ -32,19 +32,24 @@ export type ReturnCardRow = {
 export function ReturnsCard({
   rows,
   currency,
+  mainCurrency,
+  perMain,
   accounts,
   canRefund,
   isPurchase,
 }: {
   rows: ReturnCardRow[];
   currency: string;
+  mainCurrency: string;
+  /** The invoice's frozen rate, "1 main = N of its currency"; null when unknown. */
+  perMain: number | null;
   accounts: RefundAccount[];
   canRefund: boolean;
   isPurchase: boolean;
 }) {
   const { dict, locale } = useI18n();
   const t = dict.invoices.creditNote;
-  const money = (v: string | number) => formatMoney(v, currency, locale);
+  const money = (v: string | number) => moneyWithMain(v, currency, mainCurrency, perMain, locale);
   const sum = rows.reduce((s, r) => s + Number(r.total), 0);
 
   return (

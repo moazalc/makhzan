@@ -51,8 +51,7 @@ describe("invoice list — new filters and totals", () => {
     const c = await sellAtCounter({
       warehouseId: s.warehouseId,
       accountId: other.id,
-      currency: "LYD",
-      rateType: "CASH",
+      rate: "1",
       discountPct: "0",
       lines: [
         { productId: s.productId, description: "Part", quantity: "1", unitPrice: "30", discountPct: "0", taxRate: "0" },
@@ -86,9 +85,10 @@ describe("invoice list — new filters and totals", () => {
     await seed();
     const { rows, totals } = await getInvoices(base);
     expect(rows).toHaveLength(1); // one page
-    expect(totals).toHaveLength(1);
-    expect(totals[0].currency).toBe("LYD");
-    expect(totals[0].total.toString()).toBe("230"); // 100 + 100 + 30
+    const total = (currency: string) => totals.find((t) => t.currency === currency)?.total.toString();
+    expect(totals).toHaveLength(2);
+    expect(total("LYD")).toBe("200"); // two old dinar invoices of 100
+    expect(total("USD")).toBe("30"); // the counter sale
     expect(totals[0].remaining.toString()).toBe("50"); // B: 100 − 50 returned
   });
 });

@@ -4,7 +4,6 @@ import {
   getAccount,
   listAccountOptions,
   listCounterpartyOptions,
-  listDailyRates,
   listTransactions,
   listAccountCounterparties,
   listSourceTransactions,
@@ -72,11 +71,6 @@ export function getAccountOptions() {
 
 export function getCounterpartyOptions() {
   return listCounterpartyOptions();
-}
-
-/** Today's rate per currency, for prefilling the transfer form's rate field. */
-export function getDailyRates() {
-  return listDailyRates();
 }
 
 export function getTransactions(params: Parameters<typeof listTransactions>[0]) {

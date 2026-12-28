@@ -7,8 +7,6 @@ import { UnmeasuredNote } from "@/components/reports/unmeasured-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { chartDataFor } from "@/modules/reports/chart-data";
 import { ReportDocument } from "@/components/reports/report-document";
-import { BeforeAfterView } from "@/components/reports/before-after-view";
-import type { BeforeAfter } from "@/modules/reports/before-after";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getReportMeta } from "@/modules/reports/catalogue";
 import { parseReportParams, type ReportSettings } from "@/modules/reports/engine";
@@ -269,7 +267,7 @@ describe("comparison columns", () => {
     );
 
   const render1 = (column: ReturnType<typeof build>[number], r: SalesMarginRow) =>
-    renderToStaticMarkup(<>{column.cell(r, { locale: "en", calendar: "gregorian" })}</>);
+    renderToStaticMarkup(<>{column.cell(r, { locale: "en", calendar: "gregorian", mainCurrency: "USD", perMain: {} })}</>);
 
   it("adds one change column per headline measure the report declares", () => {
     const columns = build([]);
@@ -320,7 +318,7 @@ describe("sales & margin columns", () => {
 
   const cells = (params: ReportParams<SalesMarginExtra>, r: SalesMarginRow) =>
     salesMarginColumns(params, "USD").map((column) =>
-      renderToStaticMarkup(<>{column.cell(r, { locale: "en", calendar: "gregorian" })}</>),
+      renderToStaticMarkup(<>{column.cell(r, { locale: "en", calendar: "gregorian", mainCurrency: "USD", perMain: {} })}</>),
     );
 
   it("renders an unknown cost as a dash, never as a zero", async () => {
@@ -344,7 +342,7 @@ describe("sales & margin columns", () => {
     });
     const columns = salesMarginColumns(params, "USD");
     const revenue = columns.find((c) => c.id === "revenueUsd")!;
-    expect(renderToStaticMarkup(<>{revenue.cell(unmeasured, { locale: "en", calendar: "gregorian" })}</>)).toBe("—");
+    expect(renderToStaticMarkup(<>{revenue.cell(unmeasured, { locale: "en", calendar: "gregorian", mainCurrency: "USD", perMain: {} })}</>)).toBe("—");
     expect(revenue.exportValue!(unmeasured, { locale: "en", calendar: "gregorian" })).toBeNull();
     // The chart leaves a gap rather than a bar at zero.
     const data = chartDataFor(report, paramsFor("by=party") as ReportParams<Record<string, unknown>>, [unmeasured]);
@@ -502,34 +500,5 @@ describe("the printed report sheet", () => {
   it("isolates user-typed strings so mixed scripts do not reorder on paper", async () => {
     const html = await sheet();
     expect(html).toContain("<bdi>");
-  });
-});
-
-describe("the before/after view", () => {
-  const data: BeforeAfter = {
-    months: [{ month: "2026-05", label: "May label", lyd: { revenue: "1000", margin: "400", marginPct: "40" }, usd: { revenue: "100", margin: "40", marginPct: "40" } }],
-    total: { lyd: { revenue: "1000", margin: "400", marginPct: "40" }, usd: { revenue: "100", margin: "40", marginPct: "40" } },
-    expenses: { lyd: "50", usd: null, marginLessLyd: "350", marginLessUsd: null },
-    stock: { lyd: "700", usd: "100", usdInLydToday: "720", cashRateToday: "7.2", cashRateDate: "2026-11-28" },
-    coverage: { lyd: { costed: 2, total: 3 }, usd: { costed: 1, total: 2 } },
-    unmeasured: { documents: 0, expenses: 1 },
-    uncosted: { lyd: 0, usd: 0 },
-    baseCurrency: "LYD",
-    measureCurrency: "USD",
-  };
-
-  it("shows the month label, the cash rate's date and each side's coverage", async () => {
-    const dict = await getDictionary("en");
-    const html = renderToStaticMarkup(BeforeAfterView({ data, locale: "en", dict }));
-    expect(html).toContain("May label");
-    expect(html).toContain("Cash rate 7.2 (as of 2026-11-28)");
-    expect(html).toContain("2 of 3 in dinars; 1 of 2 in dollars");
-  });
-
-  it("an unknown dollar expense total is a dash, never zero", async () => {
-    const dict = await getDictionary("en");
-    const html = renderToStaticMarkup(BeforeAfterView({ data, locale: "en", dict }));
-    expect(html).not.toContain("$0");
-    expect(html).toContain("—");
   });
 });

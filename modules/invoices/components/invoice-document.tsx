@@ -73,6 +73,8 @@ type Invoice = {
   paidAmount: unknown;
   /** Late discounts (#21): given on an invoice, or a return's share of them. */
   lateDiscount?: unknown;
+  /** The part of it that is the counter rounding its cash: + off, − on. */
+  rounding?: unknown;
   note: string | null;
   // Present on a counter sale: who the shop wrote down, when the party on the
   // document is the shared "cash customer".
@@ -122,10 +124,11 @@ export function InvoiceDocument({
   const docNumber = isPurchase ? invoice.vendorRef ?? invoice.ref : invoice.number ?? invoice.ref;
   // On an invoice, discounts given after it was issued come off what is due;
   // on a return, its share of them already came out of its subtotal.
-  const lateDiscount = n(invoice.lateDiscount ?? 0);
+  const rounding = n(invoice.rounding ?? 0);
+  const lateDiscount = n(invoice.lateDiscount ?? 0) - rounding;
   const isReturn = invoice.type === "CREDIT_NOTE";
   const laterOff = !isReturn && lateDiscount > 0;
-  const balance = n(invoice.total) - n(invoice.paidAmount) - (laterOff ? lateDiscount : 0);
+  const balance = n(invoice.total) - n(invoice.paidAmount) - (laterOff ? lateDiscount : 0) - rounding;
   // A tax column is noise on the many invoices that carry no tax at all.
   const anyTax = invoice.lines.some((l) => n(l.taxRate) > 0) && view.col("tax");
   const anyDiscount = invoice.lines.some((l) => n(l.discountPct) > 0) && view.col("discount");
@@ -283,6 +286,7 @@ export function InvoiceDocument({
           { label: t.subtotal, value: money(invoice.subtotal) },
           n(invoice.taxTotal) > 0 && { label: t.tax, value: money(invoice.taxTotal) },
           { label: t.total, value: money(invoice.total), strong: true },
+          rounding !== 0 && { label: t.rounding, value: money(-rounding) },
           n(invoice.paidAmount) > 0 && { label: t.paid, value: money(invoice.paidAmount) },
           laterOff && { label: t.lateDiscount, value: `−${money(lateDiscount)}` },
           (n(invoice.paidAmount) > 0 || laterOff) && {

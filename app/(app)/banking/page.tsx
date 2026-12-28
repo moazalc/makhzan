@@ -1,6 +1,7 @@
+import { getCellContext } from "@/components/data-table/context";
+import { MainTotal } from "@/components/ui/money-pair";
 import Link from "next/link";
 import { ArrowLeftRight, Plus } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import {
@@ -65,7 +66,13 @@ export default async function BankingPage({
     const f = flows.get(row.id);
     return {
       ...row,
-      flow: f && { inflow: f.inflow.toString(), outflow: f.outflow.toString(), lastAt: f.lastAt },
+      flow: f && {
+        inflow: f.inflow.toString(),
+        outflow: f.outflow.toString(),
+        inflowMain: f.inflowMain?.toString() ?? null,
+        outflowMain: f.outflowMain?.toString() ?? null,
+        lastAt: f.lastAt,
+      },
     };
   });
 
@@ -73,7 +80,8 @@ export default async function BankingPage({
   const canCreate = can(user, "banking:create");
   const canTransfer = can(user, "banking:transfer");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const t = (await getDictionary(locale)).banking;
   const o = t.overview;
   const heading = status === "archived" ? t.archived : t.all;
@@ -104,17 +112,11 @@ export default async function BankingPage({
         }
       />
 
-      {/* The position per currency — never summed across them — then the
-          month's flow, which is a measurement and so is stated in base. */}
+      {/* What is in hand as one figure at today's rates, the currencies it is
+          held in under it, then the month's flow. */}
       {status === "active" && (
         <SummaryStrip>
-          {cash.map((c) => (
-            <SummaryItem
-              key={c.currency}
-              label={fill(o.cash, { currency: c.currency })}
-              value={formatMoney(c.total, c.currency, locale)}
-            />
-          ))}
+          <SummaryItem label={o.cashTotal} value={<MainTotal lines={cash} ctx={ctx} />} />
           <SummaryItem
             label={o.inThisMonth}
             value={formatMoney(flow.inflow, flow.currency, locale)}

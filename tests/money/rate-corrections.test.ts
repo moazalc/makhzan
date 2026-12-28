@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { dec } from "../helpers/fixtures";
+import { createAccount } from "@/modules/banking/service";
 import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import { rateMoment, rateOn } from "@/lib/fx";
+import { crossRate } from "@/lib/cross-rate";
 import { businessIsoDay } from "@/lib/reports/period";
 import {
   confirmOrder,
@@ -11,11 +13,14 @@ import {
   createInvoiceFromOrder,
   createOrder,
   getInvoiceCreditables,
+  registerPayment,
 } from "@/modules/invoices/service";
 import {
   correctExchangeRate,
   getLatestRates,
   getRateUsage,
+  listExchangeRates,
+  MoneyError,
   recordExchangeRate,
 } from "@/modules/money/service";
 
@@ -25,8 +30,8 @@ import {
 // The street rate can move within a day, so a rate takes effect from a moment
 // and a day can hold several. A typo is not fixed by a newer rate (that would
 // say the market moved) but by a CORRECTION, which replaces the wrong row from
-// the same moment and moves the documents that froze it — where they still can
-// move. What decided an amount owed stays as issued.
+// the same moment, moves the drafts that froze it, and lists what is already
+// posted: that is undone and entered again by hand.
 // ---------------------------------------------------------------------------
 
 const at = (iso: string) => new Date(iso);
@@ -220,14 +225,19 @@ describe("correcting a rate", () => {
     expect(await prisma.exchangeRate.findUnique({ where: { id: wrong.id } })).not.toBeNull();
   });
 
-  it("moves drafts, fixes the dollar rate on posted LYD sales, and leaves posted USD sales alone", async () => {
+  it("moves drafts, and lists posted money without touching it", async () => {
     const wrong = await putRate("USD", minutesAgo(30), "72.5");
-
-    const lyd = await setupSale();
-    const { invoice: postedLyd } = await makeValidatedInvoice(lyd);
-
     const usd = await setupSale({ currency: "USD" });
-    const { invoice: postedUsd } = await makeValidatedInvoice(usd, undefined, "USD");
+    const { invoice: posted } = await makeValidatedInvoice(usd, undefined, "USD");
+    const lyd = await createAccount({ name: "ص", type: "CASH", currency: "LYD", isDefault: false });
+    await registerPayment({
+      customerId: usd.customerId,
+      accountId: lyd.id,
+      rate: "72.5",
+      allocations: [{ invoiceId: posted.id, amount: "10" }],
+    });
+    const cash = await prisma.accountTransaction.findFirstOrThrow({ where: { accountId: lyd.id } });
+    const { invoice: oldDinarSale } = await makeValidatedInvoice(await setupSale());
 
     const draftOrder = await createOrder({
       customerId: usd.customerId,
@@ -241,33 +251,27 @@ describe("correcting a rate", () => {
 
     const usage = await getRateUsage(wrong.id);
     const actionOf = (id: string) => usage.find((u) => u.id === id)?.action;
-    expect(actionOf(postedLyd.id)).toBe("measure");
-    expect(actionOf(postedUsd.id)).toBe("locked");
     expect(actionOf(draftUsd.id)).toBe("update");
     expect(actionOf(draftOrder.id)).toBe("update");
+    expect(actionOf(cash.id)).toBe("locked");
+    expect(actionOf(oldDinarSale.id)).toBe("locked");
+    // A posted dollar sale owes dollars: no rate decided it.
+    expect(actionOf(posted.id)).toBeUndefined();
 
     const result = await correctExchangeRate({ id: wrong.id, rateToBase: "7.25", note: "Typo" });
-
-    const lydAfter = await prisma.invoice.findUniqueOrThrow({ where: { id: postedLyd.id } });
-    expect(lydAfter.usdRate?.equals(dec("7.25"))).toBe(true);
-    expect(lydAfter.usdRateId).toBe(result.id);
-    // What the customer owes never moved.
-    expect(lydAfter.totalBase.equals(postedLyd.totalBase)).toBe(true);
-
-    const usdAfter = await prisma.invoice.findUniqueOrThrow({ where: { id: postedUsd.id } });
-    expect(usdAfter.exchangeRate.equals(dec("72.5"))).toBe(true);
-    expect(usdAfter.rateId).toBe(wrong.id);
+    expect(result).toMatchObject({ updated: 2, locked: 2 });
 
     const draftAfter = await prisma.invoice.findUniqueOrThrow({ where: { id: draftUsd.id } });
     expect(draftAfter.exchangeRate.equals(dec("7.25"))).toBe(true);
     expect(draftAfter.totalBase.equals(dec("72.5"))).toBe(true);
     expect(draftAfter.rateId).toBe(result.id);
-
     const orderAfter = await prisma.order.findUniqueOrThrow({ where: { id: draftOrder.id } });
     expect(orderAfter.exchangeRate.equals(dec("7.25"))).toBe(true);
 
-    // Each posted sale counts twice: the invoice and the order it came from.
-    expect(result).toMatchObject({ updated: 2, measured: 2, locked: 2 });
+    expect(await prisma.accountTransaction.findUniqueOrThrow({ where: { id: cash.id } })).toEqual(cash);
+    const saleAfter = await prisma.invoice.findUniqueOrThrow({ where: { id: oldDinarSale.id } });
+    expect(saleAfter.usdRate?.equals(dec("72.5"))).toBe(true);
+    expect(saleAfter.totalUsd?.equals(oldDinarSale.totalUsd!)).toBe(true);
   });
 
   it("refuses to correct a rate twice, or to the same number", async () => {
@@ -283,33 +287,40 @@ describe("correcting a rate", () => {
   });
 });
 
-describe("two rates: cash and bank", () => {
+describe("one rate per currency", () => {
   beforeEach(async () => {
     await resetDb();
     await prisma.exchangeRate.deleteMany();
     await asSuperAdmin();
   });
 
-  it("a correction keeps the type of the row it replaces", async () => {
-    const wrong = await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "BANK", effectiveFrom: minutesAgo(30), rateToBase: dec("80") },
-    });
-    const result = await correctExchangeRate({ id: wrong.id, rateToBase: "8", note: "Typo" });
-    const fixed = await prisma.exchangeRate.findUniqueOrThrow({ where: { id: result.id } });
-    expect(fixed.type).toBe("BANK");
-  });
-
-  it("the rates page's current rate is the cash rate, not a newer bank rate", async () => {
+  it("an old bank rate stays in the history and is never the rate", async () => {
     await putRate("USD", minutesAgo(60), "7");
     await prisma.exchangeRate.create({
       data: { currency: "USD", type: "BANK", effectiveFrom: minutesAgo(10), rateToBase: dec("7.5") },
     });
     const usd = (await getLatestRates()).find((r) => r.currency === "USD")!;
     expect(usd.rate?.rateToBase).toBe("7");
+    expect((await rateOn("USD", new Date())).equals(dec("7"))).toBe(true);
+    expect(await listExchangeRates()).toHaveLength(2);
   });
 
-  it("a recorded rate is a cash rate", async () => {
-    const row = await recordExchangeRate({ currency: "USD", rateToBase: "7" });
-    expect(row.type).toBe("CASH");
+  it("refuses a rate for the books' own currency", async () => {
+    await expect(recordExchangeRate({ currency: "LYD", rateToBase: "2" })).rejects.toBeInstanceOf(MoneyError);
+  });
+});
+
+describe("what a rate box opens on", () => {
+  it("the latest rate across two currencies, and how old it is", () => {
+    const rates = {
+      USD: { rate: "7", since: "2026-12-20T00:00:00.000Z" },
+      AED: { rate: "2", since: "2026-12-01T00:00:00.000Z" },
+      LYD: { rate: "1", since: null },
+    };
+    expect(crossRate(rates, "USD", "LYD")).toEqual({ rate: "7", since: "2026-12-20T00:00:00.000Z" });
+    // As old as the older of the two.
+    expect(crossRate(rates, "USD", "AED")).toEqual({ rate: "3.5", since: "2026-12-01T00:00:00.000Z" });
+    // Unknown is unknown, never 1.
+    expect(crossRate({ ...rates, AED: null }, "USD", "AED")).toBeNull();
   });
 });

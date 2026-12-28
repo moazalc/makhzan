@@ -8,7 +8,7 @@ import {
 } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
-import { getBaseCurrency, rateOnOrNull, money } from "@/lib/fx";
+import { getMainCurrency, perUsdRateOn, money } from "@/lib/fx";
 import { getSettings } from "@/modules/settings/service";
 import { countAttachmentsAcross } from "@/modules/attachments/rollup";
 import { netByCurrency } from "./net";
@@ -146,9 +146,12 @@ export type StatementLine = {
    * them.
    */
   balance: Prisma.Decimal;
-  /** The rate frozen on this entry, and its base value. Shown only when asked. */
-  exchangeRate: Prisma.Decimal;
-  amountBase: Prisma.Decimal;
+  /**
+   * The rate frozen on this entry ("1 main = N"), and its main-currency value.
+   * Null when no rate was in force. Shown only when asked.
+   */
+  perMain: Prisma.Decimal | null;
+  amountMain: Prisma.Decimal | null;
   /** The cash movement that settled this line, if one did. Shown only when asked. */
   settledVia: StatementSettlement | null;
   /**
@@ -176,18 +179,18 @@ export type StatementPosition = {
   balance: Prisma.Decimal;
   /** Null when no rate is on file for this currency — the figure is omitted, not guessed. */
   rate: Prisma.Decimal | null;
-  base: Prisma.Decimal | null;
+  main: Prisma.Decimal | null;
 };
 
 export type StatementSummary = {
-  baseCurrency: Currency;
+  mainCurrency: Currency;
   /** The date the indicative rates were read at — printed on the face of it. */
   asOf: Date;
   receivable: StatementPosition[];
   payable: StatementPosition[];
   /** Sum of the positions that HAD a rate. Never nets receivable against payable. */
-  receivableBase: Prisma.Decimal;
-  payableBase: Prisma.Decimal;
+  receivableMain: Prisma.Decimal;
+  payableMain: Prisma.Decimal;
   /** Currencies left out of the totals above, so the UI can say so out loud. */
   missingRates: Currency[];
 };
@@ -265,8 +268,8 @@ export function flattenStatement(statement: PartyStatement): StatementExportRow[
       debit: null,
       credit: null,
       balance: block.opening,
-      exchangeRate: ZERO,
-      amountBase: ZERO,
+      perMain: null,
+      amountMain: null,
       // A position, not a movement: nothing settled it and nothing is filed
       // against it — the row does not exist on disk.
       settledVia: null,
@@ -535,8 +538,8 @@ export async function getPartyStatement(
       debit,
       credit,
       balance: ZERO,
-      exchangeRate: entry.exchangeRate,
-      amountBase: entry.amountDeltaBase.abs(),
+      perMain: entry.usdRate?.dividedBy(entry.exchangeRate).toDecimalPlaces(6) ?? null,
+      amountMain: entry.amountDeltaUsd?.abs() ?? null,
       settledVia: cash
         ? {
             ref: cash.ref,
@@ -753,7 +756,7 @@ export async function getStatementForPrint(params: PartyStatementParams) {
 }
 
 /**
- * The indicative base figure at the foot of the statement.
+ * The indicative main-currency figure at the foot of the statement.
  *
  * This is the ONE place currencies meet, and it is display-only: computed at
  * read time, labelled with its rate and date by the UI, and never written
@@ -775,17 +778,17 @@ async function buildSummary(
   blocks: SummaryInput[],
   asOf: Date,
 ): Promise<StatementSummary> {
-  const baseCurrency = await getBaseCurrency();
+  const mainCurrency = await getMainCurrency();
   const missing = new Set<Currency>();
 
   const position = async (block: SummaryInput): Promise<StatementPosition> => {
-    const rate = await rateOnOrNull(block.currency, asOf);
+    const rate = await perUsdRateOn(block.currency, asOf);
     if (!rate) missing.add(block.currency);
     return {
       currency: block.currency,
       balance: block.closing,
       rate,
-      base: rate ? money(block.closing.mul(rate)) : null,
+      main: rate ? money(block.closing.dividedBy(rate)) : null,
     };
   };
 
@@ -796,15 +799,15 @@ async function buildSummary(
   const receivable = pick("RECEIVABLE");
   const payable = pick("PAYABLE");
   const total = (rows: StatementPosition[]) =>
-    rows.reduce((sum, row) => (row.base ? sum.plus(row.base) : sum), ZERO);
+    rows.reduce((sum, row) => (row.main ? sum.plus(row.main) : sum), ZERO);
 
   return {
-    baseCurrency,
+    mainCurrency,
     asOf,
     receivable,
     payable,
-    receivableBase: total(receivable),
-    payableBase: total(payable),
+    receivableMain: total(receivable),
+    payableMain: total(payable),
     missingRates: [...missing].sort(),
   };
 }

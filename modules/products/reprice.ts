@@ -1,4 +1,5 @@
 import "server-only";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { command } from "@/lib/command";
@@ -142,7 +143,7 @@ function toRow(
   // Only a USD-listed product has a price comparable with the USD cost. An
   // LYD-listed one has a dinar price: dividing it by a dollar cost would imply
   // a margin of several hundred percent, so it falls through to the default.
-  const inUsd = p.currency === "USD";
+  const inUsd = p.currency === MEASURE_CURRENCY;
   const implied: MarginPolicy = {
     bulkMarginPct: (inUsd ? marginFromPrice(p.costPriceUsd, p.sellPrice) : null) ?? defaults.bulkMarginPct,
     retailMarginPct:
@@ -157,7 +158,7 @@ function toRow(
       ? "NO_COST"
       : null;
 
-  const suggested = skip == null ? suggestPrices(p.costPriceUsd!, policy, "USD") : null;
+  const suggested = skip == null ? suggestPrices(p.costPriceUsd!, policy, MEASURE_CURRENCY) : null;
 
   return {
     productId: p.id,
@@ -466,7 +467,7 @@ const repriceProductsCmd = command({
       const inForce = effectivePolicy(p, defaults);
       const bulkMarginPct = parsePct(item.bulkMarginPct) ?? inForce.bulkMarginPct;
       const retailMarginPct = parsePct(item.retailMarginPct) ?? inForce.retailMarginPct;
-      const suggested = suggestPrices(p.costPriceUsd!, { bulkMarginPct, retailMarginPct }, "USD");
+      const suggested = suggestPrices(p.costPriceUsd!, { bulkMarginPct, retailMarginPct }, MEASURE_CURRENCY);
 
       // A no-op is not an update. Nothing is written and nothing is counted, so
       // "N products repriced" means N prices or rules actually moved — it used
@@ -475,7 +476,7 @@ const repriceProductsCmd = command({
         stored != null && stored.equals(next);
       // An LYD-listed product always changes: applying moves it to USD.
       if (
-        p.currency === "USD" &&
+        p.currency === MEASURE_CURRENCY &&
         !priceDrift(p, suggested) &&
         sameRule(p.bulkMarginPct, bulkMarginPct) &&
         sameRule(p.retailMarginPct, retailMarginPct)
@@ -492,13 +493,13 @@ const repriceProductsCmd = command({
           retailPrice: suggested.retailPrice,
           // Prices are in USD from here on (Decision 10): the cost they were
           // derived from is dollars, so the list currency follows it.
-          currency: "USD",
+          currency: MEASURE_CURRENCY,
         },
       });
       updated += 1;
       changes.push({
         ref: p.ref,
-        currency: { from: p.currency, to: "USD" },
+        currency: { from: p.currency, to: MEASURE_CURRENCY },
         bulkMarginPct: bulkMarginPct.toString(),
         retailMarginPct: retailMarginPct.toString(),
         sellPrice: { from: p.sellPrice?.toString() ?? null, to: suggested.sellPrice.toString() },

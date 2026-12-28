@@ -29,19 +29,20 @@ const asTx = (db: ReconcileDb) => db as unknown as Prisma.TransactionClient;
 
 const journalCash: Check = {
   key: "journal-cash",
-  title: "Each cash account in the journal equals its bank balance",
+  title: "Each cash account in the journal equals its bank balance and what that money cost",
   run: (db) =>
     db.$queryRawUnsafe<CheckFailure[]>(`
       SELECT a."id" AS "accountId", a."ref" AS "ref", a."currency"::text AS "currency",
-             a."balance"::text AS "balance", COALESCE(j.held, 0)::text AS "journal"
+             a."balance"::text AS "balance", COALESCE(j.held, 0)::text AS "journal",
+             a."bookWorthMain"::text AS "bookWorth", COALESCE(j.usd, 0)::text AS "journalWorth"
       FROM "BankAccount" a
       LEFT JOIN (
-        SELECT la."systemKey", SUM(${HELD}) AS held
+        SELECT la."systemKey", SUM(${HELD}) AS held, SUM(l."debitUsd" - l."creditUsd") AS usd
         FROM "JournalLine" l JOIN "LedgerAccount" la ON la."id" = l."accountId"
         WHERE la."systemKey" LIKE 'cash:%'
         GROUP BY la."systemKey"
       ) j ON j."systemKey" = 'cash:' || a."id"
-      WHERE a."balance" <> COALESCE(j.held, 0)
+      WHERE a."balance" <> COALESCE(j.held, 0) OR a."bookWorthMain" <> COALESCE(j.usd, 0)
       ORDER BY a."ref"`),
 };
 

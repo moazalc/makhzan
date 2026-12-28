@@ -1,10 +1,13 @@
+import { MoneyPair } from "@/components/ui/money-pair";
+import { worthAtDocument } from "@/lib/main-money";
+import { invoiceMoneyView, progressMoney } from "@/modules/invoices/money-view";
+import { getCellContext } from "@/components/data-table/context";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Printer } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { getOrderById, getReceivables } from "@/modules/invoices/queries";
 import { OrderLinesTable } from "@/modules/invoices/components/order-lines-table";
 import { receivingStateOf } from "@/modules/invoices/service";
@@ -48,7 +51,8 @@ export default async function PurchaseOrderDetailPage({
   const user = await getCurrentUser();
   const canUpdate = can(user, "invoices:update");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.purchases.orderDetail;
@@ -79,9 +83,7 @@ export default async function PurchaseOrderDetailPage({
           status: inv.status,
           date: inv.date,
           validatedAt: inv.validatedAt,
-          total: inv.total.toString(),
-          paid: inv.paidAmount.toString(),
-          currency: inv.currency,
+          ...progressMoney(inv, ctx.mainCurrency),
           settled: inv.status === "PAID",
         }
       : null,
@@ -96,6 +98,12 @@ export default async function PurchaseOrderDetailPage({
     calendar,
     t: dict.purchases.progress,
   });
+
+  // In the main currency at the order's frozen rates, what was agreed under the totals.
+  const view = invoiceMoneyView(order, ctx.mainCurrency, true);
+  const pair = (v: number, sign?: string) => (
+    <MoneyPair amount={v} currency={order.currency} main={worthAtDocument(v, order)} ctx={ctx} sign={sign} />
+  );
 
   return (
     <Page>
@@ -140,15 +148,15 @@ export default async function PurchaseOrderDetailPage({
       <SummaryStrip>
         {docDiscountPct > 0 && (
           <>
-            <SummaryItem label={t.linesTotal} value={formatMoney(gross, order.currency, locale)} tone="muted" />
+            <SummaryItem label={t.linesTotal} value={pair(gross)} tone="muted" />
             <SummaryItem
               label={`${t.discount} (${docDiscountPct}%)`}
-              value={`−${formatMoney(gross - grand, order.currency, locale)}`}
+              value={pair(gross - grand, "−")}
               tone="muted"
             />
           </>
         )}
-        <SummaryItem label={t.total} value={formatMoney(grand, order.currency, locale)} />
+        <SummaryItem label={t.total} value={pair(grand)} />
         {showReceived && (
           <SummaryItem
             label={t.received}
@@ -158,7 +166,7 @@ export default async function PurchaseOrderDetailPage({
         )}
       </SummaryStrip>
 
-      <OrderLinesTable order={order} columns={orderLineColumns({ currency: order.currency, docDiscountPct, received, purchase: true })} raw={await searchParams} locale={locale} />
+      <OrderLinesTable order={order} view={view} columns={orderLineColumns({ view, docDiscountPct, received, purchase: true })} raw={await searchParams} locale={locale} />
 
       {/* Instalments so far — a short-shipped order collects several. */}
       {order.receipts.length > 0 && (

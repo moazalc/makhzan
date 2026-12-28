@@ -54,7 +54,7 @@ async function open(defs: FilterDef[]) {
   const dict = await getDictionary("en");
   await act(async () => {
     root.render(
-      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian" }}>
+      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian", mainCurrency: "USD" }}>
         <DataTableFilters defs={defs} />
       </I18nProvider>,
     );

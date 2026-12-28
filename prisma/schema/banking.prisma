@@ -65,6 +65,10 @@ model BankAccount {
   type      BankAccountType   @default(CASH)
   currency  Currency          @default(LYD) // fixed per account, never mixes
   balance   Decimal           @default(0) @db.Decimal(16, 2) // denormalized running balance
+  // What `balance` cost in the main currency: money in adds its value that day,
+  // money out takes the average (lib/book-worth.ts). NULL until the account's
+  // first movement since this exists, which starts it at that day's rate.
+  bookWorthMain Decimal? @db.Decimal(16, 2)
   status    BankAccountStatus @default(ACTIVE)
   isDefault Boolean           @default(false)
   color     BankAccountColor? // optional recognition colour, see the enum
@@ -186,6 +190,12 @@ model AccountTransaction {
   // rate at its moment; null when no USD rate was on file.
   usdRate        Decimal? @db.Decimal(18, 6)
   amountDeltaUsd Decimal? @db.Decimal(16, 2)
+
+  // The main-currency cost this movement brought in or took out, and the
+  // exchange gain (+) or loss (−) it made: cost moved less that day's value.
+  // Written once with the row. Null only on rows from before book worth.
+  bookWorthDeltaMain Decimal? @db.Decimal(16, 2)
+  fxGainLossMain     Decimal? @db.Decimal(16, 2)
 
   // Expense payments only (payExpense): the amount settled, in the expense's
   // currency, and the rate from it into this account's — the rate used to

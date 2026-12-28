@@ -7,6 +7,7 @@ import { useI18n } from "@/components/providers/i18n-provider";
 import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { fill } from "@/components/dashboard/format";
 import { formatMoney } from "@/lib/format";
+import { moneyWithMain } from "@/lib/main-money-text";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -14,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select } from "@/components/ui/select";
+import { RateField } from "@/components/ui/rate-field";
+import { useDailyRate } from "@/components/providers/rates-provider";
 import { AmountField } from "@/components/ui/amount-field";
 import { toast } from "@/components/ui/toast";
 import {
@@ -53,6 +56,7 @@ export function ReturnBuilder({
   invoiceDate,
   direction,
   currency,
+  perMain,
   docDiscountPct,
   lines,
   warehouses,
@@ -65,15 +69,17 @@ export function ReturnBuilder({
   invoiceDate: string;
   direction: "SALE" | "PURCHASE";
   currency: string;
+  /** The invoice's frozen rate, "1 main = N of its currency"; null when unknown. */
+  perMain: number | null;
   /** The invoice's document-wide discount, which the return inherits. */
   docDiscountPct: string;
   lines: CreditableRow[];
   warehouses: ReturnWarehouse[];
-  /** Accounts in the invoice's currency — a refund settles in that currency. */
+  /** Any account; one in another currency asks for the rate. */
   accounts: ReturnAccount[];
   context: ReturnContext;
 }) {
-  const { dict, locale } = useI18n();
+  const { dict, locale, mainCurrency } = useI18n();
   const t = dict.invoices.creditNote;
   const errors = dict.invoices.errors as Record<string, string>;
   const isPurchase = direction === "PURCHASE";
@@ -103,7 +109,16 @@ export function ReturnBuilder({
   // On by default: a return almost always means goods physically came back.
   const [returnToStock, setReturnToStock] = useState(true);
   const [settle, setSettle] = useState<"cash" | "credit">("cash");
-  const [account, setAccount] = useState(accounts[0]?.id ?? "");
+  // The counter gives back what it took, from where it went.
+  const [account, setAccount] = useState(
+    accounts.find((a) => a.id === context.takenAt?.accountId)?.id ?? accounts[0]?.id ?? "",
+  );
+  const [rate, setRate] = useState("");
+  const accountCurrency = accounts.find((a) => a.id === account)?.currency ?? currency;
+  const daily = useDailyRate(currency, accountCurrency, date);
+  const taken = context.takenAt?.currency === accountCurrency ? context.takenAt : null;
+  const crossing = accountCurrency !== currency;
+  const usedRate = taken ? taken.rate : rate || daily?.rate || "";
   // Null = follow the leftover, so editing quantities keeps the full amount.
   const [cashTyped, setCashTyped] = useState<string | null>(null);
 
@@ -122,7 +137,7 @@ export function ReturnBuilder({
   }, [state.ok]);
 
   const num = (v: string | undefined) => Number(v ?? "") || 0;
-  const money = (v: number) => formatMoney(v, currency, locale);
+  const money = (v: number) => moneyWithMain(v, currency, mainCurrency, perMain, locale);
 
   const lineTotal = (l: CreditableRow) =>
     returnLineTotal(num(qty[l.lineId]), l.unitPrice, l.discountPct, l.taxRate, docDiscountPct);
@@ -132,7 +147,7 @@ export function ReturnBuilder({
   const discountLeft = Number(context.discountLeft);
   const heldValue = Number(context.heldValue);
   const lessDiscount =
-    discountLeft > 0 && heldValue > 0 ? toCents(Math.min(goods, (goods * discountLeft) / heldValue)) : 0;
+    discountLeft !== 0 && heldValue > 0 ? toCents(Math.min(goods, (goods * discountLeft) / heldValue)) : 0;
   const total = toCents(goods - lessDiscount);
   const docDiscountOn = Number(docDiscountPct) > 0;
 
@@ -156,7 +171,7 @@ export function ReturnBuilder({
     picked.length > 0 &&
     !anyOver &&
     !missingWarehouse &&
-    !(cashChosen && (!account || overCash || cash < 0)) &&
+    !(cashChosen && (!account || overCash || cash < 0 || (crossing && !usedRate))) &&
     // The counter's customer is always paid back on the spot; with no account
     // to pay from, the server would refuse the return outright.
     !(walkIn && leftover > 0 && !canPayCash) &&
@@ -185,6 +200,7 @@ export function ReturnBuilder({
     // server insists on it for the counter's customer and pays what is due.
     refundAccountId: cashChosen || (walkIn && canPayCash) ? account : undefined,
     refundAmount: cashChosen ? String(cash) : undefined,
+    refundRate: cashChosen && crossing && !taken ? usedRate : undefined,
   });
 
   const summary = [
@@ -449,12 +465,15 @@ export function ReturnBuilder({
                   )}
                   <div className="space-y-2">
                     <Label htmlFor="ret-account">
-                      {isPurchase ? t.refundAccountIn : t.refundAccount} ({currency})
+                      {isPurchase ? t.refundAccountIn : t.refundAccount}
                     </Label>
                     <Select
                       id="ret-account"
                       value={account}
-                      onChange={(e) => setAccount(e.target.value)}
+                      onChange={(e) => {
+                        setAccount(e.target.value);
+                        setRate("");
+                      }}
                     >
                       {accounts.map((a) => (
                         <option key={a.id} value={a.id}>
@@ -463,6 +482,30 @@ export function ReturnBuilder({
                       ))}
                     </Select>
                   </div>
+                  {taken ? (
+                    <p className="text-sm sm:col-span-2">
+                      {fill(t.sameMoneyBack, {
+                        amount: formatMoney(toCents(cash * Number(taken.rate)), taken.currency, locale),
+                      })}
+                    </p>
+                  ) : (
+                    crossing && (
+                      <div className="sm:col-span-2">
+                        <RateField
+                          id="ret-rate"
+                          name="ret-rate"
+                          from={currency}
+                          to={accountCurrency}
+                          amount={String(cash)}
+                          dailyRate={daily?.rate ?? null}
+                          since={daily?.since}
+                          value={usedRate}
+                          onValueChange={setRate}
+                          error={err("refundRate")}
+                        />
+                      </div>
+                    )
+                  )}
                   {!walkIn && keptAsCredit > 0 && !overCash && (
                     <p className="text-xs text-muted-foreground sm:col-span-2">
                       {fill(t.restAsCredit, { amount: money(keptAsCredit) })}

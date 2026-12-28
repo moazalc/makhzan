@@ -4,7 +4,7 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toast";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useI18n } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   FormActions,
@@ -13,9 +13,10 @@ import {
 } from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RateField } from "@/components/ui/rate-field";
+import { useDailyRate } from "@/components/providers/rates-provider";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
+import { quoteRate } from "@/lib/cross-rate";
 import { cn } from "@/lib/utils";
 import { createTransferAction, type TransferFormState } from "../actions";
 import { accountOptionLabel } from "@/modules/banking/colors";
@@ -32,16 +33,13 @@ export type AccountOption = {
 
 export function TransferForm({
   accounts,
-  dailyRates,
   initialFromId,
 }: {
   accounts: AccountOption[];
-  /** Today's rate per currency code, for prefilling. Null where none is on file. */
-  dailyRates: Record<string, string | null>;
   /** The account the transfer leaves from, when opened from that account's page. */
   initialFromId?: string;
 }) {
-  const dict = useDict();
+  const { dict, locale } = useI18n();
   const t = dict.banking;
   const [state, formAction, pending] = useActionState<TransferFormState, FormData>(
     createTransferAction,
@@ -67,9 +65,9 @@ export function TransferForm({
   const [toId, setToId] = useState(
     accounts.find((a) => a.id !== initialFrom)?.id ?? accounts[0]?.id ?? "",
   );
-  // Controlled so RateField can show what the transfer actually converts to.
   const [fromAmount, setFromAmount] = useState("");
-  const [rate, setRate] = useState("");
+  // What arrived, once typed; until then the rate on file suggests it.
+  const [typedTo, setTypedTo] = useState<string | null>(null);
   // Controlled only to survive the form reset React 19 runs after a failed submit.
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
@@ -78,16 +76,17 @@ export function TransferForm({
   const fromCur = byId.get(fromId)?.currency;
   const toCur = byId.get(toId)?.currency;
 
-  // The day's cross rate between two arbitrary currencies, via base: both legs
-  // are quoted against base, so from/to gives "1 from = ? to". Same derivation
-  // the invoice payment dialogs use.
-  const crossRate = useMemo(() => {
-    if (!fromCur || !toCur || fromCur === toCur) return null;
-    const a = dailyRates[fromCur];
-    const b = dailyRates[toCur];
-    if (!a || !b || Number(b) === 0) return null;
-    return String(Number(a) / Number(b));
-  }, [fromCur, toCur, dailyRates]);
+  // Two currencies is an exchange: what was given, what was received, and the
+  // rate that makes. Nobody is asked for the rate itself.
+  const exchange = !!fromCur && !!toCur && fromCur !== toCur;
+  const daily = useDailyRate(fromCur ?? "", toCur ?? "", date);
+  const given = Number(fromAmount);
+  const suggested =
+    exchange && daily && given > 0 ? (given * Number(daily.rate)).toFixed(2) : "";
+  const toAmount = typedTo ?? suggested;
+  const rate = given > 0 ? Number(toAmount) / given : 0;
+  const quote = (r: number) => quoteRate(fromCur ?? "", toCur ?? "", r, locale);
+  const farOff = daily && rate > 0 && Math.abs(rate - Number(daily.rate)) / Number(daily.rate) > 0.2;
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -107,7 +106,10 @@ export function TransferForm({
             id="fromAccountId"
             name="fromAccountId"
             value={fromId}
-            onChange={(e) => setFromId(e.target.value)}
+            onChange={(e) => {
+              setFromId(e.target.value);
+              setTypedTo(null);
+            }}
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
@@ -122,7 +124,10 @@ export function TransferForm({
             id="toAccountId"
             name="toAccountId"
             value={toId}
-            onChange={(e) => setToId(e.target.value)}
+            onChange={(e) => {
+              setToId(e.target.value);
+              setTypedTo(null);
+            }}
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
@@ -139,7 +144,7 @@ export function TransferForm({
       <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="fromAmount">
-            {t.transfer.amount}
+            {exchange ? t.transfer.given : t.transfer.amount}
             {fromCur ? ` (${fromCur})` : ""}
           </Label>
           <Input
@@ -156,19 +161,34 @@ export function TransferForm({
             <p className="text-sm text-destructive">{err("fromAmount")}</p>
           )}
         </div>
-        {/* Renders nothing when both accounts share a currency, and flips
-            direction so a dinar→dollar move is still quoted "1 USD = 9 LYD". */}
-        <RateField
-          id="rate"
-          name="rate"
-          from={fromCur ?? ""}
-          to={toCur ?? ""}
-          amount={fromAmount}
-          dailyRate={crossRate}
-          value={rate || crossRate || ""}
-          onValueChange={setRate}
-          error={err("rate")}
-        />
+        {exchange && (
+          <div className="space-y-2">
+            <Label htmlFor="toAmount">
+              {t.transfer.received} ({toCur})
+            </Label>
+            <Input
+              id="toAmount"
+              name="toAmount"
+              type="text"
+              inputMode="decimal"
+              className="text-end tabular-nums"
+              autoComplete="off"
+              value={toAmount}
+              onChange={(e) => setTypedTo(e.target.value)}
+            />
+            {rate > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {t.transfer.rate}: <bdi dir="ltr">{quote(rate)}</bdi>
+              </p>
+            )}
+            {farOff && (
+              <p className="text-warning text-xs">
+                {t.transfer.farOff} <bdi dir="ltr">{quote(Number(daily.rate))}</bdi>
+              </p>
+            )}
+            {err("toAmount") && <p className="text-sm text-destructive">{err("toAmount")}</p>}
+          </div>
+        )}
       </FormGrid>
 
       <FormGrid>
@@ -207,7 +227,7 @@ export function TransferForm({
 
       <FormActions>
         <Button type="submit" disabled={pending || paperwork.uploading || state.ok}>
-          {t.transfer.submit}
+          {exchange ? t.transfer.exchange : t.transfer.submit}
         </Button>
         <Link href="/banking/transfers" className={cn(buttonVariants({ variant: "outline" }))}>
           {dict.common.cancel}

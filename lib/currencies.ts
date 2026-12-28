@@ -37,11 +37,17 @@ export const CURRENCY_CODES = CURRENCIES.map((c) => c.code) as [
   ...CurrencyCode[],
 ];
 
-// The app-wide default currency. Single source of truth — the DB column
-// defaults (Prisma `@default`) are kept in step with this by migration. This is
-// the *fallback*, not the books' currency: that is AppSettings.baseCurrency,
-// read through `getBaseCurrency()` in lib/fx.ts.
+// What the settings hold before anyone has set them; kept in step with the DB
+// column defaults. Never a stand-in for a currency that is missing: the main
+// currency is `getMainCurrency()` in lib/fx.ts.
 export const DEFAULT_CURRENCY: CurrencyCode = "LYD";
+
+/**
+ * The currency every document also measures itself in (see `usdRate`). Here and
+ * not in lib/measure.ts because the menu reads it, and that file loads the
+ * database client, which the browser must not.
+ */
+export const MEASURE_CURRENCY: CurrencyCode = "USD";
 
 const BY_CODE = new Map(CURRENCIES.map((c) => [c.code, c]));
 
@@ -60,16 +66,11 @@ export function isCurrencyCode(code: unknown): code is CurrencyCode {
 /**
  * Look up a currency by code.
  *
- * Throws on an unrecognized code. It used to fall back to LYD, which meant a
- * bad code rendered as dinars and nothing said so — in a financial app the
- * wrong currency label is a wrong number. Null/undefined is different: it means
- * "unspecified", and yields the default so a value with no currency of its own
- * (a base-denominated figure) still formats.
+ * Throws on an unknown or missing code. It used to fall back to LYD, which meant
+ * a bad code rendered as dinars and nothing said so: in a financial app the
+ * wrong currency label is a wrong number.
  */
-export function getCurrency(code: string | null | undefined): Currency {
-  if (code === null || code === undefined || code === "") {
-    return BY_CODE.get(DEFAULT_CURRENCY)!;
-  }
+export function getCurrency(code: string): Currency {
   const found = BY_CODE.get(code as CurrencyCode);
   if (!found) throw new UnknownCurrencyError(code);
   return found;

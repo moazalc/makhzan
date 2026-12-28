@@ -163,11 +163,11 @@ export type RefundFacts = {
   counterpartyId: string;
   /** AccountTransaction.accountId */
   bankAccountId: string;
-  /**
-   * Invoice.currency of the note. postRefund refuses an account in another
-   * currency, so this is also BankAccount.currency and the cash amount is in it.
-   */
+  /** Invoice.currency of the note */
   currency: Currency;
+  /** What was refunded in the note's currency, and BankAccount.currency, when the cash was in another. */
+  amount?: Prisma.Decimal;
+  cashCurrency?: Currency;
   /** AccountTransaction.amountDelta (signed: < 0 on a SALE refund, > 0 on a PURCHASE refund) */
   cashAmount: Prisma.Decimal;
   /** AccountTransaction.exchangeRate */
@@ -188,7 +188,7 @@ export type RefundFacts = {
   usdRate: Prisma.Decimal | null;
   /**
    * Invoice.refundedAmount of the note as it stood before this refund, i.e.
-   * the sum of |AccountTransaction.amountDelta| over the note's earlier
+   * the sum refunded, in the note's currency, over the note's earlier
    * CREDIT_NOTE_REFUND cash rows. Not the stored column read after the fact,
    * which already includes this refund and any later one.
    */
@@ -212,16 +212,17 @@ export function creditNoteRefund(f: RefundFacts): RuleEntry {
   if (f.creditOpened.lessThanOrEqualTo(0)) {
     throw new RuleError("INVALID_FACTS", "the note opened no credit to refund");
   }
-  const amount = f.cashAmount.abs();
+  const amount = f.amount ?? f.cashAmount.abs();
   if (f.refundedBefore.lessThan(0) || f.refundedBefore.plus(amount).greaterThan(f.creditOpened)) {
     throw new RuleError("INVALID_FACTS", "the refund is more than the credit the note opened");
   }
   const partyUsd = clearedUsd(crossedUsdOf(f), f.creditOpened, f.refundedBefore, amount);
   const partyHeld = { amount, currency: f.currency, rate: currencyPerUsd(f.currency, f.exchangeRate, f.usdRate) };
+  const cashCurrency = f.cashCurrency ?? f.currency;
   const cashHeld = {
-    amount,
-    currency: f.currency,
-    rate: currencyPerUsd(f.currency, f.cashExchangeRate, f.cashUsdRate),
+    amount: f.cashAmount.abs(),
+    currency: cashCurrency,
+    rate: currencyPerUsd(cashCurrency, f.cashExchangeRate, f.cashUsdRate),
   };
   const cash = { cash: f.bankAccountId };
   const tags = { counterpartyId: f.counterpartyId };

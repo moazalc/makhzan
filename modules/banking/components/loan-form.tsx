@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useMainCurrency } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   FormActions,
@@ -12,9 +12,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
 import { PartySelect } from "@/components/ui/party-select";
-import { CurrencySelect } from "@/components/ui/currency-select";
+import { CurrencyField } from "@/components/ui/currency-select";
 import { cn } from "@/lib/utils";
 import { createLoanAction, type FormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
@@ -35,8 +36,10 @@ export function LoanForm({
     createLoanAction,
     {},
   );
-  const [currency, setCurrency] = useState("LYD");
+  const [currency, setCurrency] = useState<string>(useMainCurrency());
   const [counterpartyId, setCounterpartyId] = useState("");
+  const [principal, setPrincipal] = useState("");
+  const [date, setDate] = useState("");
 
   // Only accounts in the chosen currency can carry the cash leg.
   const cashAccounts = accounts.filter((a) => a.currency === currency);
@@ -74,15 +77,10 @@ export function LoanForm({
             <option value="PAYABLE">{t.loan.directions.PAYABLE}</option>
           </Select>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="currency">{t.loan.currency}</Label>
-          <CurrencySelect
-            id="currency"
-            name="currency"
+        <CurrencyField id="currency" name="currency" label={t.loan.currency}
             value={currency}
             onChange={(e) => setCurrency(e.target.value)}
           />
-        </div>
         <div className="space-y-2">
           <Label htmlFor="principal">{t.loan.principal}</Label>
           <Input
@@ -92,6 +90,8 @@ export function LoanForm({
             inputMode="decimal"
             className="text-end tabular-nums"
             autoComplete="off"
+            value={principal}
+            onChange={(e) => setPrincipal(e.target.value)}
           />
           {err("principal") && (
             <p className="text-sm text-destructive">{err("principal")}</p>
@@ -115,8 +115,16 @@ export function LoanForm({
       <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="date">{t.loan.date}</Label>
-          <Input id="date" name="date" type="date" />
+          <Input id="date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
+        <DealRateField
+          id="rate"
+          currency={currency}
+          accountCurrency={currency}
+          amount={principal}
+          date={date}
+          error={err("rate")}
+        />
       </FormGrid>
 
       <div className="space-y-2">

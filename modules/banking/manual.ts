@@ -1,4 +1,5 @@
 import "server-only";
+import { dealRates } from "@/lib/deal-rate";
 import { postSource } from "@/lib/ledger/shadow";
 import {
   Prisma,
@@ -186,6 +187,18 @@ export async function postManualTransaction(input: ManualTxnInput) {
     });
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
 
+    // A receipt settles a debt in the DEBT's currency: a customer who owes
+    // dollars hands over dinars and the dollars go down, at the rate typed.
+    // Every other kind is about the account's own money.
+    const debtCurrency =
+      input.kind === "RECEIVE" || input.kind === "PAY" ? (input.debtCurrency ?? account.currency) : account.currency;
+    const deal = await dealRates(tx, {
+      currency: debtCurrency,
+      accountCurrency: account.currency,
+      rate: input.rate,
+      date: valueDate ?? new Date(),
+    });
+
     if (input.kind === "OPENING") {
       // "One per account" is enforced against the LEDGER, not the form. An
       // account created with a ZERO opening balance has no OPENING row —
@@ -227,6 +240,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
         accountId: account.id,
         type: "OPENING",
         amountDelta: input.sign === "out" ? magnitude.negated() : magnitude,
+        ...deal.cash,
         sourceType: "MANUAL",
         valueDate,
         externalRef: input.externalRef ?? null,
@@ -242,6 +256,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
         accountId: account.id,
         type: "ADJUSTMENT",
         amountDelta: input.sign === "out" ? magnitude.negated() : magnitude,
+        ...deal.cash,
         sourceType: "MANUAL",
         valueDate,
         externalRef: input.externalRef ?? null,
@@ -260,6 +275,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
         accountId: account.id,
         type: input.kind,
         amountDelta: input.kind === "OWNER_IN" ? magnitude : magnitude.negated(),
+        ...deal.cash,
         sourceType: "MANUAL",
         valueDate,
         externalRef: input.externalRef ?? null,
@@ -278,9 +294,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
     // courtesy, this is the rule.
     const { settleable, invoiceBacked } = await getSettleableAmount({
       counterpartyId: input.counterpartyId,
-      // An obligation is per-currency, so a manual settlement can only touch
-      // debt denominated in the paying account's own currency.
-      currency: account.currency,
+      currency: debtCurrency,
       direction,
     });
 
@@ -312,13 +326,17 @@ export async function postManualTransaction(input: ManualTxnInput) {
     const cashTxn = await postTransaction(tx, {
       accountId: account.id,
       type: input.kind === "RECEIVE" ? "MANUAL_IN" : "MANUAL_OUT",
-      amountDelta: input.kind === "RECEIVE" ? magnitude : magnitude.negated(),
+      amountDelta: input.kind === "RECEIVE" ? deal.inAccount(magnitude) : deal.inAccount(magnitude).negated(),
+      ...deal.cash,
       counterpartyId: input.counterpartyId,
       sourceType: "MANUAL",
       valueDate,
       externalRef: input.externalRef ?? null,
-      description: input.note ?? null,
+      description:
+        input.note ??
+        (deal.crosses ? `${magnitude} ${debtCurrency} @ ${deal.toAccount.toDecimalPlaces(6)}` : null),
       userId,
+      ...(deal.crosses && { settledAmount: magnitude, settledRate: deal.toAccount }),
     });
 
     // The credit legs carry no `externalRef` of their own: CreditEntry has no
@@ -330,7 +348,8 @@ export async function postManualTransaction(input: ManualTxnInput) {
     if (settles.greaterThan(0)) {
       await postCreditEntry(tx, {
         counterpartyId: input.counterpartyId,
-        currency: account.currency,
+        currency: debtCurrency,
+        ...deal.record,
         direction,
         type: "SETTLEMENT",
         amountDelta: settles.negated(),
@@ -344,7 +363,8 @@ export async function postManualTransaction(input: ManualTxnInput) {
     if (keptAsCredit.greaterThan(0)) {
       await postCreditEntry(tx, {
         counterpartyId: input.counterpartyId,
-        currency: account.currency,
+        currency: debtCurrency,
+        ...deal.record,
         direction: oppositeDirection(direction),
         type: "SETTLEMENT",
         amountDelta: keptAsCredit,
@@ -568,6 +588,8 @@ export async function reverseManualTransaction(txnId: string, input: ReversalInp
       sourceType: true,
       valueDate: true,
       reversalOfId: true,
+      settledAmount: true,
+      settledRate: true,
       reversedBy: { select: { id: true } },
       creditSettlements: {
         select: {
@@ -617,6 +639,8 @@ export async function reverseManualTransaction(txnId: string, input: ReversalInp
       userId,
       allowNegative: inheritsAllowNegative(original.type),
       reversalOfId: original.id,
+      settledAmount: original.settledAmount,
+      settledRate: original.settledRate,
     });
 
     for (const entry of original.creditSettlements) {

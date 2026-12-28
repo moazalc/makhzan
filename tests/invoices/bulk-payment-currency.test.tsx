@@ -58,7 +58,7 @@ describe("BulkPaymentForm total", () => {
     const dict = await getDictionary("en");
     await act(async () => {
       root.render(
-        <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian" }}>
+        <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian", mainCurrency: "USD" }}>
           <BulkPaymentForm
             direction="PURCHASE"
             parties={[{ id: "v1", code: "V0001", name: "Vendor" }]}

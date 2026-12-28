@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney, decimalToNumber } from "@/lib/format";
+import { worthInMain } from "@/lib/main-money";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { decimalToNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -58,17 +60,14 @@ export const creditColumns: Column<CreditBalanceRow>[] = [
     id: "balance",
     header: header("balance"),
     align: "end",
-    cell: (row, { locale }) => (
-      <span
-        className={cn(
-          "tabular-nums font-medium",
-          row.direction === "RECEIVABLE"
-            ? "text-success"
-            : "text-destructive",
-        )}
-      >
-        {formatMoney(row.balance, row.currency, locale)}
-      </span>
+    cell: (row, ctx) => (
+      <MoneyPair
+        amount={row.balance}
+        currency={row.currency}
+        main={worthInMain(row.balance, ctx.perMain[row.currency])}
+        ctx={ctx}
+        className={cn("font-medium", row.direction === "RECEIVABLE" ? "text-success" : "text-destructive")}
+      />
     ),
     exportValue: (row) => decimalToNumber(row.balance),
     exportFormat: "money",

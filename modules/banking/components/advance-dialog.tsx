@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createAdvanceAction, createAdvanceRepaymentAction, type DialogFormState } from "../actions";
@@ -26,10 +27,13 @@ import { accountOptionLabel } from "@/modules/banking/colors";
 // mode "give" = new advance (cash out); "repay" = direct cash repayment (cash in).
 export function AdvanceDialog({
   employeeId,
+  currency,
   accounts,
   mode,
 }: {
   employeeId: string;
+  /** The employee's: what the advance is in, whichever account it moves through. */
+  currency: string;
   accounts: AccountOption[];
   mode: "give" | "repay";
 }) {
@@ -39,6 +43,9 @@ export function AdvanceDialog({
   const action = mode === "give" ? createAdvanceAction : createAdvanceRepaymentAction;
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
+  const [accountId, setAccountId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState("");
   const handled = useRef(false);
 
   useEffect(() => {
@@ -76,7 +83,7 @@ export function AdvanceDialog({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="adv-amount">{t.amount}</Label>
+              <Label htmlFor="adv-amount">{`${t.amount} (${currency})`}</Label>
               <Input
                 id="adv-amount"
                 name="amount"
@@ -84,18 +91,20 @@ export function AdvanceDialog({
                 inputMode="decimal"
                 className="text-end tabular-nums"
                 autoComplete="off"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
               />
               {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
             </div>
             <div className="space-y-2">
               <Label htmlFor="adv-date">{t.date}</Label>
-              <Input id="adv-date" name="date" type="date" />
+              <Input id="adv-date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="adv-account">{t.account}</Label>
-            <Select id="adv-account" name="accountId" defaultValue="">
+            <Select id="adv-account" name="accountId" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               <option value="" disabled>
                 —
               </option>
@@ -107,6 +116,15 @@ export function AdvanceDialog({
             </Select>
             {err("accountId") && <p className="text-sm text-destructive">{err("accountId")}</p>}
           </div>
+
+          <DealRateField
+            id="adv-rate"
+            currency={currency}
+            accountCurrency={accounts.find((a) => a.id === accountId)?.currency ?? currency}
+            amount={amount}
+            date={date}
+            error={err("rate")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="adv-note">{t.note}</Label>

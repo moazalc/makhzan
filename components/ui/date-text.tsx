@@ -1,5 +1,5 @@
 import { formatDateCell } from "@/lib/format";
-import type { CellContext } from "@/components/data-table/types";
+import type { DateContext } from "@/components/data-table/types";
 
 /**
  * A date, rendered in the viewer's calendar.
@@ -19,7 +19,7 @@ export function DateText({
   className,
 }: {
   value: Date | string | null | undefined;
-  ctx: CellContext;
+  ctx: DateContext;
   dateStyle?: "short" | "medium" | "long";
   timeStyle?: "short" | "medium";
   empty?: string;

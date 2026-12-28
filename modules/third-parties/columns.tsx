@@ -3,6 +3,7 @@ import type { ThirdParty } from "@/lib/generated/prisma/client";
 import { Badge } from "@/components/ui/badge";
 import type { Column } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
+import { moneyText } from "@/components/ui/money-pair";
 import { formatMoney } from "@/lib/format";
 import { fill } from "@/components/dashboard/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -33,18 +34,18 @@ const DAY_MS = 86_400_000;
 export const kindLabel = (row: ThirdParty, locale: Locale) =>
   row.kind === "COMPANY" ? dict[locale].kind.company : dict[locale].kind.individual;
 
-function balanceLines(row: ThirdPartyListRow, locale: Locale) {
+function balanceLines(row: ThirdPartyListRow, locale: Locale, money: (v: string, currency: string) => string) {
   const f = row.figures;
   if (!f) return [];
   return [
     ...f.receivable.map((b) => ({
       key: `r-${b.currency}`,
-      text: fill(dict[locale].list.owesYou, { amount: formatMoney(b.balance, b.currency, locale) }),
+      text: fill(dict[locale].list.owesYou, { amount: money(b.balance, b.currency) }),
       owed: true,
     })),
     ...f.payable.map((b) => ({
       key: `p-${b.currency}`,
-      text: fill(dict[locale].list.youOwe, { amount: formatMoney(b.balance, b.currency, locale) }),
+      text: fill(dict[locale].list.youOwe, { amount: money(b.balance, b.currency) }),
       owed: false,
     })),
   ];
@@ -105,8 +106,8 @@ export const thirdPartyColumns: Column<ThirdPartyListRow>[] = [
     id: "balance",
     header: header("balance"),
     align: "end",
-    cell: (row, { locale }) => {
-      const lines = balanceLines(row, locale);
+    cell: (row, ctx) => {
+      const lines = balanceLines(row, ctx.locale, (v, c) => moneyText(v, c, ctx));
       if (lines.length === 0) return <span className="text-muted-foreground">—</span>;
       return (
         <div className="whitespace-nowrap tabular-nums">
@@ -118,7 +119,7 @@ export const thirdPartyColumns: Column<ThirdPartyListRow>[] = [
         </div>
       );
     },
-    exportValue: (row, { locale }) => balanceLines(row, locale).map((l) => l.text).join(" / "),
+    exportValue: (row, { locale }) => balanceLines(row, locale, (v, c) => formatMoney(v, c, locale)).map((l) => l.text).join(" / "),
   },
   {
     id: "late",

@@ -9,6 +9,7 @@ import "./globals.css";
 import { DirectionProvider } from "@/components/ui/direction";
 import { I18nProvider } from "@/components/providers/i18n-provider";
 import { Toaster } from "@/components/ui/toast";
+import { getCurrencies } from "@/lib/fx";
 import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -64,6 +65,7 @@ export default async function RootLayout({
   const dir = getDirection(locale);
   const dict = await getDictionary(locale);
   const theme = await getTheme();
+  const currencies = await getCurrencies();
 
   return (
     <html
@@ -73,7 +75,7 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <DirectionProvider direction={dir}>
-          <I18nProvider value={{ locale, dir, dict, calendar }}>
+          <I18nProvider value={{ locale, dir, dict, calendar, mainCurrency: currencies[0], currencies }}>
             <Toaster>{children}</Toaster>
           </I18nProvider>
         </DirectionProvider>

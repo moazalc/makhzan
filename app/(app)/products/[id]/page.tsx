@@ -11,8 +11,7 @@ import {
   decimalToNumber,
 } from "@/lib/format";
 import { countryName } from "@/lib/countries";
-import { getBaseCurrency, currentRateOrNull } from "@/lib/fx";
-import { MEASURE_CURRENCY } from "@/lib/measure";
+import { getMainCurrency, perUsdRateOn } from "@/lib/fx";
 import { getProductById } from "@/modules/products/queries";
 import {
   getProductStock,
@@ -25,8 +24,6 @@ import {
 import { VELOCITY_DAYS } from "@/modules/warehouses/product-pulse";
 import { getProductInvoiceLines, getProductLastPurchase } from "@/modules/invoices/queries";
 import { invoiceHref } from "@/modules/invoices/href";
-import { wantsBaseView } from "@/modules/invoices/money-view";
-import { CurrencyToggle } from "@/components/ui/currency-toggle";
 import {
   MOVEMENT_SORTABLE,
   PRODUCT_STOCK_SORTABLE,
@@ -86,6 +83,12 @@ import {
   type Spec,
 } from "@/modules/products/components/product-overview";
 
+/** What 1 of `currency` is worth in dollars today; null with no rate on file. */
+async function usdPer(currency: Currency): Promise<Prisma.Decimal | null> {
+  const perUsd = await perUsdRateOn(currency, new Date());
+  return perUsd && new Prisma.Decimal(1).div(perUsd);
+}
+
 export default async function ProductDetailPage({
   params,
   searchParams,
@@ -98,7 +101,7 @@ export default async function ProductDetailPage({
   const raw = await searchParams;
   const record = await getProductById(id);
   if (!record) notFound();
-  const baseCurrency = await getBaseCurrency();
+  const mainCurrency = await getMainCurrency();
 
   const user = await getCurrentUser();
   const canEdit = can(user, "products:update");
@@ -156,9 +159,7 @@ export default async function ProductDetailPage({
     canReadStock ? getProductStock(id) : null,
     canReadStock && onOverview ? getProductMovementPulse(id) : null,
     canReadInvoices && onOverview ? getProductLastPurchase(id) : null,
-    record.currency === baseCurrency
-      ? new Prisma.Decimal(1)
-      : currentRateOrNull(record.currency),
+    onOverview ? usdPer(record.currency) : null,
     getSettings(),
     // The Adjust picker offers EVERY active warehouse — a product never stocked
     // anywhere has no rows at all, and an opening count is exactly the
@@ -372,11 +373,11 @@ export default async function ProductDetailPage({
               currency={record.currency}
               retail={{
                 price: record.retailPrice,
-                margin: priceMargin({ price: record.retailPrice, rate, cost: record.costPriceBase }),
+                margin: priceMargin({ price: record.retailPrice, rate, cost: record.costPriceUsd }),
               }}
               bulk={{
                 price: record.sellPrice,
-                margin: priceMargin({ price: record.sellPrice, rate, cost: record.costPriceBase }),
+                margin: priceMargin({ price: record.sellPrice, rate, cost: record.costPriceUsd }),
               }}
               targets={{
                 retail: target(policy.retailMarginPct),
@@ -403,8 +404,8 @@ export default async function ProductDetailPage({
             {canReadInvoices && (
               <LastBoughtTile
                 purchase={lastPurchase}
-                costNow={record.costPriceBase}
-                baseCurrency={baseCurrency}
+                costNow={record.costPriceUsd}
+                costCurrency={mainCurrency}
                 href={lastPurchase ? invoiceHref("PURCHASE", lastPurchase.invoiceId) : null}
                 now={now}
                 locale={locale}
@@ -451,7 +452,7 @@ export default async function ProductDetailPage({
       )}
 
       {tab === "invoices" && (
-        <InvoicesTab productId={record.id} raw={raw} baseCurrency={baseCurrency} />
+        <InvoicesTab productId={record.id} raw={raw} mainCurrency={mainCurrency} />
       )}
 
       {tab === "stock" && (
@@ -485,7 +486,7 @@ export default async function ProductDetailPage({
             <WarehousesTab
               productId={record.id}
               raw={raw}
-              baseCurrency={baseCurrency}
+              mainCurrency={mainCurrency}
               product={record}
             />
           ) : (
@@ -529,11 +530,11 @@ type ProductRecord = NonNullable<Awaited<ReturnType<typeof getProductById>>>;
 async function InvoicesTab({
   productId,
   raw,
-  baseCurrency,
+  mainCurrency,
 }: {
   productId: string;
   raw: RawParams;
-  baseCurrency: Currency;
+  mainCurrency: Currency;
 }) {
   const filters = parseFilters(raw, productInvoiceFilters);
   const { from, to } = dateBounds(filters.date);
@@ -552,24 +553,9 @@ async function InvoicesTab({
     dateTo: to,
   });
 
-  const showBase = wantsBaseView(raw);
-  const dict = await getDictionary(await getLocale());
-
-  // The toggle is the same one the vendor invoice carries, on the same `?cur=`
-  // param. It differs in one way: a document page knows its currency, and this
-  // page is a stack of documents — so the chip names the foreign currency only
-  // when the page has exactly one, and says "original" when the history mixes
-  // several. With nothing but base-currency documents there is nothing to
-  // switch to and it does not render.
-  const foreign = [
-    ...new Set(
-      rows.map((r) => r.invoice.currency).filter((c) => c !== baseCurrency),
-    ),
-  ];
-
   return (
     <DataTable
-      columns={productInvoiceColumns({ baseCurrency, showBase, landedRates })}
+      columns={productInvoiceColumns({ mainCurrency, landedRates })}
       rows={rows}
       total={total}
       page={listParams.page}
@@ -579,18 +565,6 @@ async function InvoicesTab({
       getRowId={(row) => row.id}
       getRowHref={(row) => invoiceHref(row.invoice.direction, row.invoice.id)}
       filters={productInvoiceFilters}
-      toolbar={
-        foreign.length > 0 ? (
-          <CurrencyToggle
-            label={dict.common.displayCurrency}
-            docCurrency={
-              foreign.length === 1 ? foreign[0] : dict.common.originalCurrency
-            }
-            baseCurrency={baseCurrency}
-            showBase={showBase}
-          />
-        ) : undefined
-      }
     />
   );
 }
@@ -607,12 +581,12 @@ async function InvoicesTab({
 async function WarehousesTab({
   productId,
   raw,
-  baseCurrency,
+  mainCurrency,
   product,
 }: {
   productId: string;
   raw: RawParams;
-  baseCurrency: string;
+  mainCurrency: Currency;
   product: ProductRecord;
 }) {
   const listParams = parseListParams(raw, {
@@ -620,11 +594,10 @@ async function WarehousesTab({
     defaultSort: { field: "warehouse", dir: "asc" },
   });
 
-  const isBase = product.currency === baseCurrency;
-  const rate = isBase ? new Prisma.Decimal(1) : await currentRateOrNull(product.currency);
-  const converted = rate !== null;
-  const priceRate = rate ?? new Prisma.Decimal(1);
-  const priceCurrency = converted ? baseCurrency : product.currency;
+  const perMain = await perUsdRateOn(product.currency, new Date());
+  const converted = perMain !== null;
+  const priceRate = perMain ? new Prisma.Decimal(1).dividedBy(perMain) : new Prisma.Decimal(1);
+  const priceCurrency = converted ? mainCurrency : product.currency;
 
   const { rows, total, totalQuantity } = await getProductStockLevels({
     ...listParams,
@@ -652,7 +625,7 @@ async function WarehousesTab({
         />
         <SummaryItem
           label={t.totals.cost}
-          value={formatMoney(valueAt(product.costPriceUsd, false), MEASURE_CURRENCY, locale)}
+          value={formatMoney(valueAt(product.costPriceUsd, false), mainCurrency, locale)}
         />
         <SummaryItem
           label={t.totals.retail}
@@ -666,7 +639,7 @@ async function WarehousesTab({
 
       <DataTable
         columns={productStockColumns({
-          measureCurrency: MEASURE_CURRENCY,
+          measureCurrency: mainCurrency,
           pricing: {
             unit: product.unit,
             costPriceUsd: product.costPriceUsd,

@@ -20,29 +20,26 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NoteField } from "@/components/ui/note-field";
 import { PaymentPaperworkFields, usePaymentPaperwork } from "./payment-paperwork";
-import { RateField } from "@/components/ui/rate-field";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
 import { payExpenseAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
 import { accountOptionLabel } from "@/modules/banking/colors";
 
 // `accounts` are ALL active accounts (any currency). `amount` is entered in the
-// expense's currency; paying from a different-currency account reveals a manual
-// rate and previews the cash that will actually leave that account.
+// expense's currency; the one rate says what leaves the account.
 export function PayExpenseDialog({
   expenseId,
   accountId,
   expenseCurrency,
   remaining,
   accounts,
-  dailyRates,
 }: {
   expenseId: string;
   accountId: string | null;
   expenseCurrency: string;
   remaining: string;
   accounts: AccountOption[];
-  dailyRates: Record<string, string | null>;
 }) {
   const dict = useDict();
   const t = dict.banking.expense.pay;
@@ -54,21 +51,12 @@ export function PayExpenseDialog({
 
   const [selectedId, setSelectedId] = useState(accountId ?? "");
   const [amount, setAmount] = useState(remaining);
-  const [rate, setRate] = useState("");
+  const [date, setDate] = useState("");
 
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
-  // Fall back to the expense's own currency so RateField renders nothing until a
+  // Fall back to the expense's own currency so no account rate is asked until a
   // genuinely different account is picked.
   const selCurrency = byId.get(selectedId)?.currency ?? expenseCurrency;
-
-  // Expense currency → account currency, via each one's rate against base.
-  const crossRate = (() => {
-    if (selCurrency === expenseCurrency) return null;
-    const from = dailyRates[expenseCurrency];
-    const to = dailyRates[selCurrency];
-    if (!from || !to || Number(to) === 0) return null;
-    return String(Number(from) / Number(to));
-  })();
 
   useEffect(() => {
     if (state.ok && !handled.current) {
@@ -88,7 +76,7 @@ export function PayExpenseDialog({
   const handleOpenChange = (next: boolean) => {
     if (next) {
       setAmount(remaining);
-      setRate("");
+      setDate("");
       setSelectedId(accountId ?? "");
     }
     setOpen(next);
@@ -133,10 +121,7 @@ export function PayExpenseDialog({
               id="pay-account"
               name="accountId"
               value={selectedId}
-              onChange={(e) => {
-                setSelectedId(e.target.value);
-                setRate("");
-              }}
+              onChange={(e) => setSelectedId(e.target.value)}
             >
               <option value="">—</option>
               {accounts.map((a) => (
@@ -148,21 +133,18 @@ export function PayExpenseDialog({
             <p className="text-xs text-muted-foreground">{t.accountHint}</p>
           </div>
 
-          <RateField
+          <DealRateField
             id="pay-rate"
-            name="rate"
-            from={expenseCurrency}
-            to={selCurrency}
+            currency={expenseCurrency}
+            accountCurrency={selCurrency}
             amount={amount}
-            dailyRate={crossRate}
-            value={rate || crossRate || ""}
-            onValueChange={setRate}
+            date={date}
             error={err("rate")}
           />
 
           <div className="space-y-2">
             <Label htmlFor="pay-date">{t.date}</Label>
-            <Input id="pay-date" name="date" type="date" />
+            <Input id="pay-date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
 
           <NoteField id="pe-note" />

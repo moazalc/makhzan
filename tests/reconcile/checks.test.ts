@@ -26,6 +26,7 @@ describe("reconciliation checks", () => {
     const results = await runChecks(prisma);
     expect(results.map((r) => r.key).sort()).toEqual([
       "bank-balance",
+      "book-worth",
       "credit-balance",
       "stock-level",
       "usd-cost",

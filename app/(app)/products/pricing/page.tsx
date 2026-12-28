@@ -1,7 +1,7 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
 import { countPriceDrift, getRepriceCandidates } from "@/modules/products/reprice";
 import { RepriceTable } from "@/modules/products/components/reprice-table";
 import { PricingFilters } from "@/modules/products/components/pricing-filters";
@@ -39,8 +39,8 @@ export default async function PricingPage({
   // old link, is the default now and needs no handling.)
   const view: "drifted" | "all" = one(sp.show) === "all" ? "all" : "drifted";
 
-  const [baseCurrency, categories, manufacturers, candidates, driftCount] = await Promise.all([
-    getBaseCurrency(),
+  const [mainCurrency, categories, manufacturers, candidates, driftCount] = await Promise.all([
+    getMainCurrency(),
     listCategoryTree(),
     // The manufacturer filter is a dropdown, so it wants the whole list, not
     // a page of it. A big page size rather than a new service function.
@@ -107,7 +107,7 @@ export default async function PricingPage({
         key={`${view}|${categoryId}|${manufacturerId}`}
         rows={candidates.rows}
         locale={locale}
-        baseCurrency={baseCurrency}
+        mainCurrency={mainCurrency}
         showHint={false}
       />
     </Page>

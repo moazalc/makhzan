@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useMainCurrency } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import {
@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
-import { CurrencySelect } from "@/components/ui/currency-select";
+import { CurrencyField } from "@/components/ui/currency-select";
 import { cn } from "@/lib/utils";
 import { AccountColorPicker } from "./account-color-picker";
 import type { FormState } from "../actions";
@@ -36,6 +36,7 @@ export function AccountForm({
   nextRef?: string;
 }) {
   const dict = useDict();
+  const mainCurrency = useMainCurrency();
   const t = dict.banking;
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
   // Bank detail fields only matter for CURRENT / SAVINGS — reveal them then.
@@ -84,13 +85,13 @@ export function AccountForm({
               ))}
             </Select>
           </Field>
-          <Field id="currency" label={t.fields.currency} error={err("currency")}>
-            <CurrencySelect
-              id="currency"
-              name="currency"
-              defaultValue={initial?.currency ?? "LYD"}
-            />
-          </Field>
+          <CurrencyField
+            id="currency"
+            name="currency"
+            label={t.fields.currency}
+            error={err("currency")}
+            defaultValue={initial?.currency ?? mainCurrency}
+          />
         </FormGrid>
         <Field id="color" label={t.fields.color} hint={t.fields.colorHint}>
           <AccountColorPicker defaultValue={initial?.color} />

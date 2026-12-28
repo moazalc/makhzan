@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createExpenseAction, updateExpenseAction, type DialogFormState } from "../actions";
@@ -33,6 +34,8 @@ export type ExpenseInitial = {
   amount: string;
   date: string;
   note: string;
+  /** What it was recorded at, 1 of its currency in the main one. "" when unknown. */
+  rate: string;
 };
 
 export function ExpenseDialog({
@@ -53,6 +56,10 @@ export function ExpenseDialog({
     ? updateExpenseAction.bind(null, expense!.id)
     : createExpenseAction;
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
+  const [accountId, setAccountId] = useState(expense?.accountId ?? "");
+  const [amount, setAmount] = useState(expense?.amount ?? "");
+  const [date, setDate] = useState(expense?.date ?? "");
+  const currencyOf = (id: string | undefined) => accounts.find((a) => a.id === id)?.currency ?? "";
   const handled = useRef(false);
 
   useEffect(() => {
@@ -114,7 +121,7 @@ export function ExpenseDialog({
 
           <div className="space-y-2">
             <Label htmlFor="exp-account">{t.account}</Label>
-            <Select id="exp-account" name="accountId" defaultValue={expense?.accountId ?? ""}>
+            <Select id="exp-account" name="accountId" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               <option value="" disabled>
                 —
               </option>
@@ -139,7 +146,8 @@ export function ExpenseDialog({
                 inputMode="decimal"
                 className="text-end tabular-nums"
                 autoComplete="off"
-                defaultValue={expense?.amount ?? ""}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
               />
               {err("amount") && (
                 <p className="text-sm text-destructive">{err("amount")}</p>
@@ -147,9 +155,19 @@ export function ExpenseDialog({
             </div>
             <div className="space-y-2">
               <Label htmlFor="exp-date">{t.date}</Label>
-              <Input id="exp-date" name="date" type="date" defaultValue={expense?.date ?? ""} />
+              <Input id="exp-date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
+
+          <DealRateField
+            id="exp-rate"
+            currency={currencyOf(accountId)}
+            accountCurrency={currencyOf(accountId)}
+            amount={amount}
+            date={date}
+            initial={expense && currencyOf(expense.accountId) === currencyOf(accountId) ? expense.rate : ""}
+            error={err("rate")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="exp-note">{t.note}</Label>

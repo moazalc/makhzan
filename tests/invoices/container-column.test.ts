@@ -137,7 +137,7 @@ describe("the purchases register carries containers", () => {
   }
 
   const freight = (categoryId: string) => [
-    { label: "Freight", categoryId, amount: "200", currency: "LYD" as const, exchangeRate: "1" },
+    { label: "Freight", categoryId, amount: "200", currency: "LYD" as const, perUsd: "5" },
   ];
 
   it("names the container of a bill that arrived in one", async () => {

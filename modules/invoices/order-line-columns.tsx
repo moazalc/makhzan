@@ -5,6 +5,7 @@ import { fill } from "@/components/dashboard/format";
 import { cn } from "@/lib/utils";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
+import type { MoneyView } from "./money-view";
 import type { OrderDetail } from "./service";
 
 type Line = OrderDetail["lines"][number];
@@ -40,13 +41,14 @@ export function orderLineTotal(l: Line, docDiscountPct: number) {
  * one moment the question "can we fill it?" is live.
  */
 export function orderLineColumns({
-  currency,
+  view,
   docDiscountPct,
   available,
   received,
   purchase = false,
 }: {
-  currency: string;
+  /** Which currency the money is stated in (see ./money-view). */
+  view: Pick<MoneyView, "currency" | "m">;
   docDiscountPct: number;
   /** Product id → units free for this order. Omitted to hide the column. */
   available?: Map<string, number>;
@@ -59,7 +61,7 @@ export function orderLineColumns({
 }): Column<Line>[] {
   const header = headerFor(purchase);
   const money = (v: number, locale: "en" | "ar") => (
-    <span className="tabular-nums">{formatMoney(v, currency, locale)}</span>
+    <span className="tabular-nums">{formatMoney(view.m(v), view.currency, locale)}</span>
   );
   const code = (value: string | null | undefined) => (
     <bdi dir="ltr" className="font-mono text-xs">{value || "—"}</bdi>
@@ -167,7 +169,7 @@ export function orderLineColumns({
       align: "end",
       sortable: true,
       cell: (l, { locale }) => money(num(l.unitPrice), locale),
-      exportValue: (l) => num(l.unitPrice),
+      exportValue: (l) => view.m(l.unitPrice),
       exportFormat: "money",
     },
     {
@@ -193,7 +195,7 @@ export function orderLineColumns({
       align: "end",
       sortable: true,
       cell: (l, { locale }) => money(orderLineTotal(l, docDiscountPct), locale),
-      exportValue: (l) => Math.round(orderLineTotal(l, docDiscountPct) * 100) / 100,
+      exportValue: (l) => Math.round(view.m(orderLineTotal(l, docDiscountPct)) * 100) / 100,
       exportFormat: "money",
     },
   );

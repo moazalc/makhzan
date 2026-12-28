@@ -83,6 +83,7 @@ describe("UnpaidCard", () => {
       total: "100",
       paid: "0",
       remaining: "100",
+      remainingMain: "20",
     });
     const html = renderToStaticMarkup(
       <UnpaidCard
@@ -92,7 +93,7 @@ describe("UnpaidCard", () => {
         viewAllHref="/x"
         graceDays={5}
         now={now}
-        locale="en"
+        ctx={{ locale: "en", mainCurrency: "USD", perMain: { LYD: "5" } }}
         calendar="gregorian"
         t={t}
       />,
@@ -116,8 +117,8 @@ const line = (over: Partial<StatementLine>): StatementLine => ({
   debit: null,
   credit: null,
   balance: dec("0"),
-  exchangeRate: dec("1"),
-  amountBase: dec("0"),
+  perMain: dec("1"),
+  amountMain: dec("0"),
   settledVia: null,
   documentCount: 0,
   ...over,
@@ -154,7 +155,7 @@ describe("statement columns and period strip", () => {
 
   it("names the money columns for the side", () => {
     const headers = (direction: "RECEIVABLE" | "PAYABLE") =>
-      statementColumns({ currency: "LYD", direction, baseCurrency: "LYD", showRates: false }).map(
+      statementColumns({ currency: "LYD", direction, mainCurrency: "USD", showRates: false }).map(
         (c) => c.header.en,
       );
     // On what they owe us, a debit is a charge; on what we owe them, a payment.

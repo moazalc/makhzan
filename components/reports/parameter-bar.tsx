@@ -31,6 +31,8 @@ type BarProps = {
    * it outside a request at all.
    */
   locale: Locale;
+  /** The currencies the company uses; left out, a currency switch offers all of them. */
+  currencies?: string[];
 };
 
 const PERIOD_GROUPS: { key: "days" | "weeks" | "months"; presets: PeriodPreset[] }[] = [
@@ -65,7 +67,7 @@ export function periodGroups(
   }));
 }
 
-export async function ParameterBar({ report, params, locale }: BarProps) {
+export async function ParameterBar({ report, params, locale, currencies }: BarProps) {
   const dict = await getDictionary(locale);
   const t = dict.reports;
   const preset = params.period.preset;
@@ -101,7 +103,13 @@ export async function ParameterBar({ report, params, locale }: BarProps) {
       ) : null}
 
       {report.controls?.map((control) => {
-        const items = control.options.map((option) => ({
+        const offered =
+          control.key === "currency" && currencies
+            ? control.options.filter((o) => currencies.includes(o.value))
+            : control.options;
+        // One choice is no choice.
+        if (offered.length < 2) return null;
+        const items = offered.map((option) => ({
           label: option.label[locale],
           href: reportHrefWith(report, params, { [control.key]: option.value }),
           active: String(params.extra[control.key] ?? "") === option.value,

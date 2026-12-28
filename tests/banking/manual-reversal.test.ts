@@ -258,7 +258,7 @@ describe("manual reversal", () => {
       amount: "800",
     });
     const before = await getCashFlowThisMonth();
-    expect(before.inflow).toBe("800");
+    expect(before.inflow).toBe("160"); // 800 LYD at 5
 
     await reverseManualTransaction(receipt.id, { reason: "خطأ" });
 

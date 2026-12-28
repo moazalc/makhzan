@@ -38,7 +38,7 @@ beforeEach(async () => {
   const dict = await getDictionary("en");
   await act(async () => {
     root.render(
-      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian" }}>
+      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian", mainCurrency: "USD" }}>
         <ManualEntryForm accounts={ACCOUNTS} rates={RATES} />
       </I18nProvider>,
     );

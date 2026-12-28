@@ -28,7 +28,7 @@ async function main() {
     console.log(`USD backfill on ${new URL(url).pathname.replace(/^\//, "")}${apply ? " (apply)" : " (dry run)"}`);
     const report = await backfillUsd(prisma, { apply });
 
-    console.table(report.tables);
+    console.table(report.tables.map(({ ids: _, ...t }) => t));
     if (report.expenseRatesUnparsed.length > 0) {
       console.log(`Expense payments whose rate could not be read back (left unset):`);
       console.table(report.expenseRatesUnparsed);

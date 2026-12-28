@@ -5,6 +5,7 @@ import { runChecks } from "@/lib/reconcile/run";
 import type { Check, CheckResult } from "@/lib/reconcile/types";
 import { loadCtx } from "./load/fill";
 import { matchOldPair } from "./load/money";
+import { settleBookWorth, type SettledWorth } from "./settle-worth";
 import { postSource, unpostSource } from "./shadow";
 import type { Fill, SourceType } from "./source";
 
@@ -39,6 +40,8 @@ export type ReplayReport = {
   fills: Fill[];
   /** What the gaps list asks to have counted before the first production replay. */
   counts: { OLD_SALARY_CASH: number; OLD_EXPENSE_CREDIT: number; unpairedCrossed: number; cancelledInvoices: number };
+  /** Accounts given their starting book worth, and what each posted to exchange gain/loss. */
+  worth: SettledWorth[];
   checks: CheckResult[];
 };
 
@@ -232,6 +235,7 @@ export async function replayJournal(
           failed: [],
           fills: [],
           counts: { ...counts, unpairedCrossed: 0, cancelledInvoices: await tx.invoice.count({ where: { status: "CANCELLED" } }) },
+          worth: [],
           checks: [],
         };
         const tally = (type: string, key: keyof Tally) => {
@@ -266,6 +270,9 @@ export async function replayJournal(
             if (/unpaired crossed reversal/.test(r.error.message)) report.counts.unpairedCrossed++;
           }
         }
+
+        // Cash from before book worth starts at the latest rate (settle-worth.ts).
+        report.worth = await settleBookWorth(tx, { journal: true });
 
         report.checks = await runChecks(tx, opts.checks);
         const passed = report.checks.every((c) => c.ok);

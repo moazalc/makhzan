@@ -1,4 +1,5 @@
 import type { EnumOption } from "@/lib/import/coerce";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import {
   boolField,
   countryField,
@@ -208,10 +209,10 @@ export const productImportFields: ImportField[] = [
     key: "currency",
     header: { en: "Currency", ar: "العملة" },
     help: {
-      en: "The currency the sell and retail prices are in. Defaults to LYD.",
-      ar: "عملة سعري الجملة والقطعة. الافتراضي: دينار ليبي.",
+      en: `The currency the sell and retail prices are in. Defaults to the main currency, ${MEASURE_CURRENCY}.`,
+      ar: `عملة سعري الجملة والقطعة. الافتراضي العملة الرئيسية ${MEASURE_CURRENCY}.`,
     },
-    example: "LYD",
+    example: MEASURE_CURRENCY,
     options: CURRENCIES_OPT,
     aliases: ["curr", "ccy", "العمله"],
   }),
@@ -232,11 +233,13 @@ export const productImportFields: ImportField[] = [
     aliases: ["retail", "unit price", "piece price", "سعر التجزئة", "سعر المفرق", "القطعة"],
   }),
   numberField({
-    key: "costPriceBase",
-    header: { en: "Cost price", ar: "سعر التكلفة" },
+    key: "costPriceUsd",
+    // The currency is in the heading: a sheet from when costs were typed in
+    // dinars must not match this column without a look.
+    header: { en: `Cost price (${MEASURE_CURRENCY})`, ar: `سعر التكلفة (${MEASURE_CURRENCY})` },
     help: {
-      en: "What the product costs you, in the BASE currency. Recalculated on every goods receipt afterwards.",
-      ar: "تكلفة الصنف بالعملة الأساسية. يُعاد حسابها مع كل استلام بضاعة لاحقًا.",
+      en: `What the product costs you, in ${MEASURE_CURRENCY}. Recalculated on every goods receipt afterwards.`,
+      ar: `تكلفة الصنف بعملة ${MEASURE_CURRENCY}. يُعاد حسابها مع كل استلام بضاعة لاحقًا.`,
     },
     example: "32.00",
     money: true,
@@ -326,10 +329,10 @@ export const productImportFields: ImportField[] = [
   }),
   numberField({
     key: "unitCost",
-    header: { en: "Opening unit cost", ar: "تكلفة الوحدة الافتتاحية" },
+    header: { en: `Opening unit cost (${MEASURE_CURRENCY})`, ar: `تكلفة الوحدة الافتتاحية (${MEASURE_CURRENCY})` },
     help: {
-      en: "What the opening quantity cost per unit, in the BASE currency. Sets the starting average cost.",
-      ar: "تكلفة الوحدة للكمية الافتتاحية بالعملة الأساسية. تحدد متوسط التكلفة الابتدائي.",
+      en: `What the opening quantity cost per unit, in ${MEASURE_CURRENCY}.`,
+      ar: `تكلفة الوحدة للكمية الافتتاحية بعملة ${MEASURE_CURRENCY}.`,
     },
     money: true,
     permission: "stock:adjust",

@@ -6,9 +6,6 @@ import { dec, makeThirdParty } from "../helpers/fixtures";
 import { makeValidatedInvoice, reload, setupSale } from "../helpers/invoice-flow";
 import { createAccount } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
-import { correctExchangeRate } from "@/modules/money/service";
-import { runChecks } from "@/lib/reconcile/run";
-import { USD_CHECKS } from "@/lib/reconcile/checks";
 import {
   confirmOrder,
   createCreditNote,
@@ -85,31 +82,26 @@ describe("payments", () => {
     expect(str((await reload(invoice.id)).paidAmountUsd)).toBe("80.00");
   });
 
-  it("a USD invoice paid in dinars by transfer books the bank rate gap, not FX", async () => {
+  it("dinars taken at a typed rate are worth exactly the dollars they clear", async () => {
     const setup = await setupSale({ currency: "USD" });
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }], "USD");
     const lyd = await lydAccount();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "BANK", effectiveFrom: new Date(), rateToBase: dec(12) },
-    });
 
+    // The list says 10; the customer and the counter agreed 12.
     await registerPayment({
       customerId: setup.customerId,
       accountId: lyd.id,
-      rateType: "BANK",
+      rate: "12",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
     const alloc = await allocationOf(invoice.id);
     expect(str(alloc.amountBase)).toBe("1200.00");
-    // Measured at the cash rate, never the bank one.
-    expect(alloc.usdRate?.toString()).toBe("10");
-    expect(str(alloc.amountUsd)).toBe("120.00");
-    // The $20 above the debt came from the bank rate, not the dollar moving.
-    expect(str(alloc.bankRateDiffUsd)).toBe("20.00");
+    expect(alloc.usdRate?.toString()).toBe("12");
+    expect(str(alloc.amountUsd)).toBe("100.00");
     expect(str(alloc.fxGainLossUsd)).toBe("0.00");
-    expect(str(alloc.fxGainLossBase)).toBe("0.00");
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId! } });
     expect(alloc.usdRate?.equals(cash.usdRate!)).toBe(true);
+    expect(str(cash.amountDeltaUsd)).toBe("100.00");
   });
 
   it("a vendor payment signs the USD difference like the base one", async () => {
@@ -136,7 +128,13 @@ describe("payments", () => {
     });
     const alloc = await allocationOf(bill.id);
     expect(str(alloc.fxGainLossBase)).toBe("-200.00");
-    expect(str(alloc.fxGainLossUsd)).toBe("-20.00");
+    // The bill was $100 and exactly $100 of it is cleared. What the dinars had
+    // cost us is the drawer's gain or loss, on the cash row.
+    expect(str(alloc.fxGainLossUsd)).toBe("0.00");
+    const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId } });
+    // 1,200 dinars that came in at 10 were worth $120.
+    expect(str(cash.bookWorthDeltaMain)).toBe("-120.00");
+    expect(str(cash.fxGainLossMain)).toBe("-20.00");
   });
 });
 
@@ -194,74 +192,19 @@ describe("discounts and refunds", () => {
     const invoice = await sellAtCounter({
       warehouseId: setup.warehouseId,
       accountId: setup.accountId,
-      currency: "LYD",
-      rateType: "CASH",
+      rate: "10",
       discountPct: "0",
       lines: [
         { productId: setup.productId, description: "Part", quantity: "1", unitPrice: "500", discountPct: "0", taxRate: "0" },
       ],
     });
     const saved = await reload(invoice.id);
-    expect(str(saved.totalUsd)).toBe("50.00");
-    expect(str(saved.paidAmountUsd)).toBe("50.00");
+    expect(str(saved.totalUsd)).toBe("500.00");
+    expect(str(saved.paidAmountUsd)).toBe("500.00");
     const alloc = await allocationOf(invoice.id);
-    expect(str(alloc.amountUsd)).toBe("50.00");
+    expect(str(alloc.amountUsd)).toBe("500.00");
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId! } });
-    expect(str(cash.amountDeltaUsd)).toBe("50.00");
-  });
-});
-
-describe("rate corrections", () => {
-  it("re-measure an invoice, its discounts and its payments' USD gain or loss", async () => {
-    await prisma.exchangeRate.deleteMany();
-    const wrong = await usdRate("10");
-    const setup = await setupSale();
-    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }]);
-    const discount = await giveDiscount({ invoiceId: invoice.id, amount: "50" });
-    await registerPayment({
-      customerId: setup.customerId,
-      accountId: setup.accountId,
-      allocations: [{ invoiceId: invoice.id, amount: "500" }],
-    });
-
-    await correctExchangeRate({ id: wrong.id, rateToBase: "8", note: "Typo" });
-
-    const saved = await reload(invoice.id);
-    expect(saved.usdRate?.toString()).toBe("8");
-    expect(str(saved.totalUsd)).toBe("125.00");
-    expect(str(saved.lateDiscountUsd)).toBe("6.25");
-    const row = await prisma.invoiceDiscount.findUniqueOrThrow({ where: { id: discount.id } });
-    expect(str(row.amountUsd)).toBe("6.25");
-    // The cash froze its own rate and keeps it; the booked side moved.
-    const alloc = await allocationOf(invoice.id);
-    expect(str(alloc.amountUsd)).toBe("50.00");
-    expect(str(alloc.fxGainLossUsd)).toBe("-12.50");
-    expect((await runChecks(prisma, USD_CHECKS)).filter((r) => !r.ok)).toEqual([]);
-  });
-
-  it("re-measure the dependents of an invoice written before measurement", async () => {
-    await prisma.exchangeRate.deleteMany();
-    const wrong = await usdRate("10");
-    const setup = await setupSale();
-    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }]);
-    // As production looks between the deploy and the backfill.
-    await prisma.$executeRaw`UPDATE "Invoice" SET "subtotalUsd" = NULL, "taxTotalUsd" = NULL, "totalUsd" = NULL WHERE id = ${invoice.id}`;
-    const discount = await giveDiscount({ invoiceId: invoice.id, amount: "50" });
-    await registerPayment({
-      customerId: setup.customerId,
-      accountId: setup.accountId,
-      allocations: [{ invoiceId: invoice.id, amount: "500" }],
-    });
-
-    await correctExchangeRate({ id: wrong.id, rateToBase: "8", note: "Typo" });
-
-    const row = await prisma.invoiceDiscount.findUniqueOrThrow({ where: { id: discount.id } });
-    expect(row.usdRate?.toString()).toBe("8");
-    expect(str((await allocationOf(invoice.id)).fxGainLossUsd)).toBe("-12.50");
-    // The invoice's own figures are still the backfill's to fill.
-    expect((await reload(invoice.id)).totalUsd).toBeNull();
-    const measure = (await runChecks(prisma, USD_CHECKS)).find((r) => r.key === "usd-measure")!;
-    expect(measure.failures).toEqual([]);
+    expect(str(cash.amountDeltaUsd)).toBe("500.00");
   });
 });
 

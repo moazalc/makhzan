@@ -75,9 +75,6 @@ type Draft = {
   retailPrice: string;
 };
 
-/** Prices and costs on this screen are USD (Phase 1c, Decision 10). */
-const PRICING_CURRENCY = "USD";
-
 type Tier = "bulk" | "retail";
 const MARGIN_KEY = { bulk: "bulkMargin", retail: "retailMargin" } as const;
 const PRICE_KEY = { bulk: "bulkPrice", retail: "retailPrice" } as const;
@@ -105,7 +102,7 @@ function seed(row: RepriceRow): Draft {
 export function RepriceTable({
   rows,
   locale,
-  baseCurrency,
+  mainCurrency,
   /** Shipment context: shows what the container cost, split by import uplift. */
   showShipmentCosts = false,
   exportName = "pricing",
@@ -117,14 +114,14 @@ export function RepriceTable({
 }: {
   rows: RepriceRow[];
   locale: Locale;
-  baseCurrency: string;
+  mainCurrency: string;
   showShipmentCosts?: boolean;
   exportName?: string;
   showHint?: boolean;
 }) {
   const dict = useDict();
   const t = dict.products.pricing;
-  const purchaseCurrency = rows.find((r) => r.purchaseCurrency)?.purchaseCurrency ?? baseCurrency;
+  const purchaseCurrency = rows.find((r) => r.purchaseCurrency)?.purchaseCurrency ?? mainCurrency;
   const [state, formAction, pending] = useActionState<RepriceFormState, FormData>(
     repriceAction,
     {},
@@ -138,8 +135,8 @@ export function RepriceTable({
   // Not just the page on screen and not just what the search box shows: this
   // is the set that gets submitted, so it is the set that gets counted.
   const changes = useMemo(
-    () => new Map(rows.map((r) => [r.productId, rowChange(r, draft[r.productId] ?? seed(r))])),
-    [rows, draft],
+    () => new Map(rows.map((r) => [r.productId, rowChange(r, draft[r.productId] ?? seed(r), mainCurrency)])),
+    [rows, draft, mainCurrency],
   );
   const changing = useMemo(
     () => rows.filter((r) => changes.get(r.productId)?.changed),
@@ -252,7 +249,7 @@ export function RepriceTable({
 
   // Costs and suggested prices are USD. A product's CURRENT price is in its own
   // list currency (LYD until it is first repriced), so it is formatted per row.
-  const usd = (v: string | null) => (v == null ? "—" : formatMoney(v, PRICING_CURRENCY, locale));
+  const usd = (v: string | null) => (v == null ? "—" : formatMoney(v, mainCurrency, locale));
   const own = (row: RepriceRow) => (v: string | null) =>
     v == null ? "—" : formatMoney(v, row.currency, locale);
   const brand = (row: RepriceRow) =>
@@ -329,7 +326,7 @@ export function RepriceTable({
             draft={draft}
             showShipmentCosts={showShipmentCosts}
             fileName={exportName}
-            baseCurrency={baseCurrency}
+            mainCurrency={mainCurrency}
           />
         </div>
       </div>
@@ -349,18 +346,18 @@ export function RepriceTable({
                     <ColHeader label={t.columns.purchasePrice} currency={purchaseCurrency} />
                   </th>
                   <th className={cn(TH, "text-end")}>
-                    <ColHeader label={t.columns.landedCost} currency={PRICING_CURRENCY} />
+                    <ColHeader label={t.columns.landedCost} currency={mainCurrency} />
                   </th>
                 </>
               )}
               <th className={cn(TH, "text-end")}>
-                <ColHeader label={t.columns.averageCost} currency={PRICING_CURRENCY} />
+                <ColHeader label={t.columns.averageCost} currency={mainCurrency} />
               </th>
               <th className={cn(TH, "text-end")}>
-                <ColHeader label={t.columns.bulk} currency={`${t.columns.margin} → ${PRICING_CURRENCY}`} />
+                <ColHeader label={t.columns.bulk} currency={`${t.columns.margin} → ${mainCurrency}`} />
               </th>
               <th className={cn(TH, "text-end")}>
-                <ColHeader label={t.columns.retail} currency={`${t.columns.margin} → ${PRICING_CURRENCY}`} />
+                <ColHeader label={t.columns.retail} currency={`${t.columns.margin} → ${mainCurrency}`} />
               </th>
             </tr>
           </thead>
@@ -423,7 +420,7 @@ export function RepriceTable({
                           ? "—"
                           : formatMoney(
                               row.purchaseUnitPrice,
-                              row.purchaseCurrency ?? baseCurrency,
+                              row.purchaseCurrency ?? mainCurrency,
                               locale,
                             )}
                       </td>
@@ -443,7 +440,7 @@ export function RepriceTable({
                         current={tier === "bulk" ? row.sellPrice : row.retailPrice}
                         // "What today's price earns" is only meaningful when the
                         // price is in the cost's currency.
-                        cost={row.currency === PRICING_CURRENCY ? cost : null}
+                        cost={row.currency === mainCurrency ? cost : null}
                         change={change[tier]}
                         // LYD today, USD after Apply: no arrow between currencies.
                         showDirection={!change.crossCurrency}
@@ -678,13 +675,13 @@ function ExportMenu({
   draft,
   showShipmentCosts,
   fileName,
-  baseCurrency,
+  mainCurrency,
 }: {
   rows: RepriceRow[];
   draft: Record<string, Draft>;
   showShipmentCosts: boolean;
   fileName: string;
-  baseCurrency: string;
+  mainCurrency: string;
 }) {
   const dict = useDict();
   const t = dict.products.pricing;
@@ -696,7 +693,7 @@ function ExportMenu({
     // a column of bare numbers that turns out to be dollars is worse in a file
     // than on a screen, because the file outlives the context.
     const purchaseCurrency =
-      rows.find((r) => r.purchaseCurrency)?.purchaseCurrency ?? baseCurrency;
+      rows.find((r) => r.purchaseCurrency)?.purchaseCurrency ?? mainCurrency;
     const headers = [
       pc.ref,
       t.columns.product,
@@ -707,14 +704,14 @@ function ExportMenu({
         ? [
             t.columns.quantity,
             `${t.columns.purchasePrice} (${purchaseCurrency})`,
-            `${t.columns.landedCost} (${PRICING_CURRENCY})`,
+            `${t.columns.landedCost} (${mainCurrency})`,
           ]
         : []),
-      `${t.columns.averageCost} (${PRICING_CURRENCY})`,
+      `${t.columns.averageCost} (${mainCurrency})`,
       `${t.columns.margin} · ${t.columns.bulk}`,
       `${t.columns.margin} · ${t.columns.retail}`,
-      `${t.columns.bulkPrice} (${PRICING_CURRENCY})`,
-      `${t.columns.retailPrice} (${PRICING_CURRENCY})`,
+      `${t.columns.bulkPrice} (${mainCurrency})`,
+      `${t.columns.retailPrice} (${mainCurrency})`,
     ];
     const body = rows.map((row) => {
       const d = draft[row.productId] ?? seed(row);

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
-import { formatMoney } from "@/lib/format";
+import { worthAtDocument } from "@/lib/main-money";
+import { MoneyPair } from "@/components/ui/money-pair";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { OrderListRow } from "./service";
@@ -16,7 +17,7 @@ const header = (key: keyof typeof en.invoices.orders.columns) => ({
 const statusLabel = (v: OrderListRow["status"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).invoices.orders.status[v];
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
 
@@ -50,8 +51,8 @@ export const orderColumns: Column<OrderListRow>[] = [
     id: "total",
     header: header("total"),
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums">{formatMoney(row.total, row.currency, locale)}</span>
+    cell: (row, ctx) => (
+      <MoneyPair amount={row.total} currency={row.currency} main={worthAtDocument(row.total, row)} ctx={ctx} />
     ),
   },
   {

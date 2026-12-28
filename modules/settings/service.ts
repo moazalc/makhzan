@@ -36,6 +36,8 @@ export type AppSettingsView = {
    * it is a re-costing exercise, not a preference. Set by the seed.
    */
   baseCurrency: Currency;
+  /** What the company takes beside its main currency. Empty hides every currency box. */
+  otherCurrencies: Currency[];
   fiscalYearStartMonth: number;
   /** IANA zone. Every reporting period boundary is computed in it. */
   timezone: string;
@@ -77,6 +79,7 @@ export type AppSettingsView = {
  */
 export const DEFAULT_SETTINGS: AppSettingsView = {
   baseCurrency: DEFAULT_CURRENCY,
+  otherCurrencies: [DEFAULT_CURRENCY],
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
@@ -127,6 +130,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
   if (!row) return DEFAULT_SETTINGS;
   return {
     baseCurrency: row.baseCurrency,
+    otherCurrencies: row.otherCurrencies,
     fiscalYearStartMonth: row.fiscalYearStartMonth,
     timezone: row.timezone,
     weekStartDay: row.weekStartDay,
@@ -158,6 +162,20 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
   };
 });
 
+export class SettingsError extends Error {
+  constructor(public readonly code: "CURRENCY_IN_USE") {
+    super(code);
+    this.name = "SettingsError";
+  }
+}
+
+/** Whether an account holds, or somebody owes, anything in these currencies. */
+async function holdsMoney(tx: Prisma.TransactionClient, currencies: Currency[]): Promise<boolean> {
+  if (currencies.length === 0) return false;
+  const where = { currency: { in: currencies }, balance: { not: 0 } };
+  return (await tx.bankAccount.count({ where })) + (await tx.creditBalance.count({ where })) > 0;
+}
+
 const updateSettingsCmd = command({
   permission: "settings:manage",
   audit: { action: "settings.update", entityType: "AppSettings" },
@@ -166,6 +184,11 @@ const updateSettingsCmd = command({
     // The upsert means `before` is null on the very first save — `diff` handles
     // that and reports every field as a change, which is accurate.
     const before = await ctx.tx.appSettings.findUnique({ where: { id: APP_ID } });
+    if (input.otherCurrencies) {
+      const kept = input.otherCurrencies;
+      const dropped = (before?.otherCurrencies ?? DEFAULT_SETTINGS.otherCurrencies).filter((c) => !kept.includes(c));
+      if (await holdsMoney(ctx.tx, dropped)) throw new SettingsError("CURRENCY_IN_USE");
+    }
     const after = await ctx.tx.appSettings.upsert({
       where: { id: APP_ID },
       update: data,
@@ -187,6 +210,7 @@ export function updateSettings(input: SettingsInput) {
 
 function toData(input: SettingsInput) {
   return {
+    ...(input.otherCurrencies && { otherCurrencies: input.otherCurrencies }),
     fiscalYearStartMonth: input.fiscalYearStartMonth,
     timezone: input.timezone,
     weekStartDay: input.weekStartDay,

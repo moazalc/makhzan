@@ -1,8 +1,8 @@
 import Link from "next/link";
+import { getCellContext } from "@/components/data-table/context";
 import { notFound } from "next/navigation";
 import { Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
-import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { Page, PageHeader } from "@/components/layout/page";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
@@ -25,7 +25,8 @@ import { ReportChart } from "@/components/reports/report-chart";
 import { chartDataFor } from "@/modules/reports/chart-data";
 import { listSavedViews } from "@/modules/reports/saved-views";
 import { runExpenseSummary } from "@/modules/banking/reports";
-import { runBankRateDifference } from "@/modules/invoices/bank-rate-report";
+import { getCurrencies } from "@/lib/fx";
+import { runExchangeTotal } from "@/modules/books/exchange-report";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import type { CellContext, Column } from "@/components/data-table/types";
@@ -72,7 +73,7 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
   // The export and the print sheet take this same path.
   const { params: parsed, filters } = await resolveReport(report, toSearch(raw));
   const result = await runReport(report, parsed);
-  const ctx: CellContext = { locale, calendar: await getCalendar() };
+  const ctx = await getCellContext();
 
   // The drill-down lives on the row itself: its first cell links into the
   // existing list with the filters applied, or straight to the invoice.
@@ -122,12 +123,17 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
     can(await getCurrentUser(), "expenses:manage")
       ? await runExpenseSummary(parsed.period)
       : null;
-
-  // The bank rate difference, sale direction only; kept out of margin.
-  const bankRateDiff =
-    report.key === "sales-margin" && (parsed.extra as { direction?: string }).direction !== "purchase"
-      ? await runBankRateDifference(parsed.period)
+  // What the currencies themselves gained or lost, beside the profit it is not part of.
+  const gain =
+    report.key === "sales-margin" &&
+    (parsed.extra as { direction?: string }).direction !== "purchase" &&
+    can(await getCurrentUser(), "banking:read")
+      ? await runExchangeTotal(parsed.period)
       : null;
+  const exchangeQuery = new URLSearchParams(
+    ["period", "from", "to"].flatMap((k) => (parsed.search.get(k) ? [[k, parsed.search.get(k)!]] : [])),
+  );
+  const exchange = gain === null ? null : { gain, href: `/reports/exchange-gain-loss?${exchangeQuery}` };
 
   const chart = chartDataFor(
     report,
@@ -180,7 +186,12 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         }
       />
 
-      <ParameterBar report={report} params={parsed as ReportParams<Record<string, unknown>>} locale={locale} />
+      <ParameterBar
+        report={report}
+        params={parsed as ReportParams<Record<string, unknown>>}
+        locale={locale}
+        currencies={await getCurrencies()}
+      />
 
       <ReportCards
         report={report}
@@ -188,7 +199,7 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         columns={columns}
         result={result}
         expenses={expenses}
-        bankRateDiff={bankRateDiff}
+        exchange={exchange}
         ctx={ctx}
       />
 

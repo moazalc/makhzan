@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
-import { formatMoney } from "@/lib/format";
+import { MoneyPair } from "@/components/ui/money-pair";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { SettlementRow } from "./settlements";
@@ -16,7 +16,7 @@ const directions = {
   ar: { RECEIVABLE: ar.banking.settlement.receivable, PAYABLE: ar.banking.settlement.payable },
 };
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
 
@@ -69,8 +69,8 @@ export const settlementColumns: Column<SettlementRow>[] = [
     id: "amount",
     header: header("amount"),
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums">{formatMoney(row.fromAmount, row.fromCurrency, locale)}</span>
+    cell: (row, ctx) => (
+      <MoneyPair amount={row.fromAmount} currency={row.fromCurrency} main={row.fromMain} ctx={ctx} />
     ),
     exportValue: (row) => Number(row.fromAmount),
     exportFormat: "money",
@@ -81,9 +81,9 @@ export const settlementColumns: Column<SettlementRow>[] = [
     align: "end",
     // Only worth a second figure when the currencies differ; otherwise it is
     // the same number twice.
-    cell: (row, { locale }) =>
+    cell: (row, ctx) =>
       row.fromCurrency === row.toCurrency ? null : (
-        <span className="tabular-nums">{formatMoney(row.toAmount, row.toCurrency, locale)}</span>
+        <MoneyPair amount={row.toAmount} currency={row.toCurrency} main={row.toMain} ctx={ctx} />
       ),
     exportValue: (row) => Number(row.toAmount),
     exportFormat: "money",

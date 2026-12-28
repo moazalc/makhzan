@@ -17,18 +17,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { repayLoanAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
 import { accountOptionLabel } from "@/modules/banking/colors";
 
-// Accounts are pre-filtered to the loan's currency by the caller.
 export function LoanRepayDialog({
   loanId,
+  currency,
   accounts,
 }: {
   loanId: string;
+  /** The loan's. Any account can take or make the repayment, at the rate typed. */
+  currency: string;
   accounts: AccountOption[];
 }) {
   const dict = useDict();
@@ -39,6 +42,9 @@ export function LoanRepayDialog({
     action,
     {},
   );
+  const [accountId, setAccountId] = useState("");
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState("");
   const handled = useRef(false);
 
   useEffect(() => {
@@ -74,7 +80,7 @@ export function LoanRepayDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="rep-amount">{t.amount}</Label>
+            <Label htmlFor="rep-amount">{`${t.amount} (${currency})`}</Label>
             <Input
               id="rep-amount"
               name="amount"
@@ -82,13 +88,15 @@ export function LoanRepayDialog({
               inputMode="decimal"
               className="text-end tabular-nums"
               autoComplete="off"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
             />
             {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="rep-account">{t.account}</Label>
-            <Select id="rep-account" name="accountId" defaultValue="">
+            <Select id="rep-account" name="accountId" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
               <option value="">—</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -102,9 +110,20 @@ export function LoanRepayDialog({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="rep-date">{t.date}</Label>
-              <Input id="rep-date" name="date" type="date" />
+              <Input id="rep-date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
+
+          {accountId && (
+            <DealRateField
+              id="rep-rate"
+              currency={currency}
+              accountCurrency={accounts.find((a) => a.id === accountId)?.currency ?? currency}
+              amount={amount}
+              date={date}
+              error={err("rate")}
+            />
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="rep-note">{t.note}</Label>

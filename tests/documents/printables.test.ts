@@ -98,13 +98,20 @@ describe("cash voucher", () => {
     expect(data?.voucher.amount).toBe("250");
   });
 
-  it("suppresses the base-currency line when the account IS the base currency", async () => {
+  it("states what dinars were worth in the main currency, and nothing for the main currency itself", async () => {
     await asSuperAdmin();
-    const account = await anAccount();
-    const txn = await post(account.id, "ADJUSTMENT", "100");
+    const dinars = await anAccount();
+    const fromDinars = await post(dinars.id, "ADJUSTMENT", "100");
+    const row = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: fromDinars.id } });
+    expect((await getVoucherForPrint(fromDinars.id))?.voucher.main).toMatchObject({
+      amount: row.amountDeltaUsd!.toString(),
+      currency: "USD",
+    });
 
-    // Base is LYD and so is the account: "100 LYD ≈ 100 LYD @ 1" is noise.
-    expect((await getVoucherForPrint(txn.id))?.voucher.base).toBeNull();
+    // "USD 100 ≈ USD 100 at 1" is noise.
+    const dollars = await createAccount({ name: "دولار", type: "CASH", currency: "USD", isDefault: false, openingBalance: "0" });
+    const fromDollars = await post(dollars.id, "ADJUSTMENT", "100");
+    expect((await getVoucherForPrint(fromDollars.id))?.voucher.main).toBeNull();
   });
 
   it("returns null for an id that is not a transaction", async () => {

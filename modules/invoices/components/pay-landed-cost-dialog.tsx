@@ -1,8 +1,12 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { HandCoins, Info } from "lucide-react";
-import { useI18n } from "@/components/providers/i18n-provider";
+import { HandCoins } from "lucide-react";
+import { useI18n, useMainCurrency } from "@/components/providers/i18n-provider";
+import { useRatesOn } from "@/components/providers/rates-provider";
+import { dealPair } from "@/components/ui/deal-rate-field";
+import { RateField } from "@/components/ui/rate-field";
+import { crossRate } from "@/lib/cross-rate";
 import { formatMoney } from "@/lib/format";
 import { toast } from "@/components/ui/toast";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -25,12 +29,6 @@ import {
   usePaymentPaperwork,
 } from "@/modules/banking/components/payment-paperwork";
 import { Select } from "@/components/ui/select";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { payLandedCostAction, type DialogFormState } from "../actions";
 import type { LandedCostLineRow } from "../service";
@@ -44,23 +42,18 @@ import { accountOptionLabel } from "@/modules/banking/colors";
 // but a debt moving onto their آجل. One dialog row per cost, so all three can
 // happen in the same submission.
 //
-// The rate is NOT a field here. Each cost carries the rate it was entered at,
-// that rate is already inside the product cost and inside the reported margin of
-// everything since sold from this stock, and settling at a different one would
-// quietly restate closed months. It's shown, with a tooltip saying where to
-// change it (edit the landed cost), and that's all.
+// Each row asks for one rate, and only when something is not in the main
+// currency. It is what this payment was worth; the cost itself keeps the rate it
+// was entered at.
 export function PayLandedCostDialog({
   landedCostId,
   invoiceId,
-  baseCurrency,
   lines,
   accounts,
   vendorName,
 }: {
   landedCostId: string;
   invoiceId: string;
-  /** The document's own denomination — what every line converts INTO. */
-  baseCurrency: string;
   lines: LandedCostLineRow[];
   accounts: PaymentAccount[];
   /** The invoice's vendor, for the "they paid it for us" option. */
@@ -73,6 +66,9 @@ export function PayLandedCostDialog({
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
   const paperwork = usePaymentPaperwork();
+  const main = useMainCurrency();
+  const [date, setDate] = useState("");
+  const rates = useRatesOn(date);
 
   // Only costs with something still owed are worth showing — a fully-settled
   // freight bill is history, not a decision.
@@ -81,10 +77,10 @@ export function PayLandedCostDialog({
   // Per-cost state, keyed by line id. `on` is the row's own checkbox: everything
   // still owed starts ticked, because "pay the lot" is the common case and the
   // per-cost control exists for when it isn't.
-  const [rows, setRows] = useState<Record<string, Row>>(() => seed(open_lines, accounts, baseCurrency));
+  const [rows, setRows] = useState<Record<string, Row>>(() => seed(open_lines, accounts, main));
 
   const handleOpenChange = (next: boolean) => {
-    if (next) setRows(seed(open_lines, accounts, baseCurrency));
+    if (next) setRows(seed(open_lines, accounts, main));
     setOpen(next);
   };
 
@@ -111,6 +107,17 @@ export function PayLandedCostDialog({
   const set = (id: string, patch: Partial<Row>) =>
     setRows((p) => ({ ...p, [id]: { ...p[id], ...patch } }));
 
+  const currencyOf = (r: Row, l: LandedCostLineRow) =>
+    accounts.find((a) => a.id === r.accountId)?.currency ?? l.currency;
+  /** The row's rate: what was typed for this pair, else the one on file. */
+  const rateFor = (l: LandedCostLineRow) => {
+    const r = rows[l.id];
+    const { from, to } = dealPair(l.currency, currencyOf(r, l), main);
+    const daily = crossRate(rates, from, to);
+    const pair = `${from}>${to}`;
+    return { from, to, pair, daily, value: r.typed?.pair === pair ? r.typed.rate : (daily?.rate ?? "") };
+  };
+
   const picked = open_lines.filter((l) => rows[l.id]?.on && Number(rows[l.id]?.amount) > 0);
   const overFor = (l: LandedCostLineRow) => Number(rows[l.id]?.amount ?? 0) > Number(l.remaining);
   const anyOver = open_lines.some((l) => rows[l.id]?.on && overFor(l));
@@ -127,10 +134,7 @@ export function PayLandedCostDialog({
     if (r.method !== "CASH") continue;
     const acct = accounts.find((a) => a.id === r.accountId);
     if (!acct) continue;
-    const out =
-      acct.currency === l.currency
-        ? Number(r.amount)
-        : Number(r.amount) * Number(l.exchangeRate);
+    const out = Number(r.amount) * (acct.currency === l.currency ? 1 : Number(rateFor(l).value));
     cashTotals.set(acct.currency, (cashTotals.get(acct.currency) ?? 0) + out);
   }
   const vendorTotals = new Map<string, number>();
@@ -144,7 +148,10 @@ export function PayLandedCostDialog({
       landedCostLineId: l.id,
       amount: rows[l.id].amount,
       method: rows[l.id].method,
-      accountId: rows[l.id].method === "CASH" ? rows[l.id].accountId : undefined,
+      ...(rows[l.id].method === "CASH" && {
+        accountId: rows[l.id].accountId,
+        rate: rateFor(l).value,
+      }),
     })),
   );
 
@@ -173,12 +180,7 @@ export function PayLandedCostDialog({
               const r = rows[l.id];
               if (!r) return null;
               const over = overFor(l);
-              // The line's rate is the only one available, so the accounts it can
-              // come out of are the ones that rate can reach: its own currency,
-              // or base. Anything else would need a number nobody has agreed.
-              const usable = accounts.filter(
-                (a) => a.currency === l.currency || a.currency === baseCurrency,
-              );
+              const deal = rateFor(l);
               return (
                 <li
                   key={l.id}
@@ -204,27 +206,6 @@ export function PayLandedCostDialog({
                         </span>
                       </p>
                     </div>
-                    {/* The rate, stated but not editable. It's shown because a
-                        dinar figure will appear below it if they pay from the
-                        dinar account, and an unexplained number is worse than
-                        one you can hover. */}
-                    {l.currency !== baseCurrency && (
-                      <TooltipProvider delay={100}>
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <span className="inline-flex shrink-0 cursor-help items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs tabular-nums text-muted-foreground" />
-                            }
-                          >
-                            <Info className="size-3" />
-                            1 {l.currency} = {Number(l.exchangeRate)} {baseCurrency}
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-64 text-start">
-                            {t.frozenRateHint}
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    )}
                   </div>
 
                   {r.on && (
@@ -272,15 +253,12 @@ export function PayLandedCostDialog({
                               onChange={(e) => set(l.id, { accountId: e.target.value })}
                             >
                               <option value="">—</option>
-                              {usable.map((a) => (
+                              {accounts.map((a) => (
                                 <option key={a.id} value={a.id}>
                                   {accountOptionLabel(a)}
                                 </option>
                               ))}
                             </Select>
-                            {usable.length === 0 && (
-                              <p className="text-xs text-destructive">{t.payNoAccount}</p>
-                            )}
                           </>
                         ) : (
                           <>
@@ -292,6 +270,19 @@ export function PayLandedCostDialog({
                         )}
                       </div>
                     </div>
+                  )}
+                  {r.on && r.method === "CASH" && r.accountId && (
+                    <RateField
+                      id={`lcp-rate-${l.id}`}
+                      name={`rate-${l.id}`}
+                      from={deal.from}
+                      to={deal.to}
+                      amount={r.amount}
+                      dailyRate={deal.daily?.rate ?? null}
+                      since={deal.daily?.since}
+                      value={deal.value}
+                      onValueChange={(rate) => set(l.id, { typed: { pair: deal.pair, rate } })}
+                    />
                   )}
                 </li>
               );
@@ -325,7 +316,13 @@ export function PayLandedCostDialog({
 
           <div className="space-y-2">
             <Label htmlFor="lcp-date">{t.date}</Label>
-            <Input id="lcp-date" name="date" type="date" />
+            <Input
+              id="lcp-date"
+              name="date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
           </div>
 
           <NoteField id="lcp-note" />
@@ -352,19 +349,26 @@ export function PayLandedCostDialog({
   );
 }
 
-type Row = { on: boolean; amount: string; method: "CASH" | "VENDOR"; accountId: string };
+type Row = {
+  on: boolean;
+  amount: string;
+  method: "CASH" | "VENDOR";
+  accountId: string;
+  /** The rate typed, and the two currencies it was typed for. */
+  typed?: { pair: string; rate: string };
+};
 
 // Everything still owed, ticked, prefilled with the full remaining amount and
 // pointed at the first account that can actually pay it — so "pay the whole
 // shipment as it stands" is one click, exactly as it was before rows existed.
 //
-// An account in the cost's OWN currency is preferred over a base one: paying a
+// An account in the cost's OWN currency is preferred over a main one: paying a
 // dollar bill in dollars needs no conversion at all, which is the answer that
 // can't be wrong.
 function seed(
   lines: LandedCostLineRow[],
   accounts: PaymentAccount[],
-  base: string,
+  main: string,
 ): Record<string, Row> {
   return Object.fromEntries(
     lines.map((l) => [
@@ -376,7 +380,7 @@ function seed(
         accountId:
           (
             accounts.find((a) => a.currency === l.currency) ??
-            accounts.find((a) => a.currency === base)
+            accounts.find((a) => a.currency === main)
           )?.id ?? "",
       },
     ]),

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { toBase } from "@/lib/fx";
+import { resolveRate, toBase } from "@/lib/fx";
 import { counterBankRateDiffUsd, toUsd, type BankPricedLine } from "@/lib/measure";
 import { creditedTotal, discountShareOf, invoiceRemaining } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
@@ -22,6 +22,7 @@ import {
   invoiceInclude,
   lineAmounts,
   money,
+  settlementRates,
 } from "./shared";
 
 
@@ -160,6 +161,11 @@ export type ReturnContext = {
    */
   discountLeft: string;
   heldValue: string;
+  /**
+   * How a counter customer paid, when it was in another currency: he is handed
+   * the same money back, at the sale's own rate (see `postRefund`).
+   */
+  takenAt: { currency: Currency; rate: string; accountId: string } | null;
 };
 
 /**
@@ -188,6 +194,9 @@ export async function getReturnContext(invoiceId: string): Promise<ReturnContext
       lateDiscount: true,
       creditNotes: { select: { status: true, total: true, lateDiscount: true } },
       customer: { select: { isWalkIn: true } },
+      allocations: {
+        select: { amount: true, cashTxn: { select: { amountDelta: true, account: { select: { id: true, currency: true } } } } },
+      },
       lines: { select: { id: true, productId: true } },
       delivery: { select: { lines: true } },
     },
@@ -195,9 +204,8 @@ export async function getReturnContext(invoiceId: string): Promise<ReturnContext
   if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
   const side = refundDirection(invoice.direction);
   const priorReturns = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
-  const discountLeft = Prisma.Decimal.max(
-    invoice.lateDiscount.minus(priorReturns.reduce((sum, c) => sum.plus(c.lateDiscount), ZERO)),
-    ZERO,
+  const discountLeft = invoice.lateDiscount.minus(
+    priorReturns.reduce((sum, c) => sum.plus(c.lateDiscount), ZERO),
   );
   const heldValue = invoice.total.minus(
     priorReturns.reduce((sum, c) => sum.plus(c.total).plus(c.lateDiscount), ZERO),
@@ -252,7 +260,23 @@ export async function getReturnContext(invoiceId: string): Promise<ReturnContext
     lineWarehouses,
     discountLeft: decimalToString(discountLeft),
     heldValue: decimalToString(heldValue),
+    takenAt: takenAt(invoice),
   };
+}
+
+function takenAt(invoice: {
+  currency: Currency;
+  customer: { isWalkIn: boolean } | null;
+  allocations: {
+    amount: Prisma.Decimal;
+    cashTxn: { amountDelta: Prisma.Decimal; account: { id: string; currency: Currency } } | null;
+  }[];
+}): ReturnContext["takenAt"] {
+  const paid = invoice.allocations[0];
+  if (!invoice.customer?.isWalkIn || !paid?.cashTxn) return null;
+  const { account, amountDelta } = paid.cashTxn;
+  if (account.currency === invoice.currency) return null;
+  return { currency: account.currency, rate: amountDelta.dividedBy(paid.amount).toString(), accountId: account.id };
 }
 
 /**
@@ -450,6 +474,8 @@ export type CreditNoteValidateOptions = {
   // How much of it to pay back now. Absent = all of it (the validate dialog's
   // "they settled it there and then"); the return screen sends what was typed.
   refundAmount?: string;
+  /** "1 of the note's currency = this much of the account's", when they differ. */
+  refundRate?: string;
   // The cash leg's paperwork and day, when it has them.
   refundDate?: string;
   externalRef?: string;
@@ -553,6 +579,7 @@ export async function createReturn(input: ReturnInput) {
         // An account with nothing typed means "no cash"; the walk-in rule in
         // validation still insists on all of it for the counter's customer.
         refundAmount: input.refundAmount ?? "0",
+        refundRate: input.refundRate,
         refundDate: input.date,
         externalRef: input.externalRef,
       },
@@ -806,6 +833,7 @@ async function validateCreditNoteTx(
         {
           accountId: opts.refundAccountId,
           amount: amount.toString(),
+          rate: opts.refundRate,
           date: opts.refundDate,
           externalRef: opts.externalRef,
         },
@@ -916,8 +944,7 @@ export async function listCreditNoteRefunds(noteId: string) {
       externalRef: true,
       valueDate: true,
       amountDelta: true,
-      amountDeltaBase: true,
-      exchangeRate: true,
+      amountDeltaUsd: true,
       account: { select: { id: true, name: true, nameEn: true } },
     },
     orderBy: { valueDate: "asc" },
@@ -1053,7 +1080,7 @@ async function postRefund(
   tx: Prisma.TransactionClient,
   noteId: string,
   note: RefundNote,
-  input: { accountId: string; amount: string; date?: string; note?: string; externalRef?: string },
+  input: { accountId: string; amount: string; rate?: string; date?: string; note?: string; externalRef?: string },
   userId: string | null,
 ) {
   const isSale = note.direction === "SALE";
@@ -1064,11 +1091,6 @@ async function postRefund(
     select: { currency: true },
   });
   if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
-  // Settled in the credit's own currency, so the account must match it — no
-  // cross-currency guessing on a refund. (A landed-cost payment does allow it,
-  // because there the rate is typed in and visible; here nobody is asked.)
-  if (account.currency !== note.currency) throw new InvoiceError("CURRENCY_MISMATCH");
-
   const amount = money(dec(input.amount));
   const credit = await openCreditOf(tx, note.customerId, note.currency, direction);
   const maxRefund = Prisma.Decimal.min(credit, refundRoomOf(note));
@@ -1084,6 +1106,30 @@ async function postRefund(
     // names a day the user can actually select.
     throw new InvoiceError("REFUND_BEFORE_SETTLEMENT", floor.toISOString().slice(0, 10));
   }
+  // What the counter took is what it gives back: the same dinars, at the sale's
+  // own rate. Everyone else is owed the document's currency, so paying it in
+  // another needs the rate of the day.
+  const taken =
+    account.currency === note.currency
+      ? null
+      : await tx.paymentAllocation.findFirst({
+          where: {
+            invoiceId: note.creditsInvoiceId ?? "",
+            invoice: { customer: { isWalkIn: true } },
+            cashTxn: { account: { currency: account.currency } },
+          },
+          select: { amount: true, cashTxn: { select: { amountDelta: true } } },
+        });
+  const rate = taken?.cashTxn
+    ? taken.cashTxn.amountDelta.dividedBy(taken.amount)
+    : resolveRate(note.currency, account.currency, input.rate);
+  const cash = money(amount.times(rate));
+  const fx = await settlementRates(tx, {
+    documentCurrency: note.currency,
+    accountCurrency: account.currency,
+    rate,
+    on: valueDate ?? new Date(),
+  });
   const label = `Refund ${note.number ?? note.ref}`;
   // Measured at the NOTE's frozen rate: a refund reverses a credit that was
   // itself booked against the invoice's rate, so measuring it at today's rate
@@ -1096,7 +1142,7 @@ async function postRefund(
   const cashTxn = await postTransaction(tx, {
     accountId: input.accountId,
     type: isSale ? "REFUND_OUT" : "REFUND_IN",
-    amountDelta: isSale ? amount.negated() : amount,
+    amountDelta: isSale ? cash.negated() : cash,
     counterpartyId: note.customerId,
     sourceType: "CREDIT_NOTE_REFUND",
     sourceId: noteId,
@@ -1104,7 +1150,8 @@ async function postRefund(
     description: input.note ?? label,
     externalRef: input.externalRef ?? null,
     userId,
-    exchangeRate: note.exchangeRate,
+    exchangeRate: account.currency === note.currency ? note.exchangeRate : fx.accountToBase,
+    usdRate: fx.usdRate,
   });
 
   // آجل leg: pay down the credit we owe them, on the side it actually sits on.

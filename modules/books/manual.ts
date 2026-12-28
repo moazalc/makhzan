@@ -1,8 +1,9 @@
+import { CURRENCY_CODES } from "@/lib/currencies";
 import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/client";
 import { command } from "@/lib/command";
-import { perUsdRateOn } from "@/lib/fx";
+import { getMainCurrency, perUsdRateOn } from "@/lib/fx";
 import { postJournal } from "@/lib/ledger/post";
 import { reverseJournal } from "@/lib/ledger/reverse";
 import { BooksError } from "./accounts";
@@ -52,18 +53,19 @@ const postCmd = command({
     if (found.length !== ids.length) throw new BooksError("ACCOUNT_NOT_FOUND");
     if (found.some((a) => a.isControl)) throw new BooksError("CONTROL_ACCOUNT");
 
+    const main = await getMainCurrency();
     const lines = [];
     const cache = new Map<Currency, Prisma.Decimal | null>();
     for (const l of input.lines) {
       let rate = l.rate.trim();
-      if (l.currency === "USD") rate = "1";
+      if (l.currency === main) rate = "1";
       else if (rate === "") {
         if (!cache.has(l.currency)) cache.set(l.currency, await perUsdRateOn(l.currency, date, tx));
         const filled = cache.get(l.currency);
         if (!filled) throw new BooksError("NO_RATE");
         rate = filled.toString();
       }
-      const usd = lineUsd({ amount: l.amount, currency: l.currency, rate });
+      const usd = lineUsd({ amount: l.amount, currency: l.currency, rate }, main);
       // An unusable amount or rate goes to postJournal as given so it refuses with INVALID_LINE.
       const value = usd ? usd.toFixed(2) : "0";
       lines.push({
@@ -126,4 +128,14 @@ const reverseCmd = command({
 export async function reverseManualEntry(entryId: string, input: { reason: string }): Promise<{ id: string; number: string }> {
   const { reason } = reverseEntrySchema.parse(input);
   return reverseCmd({ entryId, reason });
+}
+
+export type EntryRates = Partial<Record<Currency, string | null>>;
+
+/** The rates the manual entry form prefills for a day, for every currency but the main one. */
+export async function entryRates(date: Date | null): Promise<EntryRates> {
+  const main = await getMainCurrency();
+  const others = CURRENCY_CODES.filter((c) => c !== main);
+  const rates = await Promise.all(others.map((c) => (date ? perUsdRate(c, date) : null)));
+  return Object.fromEntries(others.map((c, i) => [c, rates[i]?.toString() ?? null]));
 }

@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { invoiceColumns } from "@/modules/invoices/invoice-columns";
-import type { CellContext } from "@/components/data-table/types";
+import type { DateContext } from "@/components/data-table/types";
 
 // ---------------------------------------------------------------------------
 // The calendar reaches a list cell through `CellContext`, the same way `locale`
@@ -26,7 +26,8 @@ const row = {
 
 const dateColumn = invoiceColumns.find((c) => c.id === "date")!;
 
-const render = (ctx: CellContext) => renderToStaticMarkup(<>{dateColumn.cell(row, ctx)}</>);
+const render = (ctx: DateContext) =>
+  renderToStaticMarkup(<>{dateColumn.cell(row, { ...ctx, mainCurrency: "USD", perMain: {} })}</>);
 
 describe("a date column follows the viewer's calendar", () => {
   it("renders Gregorian by default", () => {

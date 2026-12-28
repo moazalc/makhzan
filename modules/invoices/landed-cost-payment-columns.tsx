@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { decimalToNumber, formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -16,10 +16,9 @@ import type { LandedCostPaymentRow } from "./landed-cost-payments";
  * invoice allocation can do. What they share is the chrome and the vocabulary,
  * so the two tables read as the same kind of thing.
  *
- * "In base" is a permanent column here rather than a toggled one. The amount
- * column mixes currencies — $200 of freight beside 1,500 LYD of customs, each
- * settled in its own — so it is the base column the footer can total, and the
- * whole document is base-denominated besides.
+ * The main-currency value is a permanent column here rather than a toggled one.
+ * The amount column mixes currencies — $200 of freight beside 1,500 LYD of
+ * customs, each settled in its own — so this is the one the footer can total.
  */
 const t = { en: en.purchases.landedCosts, ar: ar.purchases.landedCosts };
 const settlement = { en: en.invoices.settlement, ar: ar.invoices.settlement };
@@ -34,10 +33,10 @@ function Dash() {
 }
 
 export function landedCostPaymentColumns({
-  baseCurrency,
+  mainCurrency,
   showRates,
 }: {
-  baseCurrency: string;
+  mainCurrency: string;
   showRates: boolean;
 }): Column<LandedCostPaymentRow>[] {
   const columns: Column<LandedCostPaymentRow>[] = [
@@ -100,7 +99,7 @@ export function landedCostPaymentColumns({
       align: "end",
       cell: (row, { locale }) => (
         <span className="tabular-nums">
-          {formatMoney(row.amount, row.currency ?? baseCurrency, locale)}
+          {formatMoney(row.amount, row.currency ?? mainCurrency, locale)}
           {/* Settled out of an account in a third currency: say what actually
               left it, or the row explains only half of itself. */}
           {row.cashLeg && (
@@ -122,21 +121,24 @@ export function landedCostPaymentColumns({
       // The cost's FROZEN rate, copied onto the payment: the rate the cost went
       // into stock at, not the rate on the day it was settled.
       cell: (row, { locale }) =>
-        formatNumber(row.exchangeRate, locale, { maximumFractionDigits: 6 }),
-      exportValue: (row) => Number(row.exchangeRate),
+        formatNumber(row.perUsd, locale, { maximumFractionDigits: 6 }),
+      exportValue: (row) => decimalToNumber(row.perUsd),
     });
   }
 
   columns.push({
-    id: "amountBase",
-    header: { en: settlement.en.cols.base, ar: settlement.ar.cols.base },
+    id: "amountUsd",
+    header: {
+      en: `${t.en.cols.converted} (${mainCurrency})`,
+      ar: `${t.ar.cols.converted} (${mainCurrency})`,
+    },
     align: "end",
     cell: (row, { locale }) => (
       <span className="tabular-nums font-medium">
-        {formatMoney(row.amountBase, baseCurrency, locale)}
+        {formatMoney(row.amountUsd, mainCurrency, locale)}
       </span>
     ),
-    exportValue: (row) => Number(row.amountBase),
+    exportValue: (row) => decimalToNumber(row.amountUsd),
   });
 
   return columns;

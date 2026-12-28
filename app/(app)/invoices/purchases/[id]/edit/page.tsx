@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
-  getDailyRates,
   getVendorOptions,
   getInvoiceById,
   getProductsByIds,
@@ -12,7 +11,8 @@ import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency, perUsdRates } from "@/lib/fx";
+import { perMainOf } from "@/modules/invoices/money-view";
 
 export default async function EditVendorInvoicePage({
   params,
@@ -33,6 +33,7 @@ export default async function EditVendorInvoicePage({
 
   const lines = invoice.lines.filter((l) => l.productId);
 
+  const mainCurrency = await getMainCurrency();
   const [vendors, firstPage, onDraft] = await Promise.all([
     getVendorOptions(),
     getPurchasableProductPage({ page: 1 }),
@@ -53,15 +54,15 @@ export default async function EditVendorInvoicePage({
           id: v.id,
           code: v.code,
           name: v.name,
-          currency: v.currency ?? "LYD",
+          currency: v.currency ?? mainCurrency,
         }))}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}
         extraProducts={onDraft.rows}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
-        baseCurrency={await getBaseCurrency()}
-        dailyRates={await getDailyRates()}
+        mainCurrency={mainCurrency}
+        perMain={await perUsdRates()}
         edit={{
           id: invoice.id,
           kind: "invoice",
@@ -70,7 +71,7 @@ export default async function EditVendorInvoicePage({
           date: invoice.date.toISOString().slice(0, 10),
           discountPct: invoice.discountPct.toString(),
           currency: invoice.currency,
-          exchangeRate: invoice.exchangeRate.toString(),
+          perMain: perMainOf(invoice),
           backHref: `/invoices/purchases/${invoice.id}`,
           lines: lines.map((l) => ({
             productId: l.productId as string,

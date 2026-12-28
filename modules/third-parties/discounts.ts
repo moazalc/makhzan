@@ -1,4 +1,5 @@
 import "server-only";
+import { worthAtDocument } from "@/lib/main-money";
 import {
   Prisma,
   type CreditDirection,
@@ -63,6 +64,9 @@ export type DiscountPosition = {
   discount: Prisma.Decimal;
   /** The invoices' stored `subtotal` — what was actually billed, pre-tax. */
   net: Prisma.Decimal;
+  /** `gross` and `discount` in the main currency at each invoice's own rate; null when one is unknown. */
+  grossMain: Prisma.Decimal | null;
+  discountMain: Prisma.Decimal | null;
   /** How many invoices are behind the figure, so a big number has a size. */
   invoiceCount: number;
 };
@@ -125,6 +129,10 @@ function grossOf(
   return lines.reduce((sum, line) => sum.plus(money(line.quantity.times(line.unitPrice))), ZERO);
 }
 
+/** A running total that stays unknown once one part of it is. */
+const addKnown = (sum: Prisma.Decimal | null, part: Prisma.Decimal | null) =>
+  sum && part ? sum.plus(part) : null;
+
 export async function getPartyDiscounts(
   params: PartyDiscountsParams,
 ): Promise<PartyDiscounts> {
@@ -152,6 +160,8 @@ export async function getPartyDiscounts(
       direction: true,
       currency: true,
       subtotal: true,
+      exchangeRate: true,
+      usdRate: true,
       lines: { select: { quantity: true, unitPrice: true } },
     },
   });
@@ -171,11 +181,15 @@ export async function getPartyDiscounts(
       gross: ZERO,
       discount: ZERO,
       net: ZERO,
+      grossMain: ZERO,
+      discountMain: ZERO,
       invoiceCount: 0,
     };
     bucket.gross = bucket.gross.plus(gross);
     bucket.discount = bucket.discount.plus(discount);
     bucket.net = bucket.net.plus(invoice.subtotal);
+    bucket.grossMain = addKnown(bucket.grossMain, worthAtDocument(gross, invoice));
+    bucket.discountMain = addKnown(bucket.discountMain, worthAtDocument(discount, invoice));
     bucket.invoiceCount += 1;
     buckets.set(key, bucket);
   }
@@ -195,7 +209,7 @@ export async function getPartyDiscounts(
           ...(params.currency?.length ? { currency: { in: params.currency } } : {}),
         },
       },
-      select: { amount: true, invoice: { select: { currency: true } } },
+      select: { amount: true, invoice: { select: { currency: true, exchangeRate: true, usdRate: true } } },
     });
     for (const row of late) {
       const key = `SALE:${row.invoice.currency}`;
@@ -205,10 +219,13 @@ export async function getPartyDiscounts(
         gross: ZERO,
         discount: ZERO,
         net: ZERO,
+        grossMain: ZERO,
+        discountMain: ZERO,
         invoiceCount: 0,
       };
       bucket.discount = bucket.discount.plus(row.amount);
       bucket.net = bucket.net.minus(row.amount);
+      bucket.discountMain = addKnown(bucket.discountMain, worthAtDocument(row.amount, row.invoice));
       buckets.set(key, bucket);
     }
   }

@@ -5,7 +5,6 @@ import { command } from "@/lib/command";
 import { prisma } from "@/lib/prisma";
 import { enforce, ForbiddenError } from "@/lib/rbac/enforce";
 import { currentPeriod, latestClosedPeriod, nextPeriod, prevPeriod } from "@/lib/ledger/periods";
-import { computeRevaluation, postRevaluation, type RevaluationLine } from "@/lib/ledger/revaluation";
 import { JOURNAL_CHECKS } from "@/lib/reconcile/journal";
 import { runChecks } from "@/lib/reconcile/run";
 import { getSettings } from "@/modules/settings/service";
@@ -20,21 +19,14 @@ import { BooksError, type BooksErrorCode } from "./accounts";
 
 /** One checklist item. `code` is what a close refuses with when it fails, for the screen to translate. */
 export type CheckItem = {
-  key: "mode" | "ended" | "order" | "failures" | "checks" | "rates";
+  key: "mode" | "ended" | "order" | "failures" | "checks";
   ok: boolean;
   code?: BooksErrorCode;
   detail?: string;
 };
 
-type Revaluation = Awaited<ReturnType<typeof computeRevaluation>>;
-
-/** Who a revaluation line is about, for the review screen: the party, else the employee, else the bank account. */
-export type RevaluationTag = { kind: "counterparty" | "employee" | "bankAccount"; id: string; name: string; nameEn: string | null };
-export type ReviewLine = RevaluationLine & { tag: RevaluationTag | null };
-export type ReviewRevaluation = Omit<Revaluation, "lines"> & { lines: ReviewLine[] };
-
 const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: "INVALID_PERIOD" });
-/** The journal checks and the revaluation read a lot; the review and the close both get this long. */
+/** The journal checks read a lot; the review and the close both get this long. */
 const CLOSE_TX_TIMEOUT = 60_000;
 
 const reopenSchema = z.object({ reason: z.string().trim().min(1, { message: "REQUIRED" }) });
@@ -46,14 +38,14 @@ async function firstJournalPeriod(db: Prisma.TransactionClient | typeof prisma):
 }
 
 /**
- * Decision 3 (a)-(g), every item evaluated. Each item carries the code a close
+ * Decision 3 (a)-(f), every item evaluated. Each item carries the code a close
  * refuses with. (c) "already closed" and (d) "an earlier month is open" share
- * the "order" item, which keeps the throw order a..g.
+ * the "order" item, which keeps the throw order a..f.
  */
 async function evaluateClose(
   tx: Prisma.TransactionClient,
   period: string,
-): Promise<{ items: (CheckItem & { code: BooksErrorCode })[]; revaluation: Revaluation }> {
+): Promise<(CheckItem & { code: BooksErrorCode })[]> {
   const { timezone } = await getSettings();
   const items: (CheckItem & { code: BooksErrorCode })[] = [];
 
@@ -93,46 +85,16 @@ async function evaluateClose(
     ...(failed.length ? { detail: failed.map((c) => `${c.title} (${c.failures.length})`).join("; ") } : {}),
   });
 
-  // (g) A rate at month end for every currency the revaluation needs. The same
-  // computation postRevaluation refuses on, so the two cannot disagree.
-  const revaluation = await computeRevaluation(tx, period);
-  const missing = revaluation.missingRates;
-  items.push({ key: "rates", code: "NO_RATE", ok: missing.length === 0, ...(missing.length ? { detail: missing.join(", ") } : {}) });
-
-  return { items, revaluation };
+  return items;
 }
 
-/** The names behind the lines' tags, looked up once per kind. */
-async function tagLines(lines: RevaluationLine[]): Promise<ReviewLine[]> {
-  const ids = (pick: (l: RevaluationLine) => string | null) => [...new Set(lines.map(pick).filter((v): v is string => !!v))];
-  const [parties, employees, banks] = await Promise.all([
-    prisma.thirdParty.findMany({ where: { id: { in: ids((l) => l.counterpartyId) } }, select: { id: true, name: true } }),
-    prisma.employee.findMany({ where: { id: { in: ids((l) => l.employeeId) } }, select: { id: true, name: true, nameEn: true } }),
-    prisma.bankAccount.findMany({ where: { id: { in: ids((l) => l.bankAccountId) } }, select: { id: true, name: true, nameEn: true } }),
-  ]);
-  const party = new Map(parties.map((r) => [r.id, r]));
-  const employee = new Map(employees.map((r) => [r.id, r]));
-  const bank = new Map(banks.map((r) => [r.id, r]));
-  return lines.map((l) => {
-    let tag: RevaluationTag | null = null;
-    const p = l.counterpartyId ? party.get(l.counterpartyId) : undefined;
-    const e = l.employeeId ? employee.get(l.employeeId) : undefined;
-    const b = l.bankAccountId ? bank.get(l.bankAccountId) : undefined;
-    if (p) tag = { kind: "counterparty", id: p.id, name: p.name, nameEn: null };
-    else if (e) tag = { kind: "employee", id: e.id, name: e.name, nameEn: e.nameEn };
-    else if (b) tag = { kind: "bankAccount", id: b.id, name: b.name, nameEn: b.nameEn };
-    return { ...l, tag };
-  });
-}
-
-/** What closing `period` would check and post. Writes nothing. */
-export async function reviewClose(period: string): Promise<{ checks: CheckItem[]; revaluation: ReviewRevaluation }> {
+/** What closing `period` would check. Writes nothing. */
+export async function reviewClose(period: string): Promise<{ checks: CheckItem[] }> {
   await enforce("books:read");
   const p = periodSchema.parse(period);
-  const { items, revaluation } = await prisma.$transaction((tx) => evaluateClose(tx, p), { timeout: CLOSE_TX_TIMEOUT });
+  const items = await prisma.$transaction((tx) => evaluateClose(tx, p), { timeout: CLOSE_TX_TIMEOUT });
   return {
     checks: items.map(({ key, ok, code, detail }) => ({ key, ok, ...(ok ? {} : { code }), ...(detail ? { detail } : {}) })),
-    revaluation: { ...revaluation, lines: await tagLines(revaluation.lines) },
   };
 }
 
@@ -145,11 +107,10 @@ const closeCmd = command({
     // One close at a time: two closes racing could both see "earlier closed".
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('period-close'))`;
 
-    const { items } = await evaluateClose(tx, period);
+    const items = await evaluateClose(tx, period);
     const failing = items.find((i) => !i.ok);
     if (failing) throw new BooksError(failing.code, failing.detail);
 
-    const posted = await postRevaluation(tx, period, ctx.user.id);
     const closedAt = new Date();
     await tx.accountingPeriod.upsert({
       where: { period },
@@ -159,15 +120,17 @@ const closeCmd = command({
     ctx.audit({
       entityId: period,
       entityRef: period,
-      after: { closedAt, revaluationEntryId: posted?.entryId ?? null, reversalId: posted?.reversalId ?? null },
+      after: { closedAt },
     });
-    return { revaluationEntryId: posted?.entryId ?? null };
   },
 });
 
-/** Closes `period`: every check must pass; posts its revaluation and freezes the month. */
-export async function closePeriod(period: string): Promise<{ revaluationEntryId: string | null }> {
-  return closeCmd(periodSchema.parse(period));
+/**
+ * Closes `period`: every check must pass, then the month is frozen. Nothing is
+ * revalued: other currencies stay at what they cost until they leave.
+ */
+export async function closePeriod(period: string): Promise<void> {
+  await closeCmd(periodSchema.parse(period));
 }
 
 const reopenCmd = command({
@@ -207,6 +170,7 @@ export type PeriodRow = {
   closed: boolean;
   closedAt: Date | null;
   closedBy: string | null;
+  /** Only on months closed before revaluation was dropped. */
   revaluationEntry: { id: string; number: string } | null;
   canClose: boolean;
   canReopen: boolean;

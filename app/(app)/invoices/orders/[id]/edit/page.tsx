@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
-  getDailyRates,
   getCustomerOptions,
   getOrderById,
   getProductsByIds,
@@ -12,7 +11,8 @@ import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency, perUsdRates } from "@/lib/fx";
+import { perMainOf } from "@/modules/invoices/money-view";
 
 export default async function EditOrderPage({
   params,
@@ -32,6 +32,7 @@ export default async function EditOrderPage({
   // catalog products. Dropping the filter would silently key a row on "".
   const lines = order.lines.filter((l) => l.productId);
 
+  const mainCurrency = await getMainCurrency();
   const [customers, firstPage, onDraft] = await Promise.all([
     getCustomerOptions(),
     getSellableProductPage({ page: 1 }),
@@ -52,15 +53,15 @@ export default async function EditOrderPage({
           id: c.id,
           code: c.code,
           name: c.name,
-          currency: c.currency ?? "LYD",
+          currency: c.currency ?? mainCurrency,
         }))}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}
         extraProducts={onDraft.rows}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
-        baseCurrency={await getBaseCurrency()}
-        dailyRates={await getDailyRates()}
+        mainCurrency={mainCurrency}
+        perMain={await perUsdRates()}
         edit={{
           id: order.id,
           kind: "order",
@@ -69,7 +70,7 @@ export default async function EditOrderPage({
           date: order.date.toISOString().slice(0, 10),
           discountPct: order.discountPct.toString(),
           currency: order.currency,
-          exchangeRate: order.exchangeRate.toString(),
+          perMain: perMainOf(order),
           backHref: `/invoices/orders/${order.id}`,
           lines: lines.map((l) => ({
             productId: l.productId as string,

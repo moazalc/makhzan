@@ -1,13 +1,12 @@
+import { worthAtDocument } from "@/lib/main-money";
+import { getCellContext } from "@/components/data-table/context";
+import { MoneyPair } from "@/components/ui/money-pair";
 import { notFound } from "next/navigation";
-import { getLocale } from "@/lib/i18n/locale";
-import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney } from "@/lib/format";
 import {
   getExpenseById,
   getExpenseCategories,
   getAccountOptions,
-  getDailyRates,
   getSourceTransactions,
 } from "@/modules/banking/queries";
 import { ExpenseDialog } from "@/modules/banking/components/expense-dialog";
@@ -48,9 +47,9 @@ export default async function ExpenseDetailPage({
   const user = await getCurrentUser();
   const canManage = can(user, "expenses:manage");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
 
-  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.banking.expense;
 
@@ -61,14 +60,18 @@ export default async function ExpenseDetailPage({
       : (expense.category.nameEn ?? expense.category.name);
 
   const remaining = expense.amount.minus(expense.paidAmount);
+  // At the rates of the day it was recorded, so the three figures add up.
+  const pair = (v: typeof remaining) => (
+    <MoneyPair amount={v} currency={expense.currency} main={worthAtDocument(v, expense)} ctx={ctx} />
+  );
   const isUnpaid = expense.status === "UNPAID";
   const isSettled = expense.status === "PAID";
 
   // Edit and pay both offer every active account — a payment may settle the
   // expense from a different-currency account via a manual rate (see payExpense).
-  const [categories, allAccounts, dailyRates] = canManage
-    ? await Promise.all([getExpenseCategories(), getAccountOptions(), getDailyRates()])
-    : [[], [], {}];
+  const [categories, allAccounts] = canManage
+    ? await Promise.all([getExpenseCategories(), getAccountOptions()])
+    : [[], []];
 
   const docs = await getAttachmentsTab("Expense", expense.id);
   const tab = sp.tab === "documents" && docs.show ? "documents" : "details";
@@ -107,6 +110,9 @@ export default async function ExpenseDetailPage({
                   amount: expense.amount.toString(),
                   date: expense.date.toISOString().slice(0, 10),
                   note: expense.note ?? "",
+                  rate: expense.usdRate
+                    ? expense.exchangeRate.div(expense.usdRate).toSignificantDigits(10).toString()
+                    : "",
                 }}
               />
             )}
@@ -117,7 +123,6 @@ export default async function ExpenseDetailPage({
                 expenseCurrency={expense.currency}
                 remaining={remaining.toString()}
                 accounts={allAccounts}
-                dailyRates={dailyRates}
               />
             )}
             {isUnpaid && <ExpenseDeleteButton expenseId={expense.id} />}
@@ -130,16 +135,16 @@ export default async function ExpenseDetailPage({
       <SummaryStrip>
         <SummaryItem
           label={t.amount}
-          value={formatMoney(expense.amount, expense.currency, locale)}
+          value={pair(expense.amount)}
         />
         <SummaryItem
           label={t.paidLabel}
-          value={formatMoney(expense.paidAmount, expense.currency, locale)}
+          value={pair(expense.paidAmount)}
           tone="success"
         />
         <SummaryItem
           label={t.remainingLabel}
-          value={formatMoney(remaining, expense.currency, locale)}
+          value={pair(remaining)}
           tone={isSettled ? "muted" : "warning"}
         />
         {expense.account && (
@@ -174,7 +179,7 @@ export default async function ExpenseDetailPage({
           {expense.note && (
             <p className="text-sm text-muted-foreground">{expense.note}</p>
           )}
-          <LedgerHistory rows={ledger} locale={locale} calendar={calendar} />
+          <LedgerHistory rows={ledger} ctx={ctx} />
         </>
       )}
 

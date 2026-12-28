@@ -40,13 +40,14 @@ async function renderWalkIn(accounts: { id: string; name: string; currency: stri
   const dict = await getDictionary("en");
   await act(async () => {
     root.render(
-      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian" }}>
+      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian", mainCurrency: "USD" }}>
         <ReturnBuilder
           heading={{ title: "Return" }}
           invoiceId="inv-1"
           invoiceDate="2026-01-01"
           direction="SALE"
           currency="LYD"
+          perMain={5}
           docDiscountPct="0"
           lines={[
             {
@@ -63,7 +64,7 @@ async function renderWalkIn(accounts: { id: string; name: string; currency: stri
           ]}
           warehouses={[]}
           accounts={accounts}
-          context={{ owed: "0", heldCredit: "0", isWalkIn: true, lineWarehouses: {}, discountLeft: "0", heldValue: "0" }}
+          context={{ owed: "0", heldCredit: "0", isWalkIn: true, lineWarehouses: {}, discountLeft: "0", heldValue: "0", takenAt: null }}
         />
       </I18nProvider>,
     );

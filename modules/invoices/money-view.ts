@@ -5,62 +5,89 @@ import type { Currency } from "@/lib/generated/prisma/enums";
 type DecimalLike = { toString(): string };
 
 /**
- * Which currency a document's detail page is currently rendering its money in.
+ * Which currency a document's money is being stated in.
  *
- * A vendor invoice is written in the vendor's currency and every figure on the
- * page is stated in it — but the books are in base, and the goods receipt that
- * comes out of the same document shows base only (stock is valued in base).
- * That left the two pages showing the same shipment in two currencies with no
- * way to reconcile them by eye. This is the seam that lets the invoice page
- * switch, without either page recomputing anything it shouldn't.
+ * New documents are in the main currency, so there is nothing to choose and no
+ * switch. A document in another currency (an old dinar invoice, a purchase
+ * billed in dirhams) opens in the main currency like everything else, with what
+ * was agreed and is still owed beside the totals, and can be read in its own.
  *
- * The rule from `lib/fx.ts` still holds: nothing here reads a live rate. `rate`
- * is the document's OWN frozen `exchangeRate`, so switching the view re-states
- * the same historical figures — it never revalues them at today's rate.
+ * Nothing here reads a live rate: the document's OWN frozen rates do the
+ * restating, so switching the view never revalues anything.
  *
  * `m()` covers the figures that only exist in document currency (line prices,
- * subtotals, a derived discount). Figures that have a stored `*Base` twin —
- * `paidAmountBase`, an allocation's `amountBase` — must use the stored value
- * instead: a payment carries its own day's rate, and that gap IS the FX
- * gain/loss. Passing `paidAmount` through `m()` would quietly erase it.
+ * a derived discount). Figures with a stored `*Usd` twin — `paidAmountUsd`, an
+ * allocation's `amountUsd` — must use the stored value instead: a payment
+ * carries its own day's rate, and that gap IS the exchange gain or loss.
  */
 export type MoneyView = {
-  /** The code every figure on the page is labelled with right now. */
+  /** The code every figure is labelled with right now. */
   currency: Currency;
-  base: Currency;
-  /** True when the base-currency view is on. */
-  showBase: boolean;
-  /** True when the document isn't already in base — i.e. the toggle is worth showing. */
+  main: Currency;
+  /** True when figures are restated in the main currency. */
+  showMain: boolean;
+  /** True when the document is in another currency and has a known main value. */
   crossCurrency: boolean;
-  /** The document's frozen rate (document currency → base). */
-  rate: Prisma.Decimal;
+  /** The document's frozen rate, as "1 main = N of its currency". Null when unknown. */
+  perMain: number | null;
   /** A document-currency amount, restated in whatever `currency` currently is. */
   m: (value: DecimalLike) => number;
 };
 
 export function invoiceMoneyView(
-  doc: { currency: Currency; exchangeRate: Prisma.Decimal },
-  base: Currency,
-  showBase: boolean,
+  doc: { currency: Currency; exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null },
+  main: Currency,
+  showMain: boolean,
 ): MoneyView {
-  const crossCurrency = doc.currency !== base;
-  const on = crossCurrency && showBase;
-  const rate = Number(doc.exchangeRate.toString());
+  const same = doc.currency === main;
+  const perMain = same
+    ? 1
+    : doc.usdRate
+      ? Number(doc.usdRate.dividedBy(doc.exchangeRate).toDecimalPlaces(6).toString())
+      : null;
+  const crossCurrency = !same && perMain !== null;
+  const on = crossCurrency && showMain;
+  // Multiplied first, like every stored `*Usd` figure, so the two agree.
+  const factor = on ? Number(doc.exchangeRate.toString()) / Number(doc.usdRate!.toString()) : 1;
   return {
-    currency: on ? base : doc.currency,
-    base,
-    showBase: on,
+    currency: on ? main : doc.currency,
+    main,
+    showMain: on,
     crossCurrency,
-    rate: doc.exchangeRate,
+    perMain,
     m: (value) => {
       const n = Number(value.toString());
       if (!Number.isFinite(n)) return 0;
-      return on ? Math.round(n * rate * 100) / 100 : n;
+      return on ? Math.round(n * factor * 100) / 100 : n;
     },
   };
 }
 
-/** Reads the `?cur=` param the CurrencyToggle writes. */
-export function wantsBaseView(searchParams: Record<string, string | string[] | undefined>): boolean {
-  return searchParams.cur === "base";
+/** Reads the `?cur=` param the CurrencyToggle writes: the main currency unless the document's own was asked for. */
+export function wantsMainView(searchParams: Record<string, string | string[] | undefined>): boolean {
+  return searchParams.cur !== "doc";
+}
+
+/** A document's frozen rate for a form: "1 main = N of its currency", "" when unknown. */
+export function perMainOf(doc: { exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null }): string {
+  return doc.usdRate?.dividedBy(doc.exchangeRate).toDecimalPlaces(6).toString() ?? "";
+}
+
+/** "Paid X of Y" for a progress strip, in main at the document's own rate, so a settled one reads X of X. */
+export function progressMoney(
+  doc: {
+    currency: Currency;
+    exchangeRate: Prisma.Decimal;
+    usdRate: Prisma.Decimal | null;
+    total: Prisma.Decimal;
+    paidAmount: Prisma.Decimal;
+  },
+  main: Currency,
+) {
+  const view = invoiceMoneyView(doc, main, true);
+  return {
+    total: String(view.m(doc.total)),
+    paid: String(view.m(doc.paidAmount)),
+    currency: view.currency as string,
+  };
 }

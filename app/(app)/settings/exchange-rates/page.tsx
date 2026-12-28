@@ -1,10 +1,11 @@
+import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency } from "@/lib/fx";
+import { getBaseCurrency, getCurrencies } from "@/lib/fx";
 import { businessIsoDay } from "@/lib/reports/period";
 import { getSettings } from "@/modules/settings/service";
 import { formatDate, formatNumber } from "@/lib/format";
@@ -17,6 +18,8 @@ import { ExchangeRateForm } from "@/modules/money/components/exchange-rate-form"
 
 export default async function ExchangeRatesPage() {
   await guardPage("settings:read");
+  // With one currency there is nothing to have a rate for.
+  if ((await getCurrencies()).length < 2) notFound();
 
   const [base, latest, history, settings] = await Promise.all([
     getBaseCurrency(),
@@ -32,24 +35,17 @@ export default async function ExchangeRatesPage() {
   const dict = await getDictionary(locale);
   const t = dict.money.rates;
 
-  // One card per rate: cash for every currency, plus the bank rate (مصرف)
-  // for the dollar, shown even when missing.
-  const cards = latest.flatMap(({ currency, rate, bank }) => [
-    { currency, rate, label: t.typeCash },
-    ...(currency === "USD" ? [{ currency, rate: bank, label: t.typeBank }] : []),
-  ]);
-
   return (
     <Page>
-      <PageHeader title={t.title} subtitle={t.subtitle.replace("{base}", base)} />
+      <PageHeader title={t.title} subtitle={t.subtitle} />
 
       {/* Today's rate per currency. A currency with no rate is shown, not
           hidden — the gap is what makes a purchase order in it fail. */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {cards.map(({ currency, rate, label }) => (
-          <div key={`${currency}-${label}`} className="rounded-lg border p-4">
+        {latest.map(({ currency, rate }) => (
+          <div key={currency} className="rounded-lg border p-4">
             <p className="text-sm text-muted-foreground">
-              1 {currency} = ? {base} · {label}
+              1 {currency} = ? {base}
             </p>
             {rate ? (
               <>

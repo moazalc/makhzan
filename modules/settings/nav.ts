@@ -59,11 +59,12 @@ export const settingsNav: ModuleNav = {
     {
       label: { en: "Exchange rates", ar: "أسعار الصرف" },
       description: {
-        en: "The daily rate per currency against the base currency.",
-        ar: "سعر الصرف اليومي لكل عملة مقابل العملة الأساسية.",
+        en: "What each other currency is worth.",
+        ar: "كم تساوي كل عملة أخرى.",
       },
       icon: ArrowLeftRight,
       href: "/settings/exchange-rates",
+      otherCurrency: true,
       permission: "settings:read",
       section: COMPANY,
     },

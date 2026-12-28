@@ -527,6 +527,9 @@ model InvoiceDiscount {
   // The percentage of the invoice total, when it was entered as one.
   pct       Decimal? @db.Decimal(9, 6)
 
+  // Cash rounded at the counter rather than a discount: + off the total, − onto it.
+  rounding Boolean @default(false)
+
   date   DateTime
   note   String?
   userId String?

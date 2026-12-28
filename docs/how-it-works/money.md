@@ -1,23 +1,26 @@
 # Money and rates
 
 How money is recorded, which rate each thing uses, and where the numbers on
-reports come from. Checked against the code on 2026-12-01.
+reports come from. Checked against the code on 2026-12-28. The design
+is `docs/superpowers/specs/2026-12-28-main-currency-design.md`.
 
 ## The two kinds of money figures
 
-The books are kept in **one base currency, LYD** (`AppSettings.baseCurrency`).
-Every figure in the app is one of two kinds:
+The company has **one main currency, USD**. Every price, cost, total, profit and
+report is in it. Every figure in the app is one of two kinds:
 
-- **Holdings stay in their own currency.** A USD bank account holds dollars. A
-  customer who owes on a USD invoice owes dollars. Statements, bank balances
-  and what a party owes are always shown per currency and never added together.
-- **Measurements are in USD.** Cost, profit, stock value, expenses and "how did
-  we do this month" are all in dollars on the reports, so they can be added up.
-  The books are still kept in LYD underneath (see "Reports in dollars").
+- **What really moved stays in its own currency.** A dinar account holds dinars,
+  and an old dinar debt is still owed in dinars. Its worth in the main currency
+  is shown beside it.
+- **Everything else is in the main currency**, so it can be added up.
 
-So every money record stores three things: the amount in its own currency, the
-rate to LYD, and the LYD value. The LYD value is calculated once and never
-recalculated.
+**Other currencies** are chosen on **Settings › Preferences**. With none chosen,
+every currency box, rate box and the exchange rates page are hidden. A currency
+that still has a balance or an open debt cannot be turned off.
+
+Underneath, records also still store a LYD value (`*Base` columns,
+`AppSettings.baseCurrency`). No screen reads them for a total, and a later stage
+drops them.
 
 ## Rule 1: rates are typed in by hand
 
@@ -31,18 +34,8 @@ recalculated.
   dated an earlier day takes the **last rate of that day**.
 - If there is no rate at all by then, the app refuses to save the document
   rather than guess.
-- **Two kinds of rate, cash (كاش) and bank (مصرف).** Every rate has a type.
-  Every rate entered so far is a cash rate, and the cash rate is the only one
-  the app reads for document rates, the dollar rate, and every USD
-  measurement. A bank rate never feeds a measurement. Only USD has bank rates
-  (recording one for another currency is refused). Both are entered on
-  **Settings › Exchange rates**, and a correction keeps the type of the rate
-  it replaces. The bank rate is read in two places only: a payment by
-  transfer and a counter sale paid by transfer. See Rule 3b.
-- **The daily prompt.** On the first page of the day, a user with
-  `settings:manage` is asked for today's USD cash and bank rates. It can be
-  closed, but it comes back on every page until both are entered today
-  (business timezone). Users without the permission never see it.
+- **There is one rate per currency.** Bank (مصرف) rates from before December 2026
+  stay in the history and nothing reads them.
 
 ## Rule 1b: a typo is corrected, not overwritten
 
@@ -100,107 +93,36 @@ Which rate each thing uses:
 | Transfer between bank accounts | A rate typed in by hand |
 | Settlement (مقاصة) | The rate the two sides agreed. See Rule 7 |
 
-## Rule 3: payments carry their own rate
+## Rule 3: one rate per payment
 
-In this business, purchases are in dollars and paid from a dollar account, and
-sales are mostly in LYD and paid in LYD. Either way the payment is in the same
-currency as the invoice, so the rate a payment stores changes nothing that is
-owed. It only matters when the two currencies differ.
+- **A sale is in the main currency.** Named customers owe dollars. A counter
+  customer may pay in dinars: the screen shows the latest rate, which can be
+  edited, and what to collect. The amount collected can be rounded a little; the
+  difference is stored as a discount marked `rounding`.
+- **A debt is paid at the payment day's rate.** A customer who owes $100 and pays
+  700 LYD at 7 owes nothing. Each part payment uses its own day's rate.
+- **Expenses and salaries** are paid from any account, with one rate when the
+  account is in another currency.
 
-A payment happens on a different day than its invoice. It stores:
+## Rule 3b: what the dinars cost, and exchange gain or loss
 
-- **The cash rate:** what the invoice's currency bought in the account's
-  currency (1 when they match).
-- **The day's rate:** what the account's currency is worth in LYD that day.
+Every account remembers what its balance cost in the main currency
+(`BankAccount.bookWorthMain`).
 
-The LYD value of a payment is the LYD value of the cash that actually moved.
-The difference from the invoice's LYD value is the **exchange gain or loss**,
-stored on each payment (`PaymentAllocation.fxGainLossBase`).
+- **Dinars arriving** add what they were worth that day.
+- **Dinars leaving** take out their share of that cost, at the account's average.
+- The gap between what they cost and what they brought is the **exchange gain or
+  loss**. It is worked out when the dinars are exchanged or spent, never typed.
 
-Example: a USD 1,000 purchase booked at 5.00 is 5,000 LYD. It is paid USD 1,000
-from the dollar account when the rate is 5.50, which values that cash at 5,500
-LYD: a 500 LYD "exchange loss". No dinar moved, so this is the dinar's fall
-showing up in the LYD figures, not money lost.
+Example: 7,835 LYD that cost $712.27. 3,300 LYD of them cost $300 and are
+exchanged for $275, so the loss is $25. The 4,535 LYD left cost $412.27.
 
-The rate that really prices your dollars is the one on a **transfer** from an
-LYD account to a USD account: that is what the dollars cost.
+It shows on the account page, in the **Exchange gain/loss** report, and beside
+profit on **Sales & margin**. It never changes the profit of a sale. The report
+reads the journal, so it is empty while the journal mode is OFF.
 
-One payment can only settle invoices in one currency.
-
-## Rule 3b: selling with two rates
-
-Named customers buy in USD (the order screens and actions enforce it; an
-existing non-USD draft keeps its currency, and old LYD invoices still work).
-The counter stays an LYD document. A USD price change affects new documents
-only: issued invoices keep their frozen lines.
-
-**Paying a USD debt in dinars.** The payment dialog asks how the customer
-paid: **Cash (كاش)** or **Transfer (تحويل مصرفي)**. It defaults from the
-account: a drawer (`CASH`) is Cash, a current or savings account is Transfer.
-It is asked only when the two rates matter, a USD debt paid from an LYD
-account, and the counter. Every other cross-currency payment (purchases, AED,
-a USD account) still uses the typed rate.
-
-- **The rate is not typed.** The server reads today's rate of that type from
-  the table and ignores any typed rate. Transfer is refused with
-  `NO_BANK_RATE_TODAY` when no bank rate was entered today; yesterday's is not
-  used. Cash keeps the latest cash rate on file.
-- **The screen's bank rate must still be the server's.** The payment dialog,
-  the multi-invoice payment screen and the counter send the bank rate they
-  showed. If a newer bank rate was entered while the screen was open, a
-  transfer dated today is refused with `BANK_RATE_CHANGED` ("The bank rate
-  changed; reload the page"), instead of being booked at a rate the customer
-  was never shown. A backdated transfer settles at its own day's rate and is
-  not compared with today's.
-- **The window** for a bank rate is the payment's (or the sale's) business
-  day, capped at now: the latest uncorrected USD bank rate from the start of
-  that day to the earlier of the day's end and now. A later bank rate entered
-  the same day never touches a cash payment.
-- **Bank rate difference on a payment.** The dinars received are the debt
-  times the bank rate, but their dollar value is measured at the cash rate.
-  The gap is stored per allocation as `bankRateDiffUsd`:
-  `round((cash - round(amount x cashRate, 2)) / usdRate, 2)`, where `cashRate`
-  is the cash rate the payment's `usdRate` came from. `fxGainLossUsd` drops by
-  the same figure and `fxGainLossBase` by the base gap, so the gap is never
-  inside realised FX. A dollar debt paid at the dollar's own cash rate has no
-  FX gain. Example: cash 7.00, bank 7.50, a $1,000 debt paid by transfer brings
-  7,500 LYD, worth $1,071.43, so $71.43 is bank rate difference. A payment over
-  several invoices splits the gap per invoice, and the parts add up to the
-  whole.
-- **Counter sales.** Parts listed in USD are converted at the cash rate, or at
-  the bank rate when paid by transfer; parts listed in LYD keep their dinar
-  price either way. The invoice stores `priceRateType` and `priceRate`, and
-  its `usdRate` stays the cash rate, so measurement is unchanged.
-  - **Only bank-priced lines carry a gap.** The server marks a line
-    `bankPriced` when the product is listed in USD and the line's price equals
-    its USD retail or bulk price times the bank rate, rounded to the cent
-    exactly as the screen rounds. It does not take the screen's word for it.
-    An LYD-listed part, or a price typed by hand, costs the same dinars by cash
-    or transfer, so it has no gap.
-  - **The gap.** Over the bank-priced lines only:
-    `bankBase = round(sum of their net amounts, 2) + round(sum of their tax, 2)`
-    (in base), and
-    `bankRateDiffUsd = round(bankBase / usdRate, 2) - round(bankBase / priceRate, 2)`.
-    It is null when no line is bank-priced. Example: cash 7.00, bank 7.50, a $100
-    part at 750 LYD plus an LYD-listed part at 140 LYD: the sale is 890 LYD and
-    its gap is 107.14 - 100.00 = $7.14, from the 750 alone.
-  - **Refunds.** A credit note's lines inherit `bankPriced` from the lines they
-    credit and the note computes its gap the same way, so a full refund
-    cancels the sale's gap. One function (`counterBankRateDiffUsd` in
-    `lib/measure.ts`) serves the sale, credit notes, the cash-rate correction
-    and the reconcile check.
-  - A transfer is allowed on a counter sale in the base currency only
-    (`COUNTER_MUST_BE_LYD`).
-- **Nothing before 1c is rewritten.** Earlier payments and counter sales have
-  no rate type, which reads as cash, and a null `bankRateDiffUsd` counts as 0.
-- **Documents** print only the rate used, never both: a USD sale invoice
-  prints one line per payment received in dinars ("Paid 750.00 LYD · Bank
-  (مصرف) 7.50"; a payment with no rate type reads as Cash), a counter receipt
-  its rate type and rate once, a payment voucher its rate when its allocations
-  have one. Other cross-currency payments (an LYD invoice paid from a dollar
-  account) print no such line: their rate was typed. A printed rate shows at
-  least two and at most six decimals, trailing zeros past the second trimmed
-  (7.50, 4.8363), so the amount printed equals the amount times the rate.
+Payments from before December 2026 may carry a bank rate difference
+(`bankRateDiffUsd`). It is kept, and the report counts it as exchange gain/loss.
 
 **List prices in USD.** **Products › Pricing** suggests
 `costPriceUsd x (1 + margin)` and applying writes USD prices. USD prices round
@@ -330,11 +252,6 @@ what a party owes, aging, statements and documents. A USD account still holds
 dollars and an LYD invoice is still owed in dinars. Nothing is converted
 there.
 
-**A counter sale counts at its USD price.** A counter sale paid by transfer
-brings more dinars than its price, because of the bank rate. Sales counts it at
-its USD price (the line subtotal divided by `priceRate`). The extra dinars stay
-out of sales and show on the bank rate difference card.
-
 **Unmeasured documents.**
 
 - An invoice with no dollar rate cannot be put in dollars. It is left out of
@@ -353,43 +270,14 @@ out of sales and show on the bank rate difference card.
 - A product with a dinar cost but no dollar cost has an unknown dollar value,
   and so does the stock total.
 
-**The bank rate difference card.** Sales & margin has one more card, "Bank rate
-difference", on the report page only (not in the export or print). It is the
-gap between the bank rate and the cash rate (Rule 3b), added up for the period:
-
-- It sums the sale invoices' `bankRateDiffUsd` (credit notes subtract) and the
-  payments' `PaymentAllocation.bankRateDiffUsd`, for sale payments whose cash
-  moved in the period.
-- Only validated, partially paid and paid invoices count.
-- It is not part of margin. Margin stays at the cash rate.
-
-**The before/after page.** `/reports/before-after` (a card on the reports hub,
-and a print sheet at `/reports/before-after/print`) puts the old and new
-figures side by side, so the owner can see what the switch changed:
-
-- Monthly sales and margin in LYD and in USD, with totals.
-- Expenses in both, and today's stock value in LYD and in USD, plus the USD
-  value in LYD at the cash rate in force today: the latest one on or before
-  today, shown with the date it took effect, since it may be an older rate. A
-  dash only when no cash rate exists on or before today.
-- Notes for what is unmeasured or uncosted, and the sales coverage of each
-  side: costed lines of all lines in LYD, and in USD over the documents that
-  have a dollar rate.
-- It needs `reports:sales` and `invoices:read`. The expenses section also needs
-  `expenses:manage`; the stock section needs `stock:read` and
-  `reports:inventory`. A section the viewer may not see is left out.
-
 ## Known gaps
 
 These are true today, and are the starting points for the next pieces of work.
 
 1. ~~**No dollar view on reports yet.**~~ Closed in books Phase 1d: sales,
    margin, expenses and stock value are in dollars (see "Reports in dollars").
-2. ~~**A falling dinar inflates LYD profit.**~~ Closed in 1d. The dollar figures
-   show the real picture, and the before/after page shows the difference. The
-   LYD figures are still stored and still show the inflation.
-3. **Exchange gains and losses are stored but never shown.** Every payment
-   records one, but no report or page displays them. For this business most of
-   them are measurement only (see Rule 3).
+2. ~~**A falling dinar inflates LYD profit.**~~ Closed: profit is in dollars.
+3. ~~**Exchange gains and losses are stored but never shown.**~~ Closed: see
+   Rule 3b.
 4. **Kept credit can't pay an invoice.** A settlement offsets it in the ledger,
    but the invoice stays open.

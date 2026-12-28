@@ -48,7 +48,7 @@ async function wipeCost() {
   await prisma.$executeRaw`DELETE FROM "ProductCostChange"`;
 }
 
-function productInput(costPriceBase: string) {
+function productInput(costPriceUsd: string) {
   return productInputSchema.parse({
     label: "فلتر",
     forSale: true,
@@ -58,7 +58,7 @@ function productInput(costPriceBase: string) {
     unit: "PIECE",
     sellPrice: "",
     retailPrice: "",
-    costPriceBase,
+    costPriceUsd,
     bulkMarginPct: "",
     retailMarginPct: "",
     taxRate: "",
@@ -74,8 +74,8 @@ function productInput(costPriceBase: string) {
 /** The full purchase and sale flow, plus a typed-cost product never received on a purchase receipt. */
 async function costFlow() {
   const setup = await fullFlow();
-  const typed = await createProduct(productInput("90"));
-  await receiveStock({ productId: typed.id, warehouseId: setup.warehouseId, quantity: "5", initial: false, unitCost: "90" });
+  const typed = await createProduct(productInput("10"));
+  await receiveStock({ productId: typed.id, warehouseId: setup.warehouseId, quantity: "5", initial: false, unitCost: "10" });
   return { ...setup, typedId: typed.id };
 }
 

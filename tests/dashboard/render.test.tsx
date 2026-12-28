@@ -39,7 +39,7 @@ async function tiles(sales: SalesPulse) {
       credit={{ receivable: [{ currency: "USD", total: dec("17201") }], payable: [] }}
       aging={null}
       month="2026-09"
-      locale="en"
+      ctx={{ locale: "en", mainCurrency: "USD", perMain: { USD: "1", LYD: "5" } }}
       d={dict.dashboard}
     />,
   );
@@ -59,9 +59,10 @@ describe("KpiTiles", () => {
     expect(html).toContain("3 lines have no cost");
   });
 
-  it("states cash per currency and the month's flow under it", async () => {
+  it("states cash in the main currency, the dinars under it, and the month's flow", async () => {
     const html = await tiles(pulse());
     const lyd = (v: string) => formatMoney(v, "LYD", "en");
+    expect(html).toContain(formatMoney("100", "USD", "en"));
     expect(html).toContain(lyd("500"));
     expect(html).toContain(`In ${lyd("12540")}`);
     expect(html).toContain(`Out ${lyd("360245")}`);

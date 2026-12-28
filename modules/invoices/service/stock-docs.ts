@@ -3,7 +3,8 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency, MEASURE_CURRENCY } from "@/lib/fx";
+import { decimalToString } from "@/lib/format";
 import { contains, searchWhere } from "@/lib/search";
 import { ZERO, money, partySelect } from "./shared";
 
@@ -39,14 +40,20 @@ export type ReceiptRow = Prisma.ReceiptGetPayload<{ include: typeof receiptInclu
 export type ReceiptListRow = ReceiptRow & {
   itemCount: number;
   totalQty: string;
-  // In BASE currency, not `order.currency` — the lines it sums were converted
-  // and landed-uplifted at receipt time. See ReceiptDetail for the long version.
+  // In the main currency, not `order.currency` — the lines it sums were converted
+  // and landed-uplifted at receipt time. "" when a line has no known cost.
   totalValue: string;
-  baseCurrency: Currency;
+  mainCurrency: Currency;
 };
 
-function receiptValue(lines: ReceiptRow["lines"]): Prisma.Decimal {
-  return lines.reduce((sum, l) => sum.plus(l.quantity.times(l.unitCost)), ZERO);
+/** Σ quantity × dollar unit cost; null when any line's cost is unknown. */
+function receiptValue(lines: ReceiptRow["lines"]): Prisma.Decimal | null {
+  let sum = ZERO;
+  for (const l of lines) {
+    if (l.unitCostUsd == null) return null;
+    sum = sum.plus(l.quantity.times(l.unitCostUsd));
+  }
+  return money(sum);
 }
 
 export async function listReceipts(
@@ -88,13 +95,13 @@ export async function listReceipts(
     }),
     prisma.receipt.count({ where }),
   ]);
-  const baseCurrency = await getBaseCurrency();
+  const mainCurrency = await getMainCurrency();
   const rows: ReceiptListRow[] = raw.map((r) => ({
     ...r,
     itemCount: r.lines.length,
     totalQty: r.lines.reduce((s, l) => s.plus(l.quantity), ZERO).toString(),
-    totalValue: money(receiptValue(r.lines)).toString(),
-    baseCurrency,
+    totalValue: decimalToString(receiptValue(r.lines)),
+    mainCurrency,
   }));
   return { rows, total };
 }
@@ -157,7 +164,7 @@ export type StockDocLine = {
   warehouseId: string;
   warehouse: string;
   quantity: string;
-  unitCost: string | null; // receipts only — a delivery moves no money
+  unitCost: string | null; // receipts only, in the main currency; null = unknown
 };
 
 export type ReceiptDetail = {
@@ -170,22 +177,17 @@ export type ReceiptDetail = {
   // ---------------------------------------------------------------------------
   // TWO currencies, and they are not interchangeable.
   //
-  // `orderCurrency` is what the PO and vendor invoice are denominated in — the
-  // 760 USD that was agreed. `baseCurrency` is what `unitCost` and `totalValue`
-  // below are actually IN, because `receivePurchaseOrder` converts to base and
-  // applies the landed uplift before storing (see the comment on that function).
-  //
-  // Conflating them is the bug this field pair exists to prevent: the detail
-  // page used to format base-currency figures with the order's currency label,
-  // so a 760 USD purchase read as "$8,073" — which is 760 × 9.0 × 1.180409, a
-  // perfectly correct LYD figure wearing a dollar sign.
+  // `orderCurrency` is what the PO and vendor invoice are denominated in.
+  // `mainCurrency` is what `unitCost` and `totalValue` below are actually IN:
+  // `receivePurchaseOrder` converts and applies the landed uplift before storing.
   // ---------------------------------------------------------------------------
   orderCurrency: Currency;
-  baseCurrency: Currency;
+  mainCurrency: Currency;
   // Both frozen at receipt time. Together they explain the whole distance
   // between the invoice figure and the cost booked to stock:
-  //   unitCost = orderNetUnit × exchangeRate × landedRate
-  exchangeRate: string;
+  //   unitCost = orderNetUnit ÷ perUsd × landedRate
+  // `perUsd` is this many of the order's currency to one dollar; "" when unknown.
+  perUsd: string;
   landedRate: string;
   order: { id: string; ref: string };
   vendor: { id: string; code: string; name: string };
@@ -223,9 +225,13 @@ export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
     createdAt: receipt.createdAt,
     note: receipt.note,
     orderCurrency: receipt.order.currency,
-    baseCurrency: await getBaseCurrency(),
-    exchangeRate: receipt.exchangeRate.toString(),
-    landedRate: receipt.landedRate.toString(),
+    mainCurrency: await getMainCurrency(),
+    perUsd: decimalToString(
+      receipt.order.currency === MEASURE_CURRENCY
+        ? "1"
+        : receipt.usdRate?.dividedBy(receipt.exchangeRate).toDecimalPlaces(6),
+    ),
+    landedRate: (receipt.landedRateUsd ?? receipt.landedRate).toString(),
     order: { id: receipt.order.id, ref: receipt.order.ref },
     vendor: receipt.order.customer,
     lines: receipt.lines.map((l) => ({
@@ -240,9 +246,9 @@ export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
       warehouseId: l.warehouseId,
       warehouse: labels.warehouse.get(l.warehouseId)?.name ?? "—",
       quantity: l.quantity.toString(),
-      unitCost: l.unitCost.toString(),
+      unitCost: l.unitCostUsd?.toString() ?? null,
     })),
-    totalValue: money(receiptValue(receipt.lines)).toString(),
+    totalValue: decimalToString(receiptValue(receipt.lines)),
   };
 }
 

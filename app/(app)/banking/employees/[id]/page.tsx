@@ -1,10 +1,11 @@
+import { worthInMain } from "@/lib/main-money";
+import { getCellContext } from "@/components/data-table/context";
+import { MoneyPair } from "@/components/ui/money-pair";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
-import { formatMoney } from "@/lib/format";
 import {
   getEmployeeById,
   getPayslips,
@@ -61,7 +62,8 @@ export default async function EmployeeDetailPage({
   const user = await getCurrentUser();
   const canManage = can(user, "salaries:manage");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const dict = await getDictionary(locale);
   const t = dict.banking.employee;
   const archived = employee.status === "ARCHIVED";
@@ -71,9 +73,7 @@ export default async function EmployeeDetailPage({
       ? await getAdvances({ ...listParams, employeeId: id })
       : await getPayslips({ ...listParams, employeeId: id });
 
-  const accounts = canManage
-    ? (await getAccountOptions()).filter((a) => a.currency === employee.currency)
-    : [];
+  const accounts = canManage ? await getAccountOptions() : [];
 
   return (
     <Page>
@@ -104,9 +104,9 @@ export default async function EmployeeDetailPage({
                 {t.actions.edit}
               </Link>
               <PayslipDialog employees={[]} employeeId={employee.id} />
-              <AdvanceDialog employeeId={employee.id} accounts={accounts} mode="give" />
+              <AdvanceDialog employeeId={employee.id} currency={employee.currency} accounts={accounts} mode="give" />
               {!employee.advanceOutstanding.isZero() && (
-                <AdvanceDialog employeeId={employee.id} accounts={accounts} mode="repay" />
+                <AdvanceDialog employeeId={employee.id} currency={employee.currency} accounts={accounts} mode="repay" />
               )}
               {!archived ? (
                 <ConfirmAction
@@ -134,11 +134,25 @@ export default async function EmployeeDetailPage({
       <SummaryStrip>
         <SummaryItem
           label={t.fields.baseSalary}
-          value={formatMoney(employee.baseSalary, employee.currency, locale)}
+          value={
+            <MoneyPair
+              amount={employee.baseSalary}
+              currency={employee.currency}
+              main={worthInMain(employee.baseSalary, ctx.perMain[employee.currency])}
+              ctx={ctx}
+            />
+          }
         />
         <SummaryItem
           label={t.advanceLabel}
-          value={formatMoney(employee.advanceOutstanding, employee.currency, locale)}
+          value={
+            <MoneyPair
+              amount={employee.advanceOutstanding}
+              currency={employee.currency}
+              main={worthInMain(employee.advanceOutstanding, ctx.perMain[employee.currency])}
+              ctx={ctx}
+            />
+          }
           tone={employee.advanceOutstanding.isZero() ? "muted" : "warning"}
         />
       </SummaryStrip>

@@ -3,7 +3,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { Prisma } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency } from "@/lib/generated/prisma/client";
+import { FxError, getMainCurrency } from "@/lib/fx";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { isPeriodClosed } from "@/lib/ledger/shadow";
 import {
@@ -118,7 +119,7 @@ const FORBIDDEN_STATE: FormState = { errors: { _form: ["FORBIDDEN"] } };
 
 // The `?error=` code a detail-page redirect carries for a refused undo.
 function errorCodeOf(error: unknown): string {
-  if (error instanceof BankError) return error.code;
+  if (error instanceof BankError || error instanceof FxError) return error.code;
   if (isPeriodClosed(error)) return "PERIOD_CLOSED";
   return "FORBIDDEN";
 }
@@ -200,7 +201,7 @@ export async function createTransferAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
   }
@@ -241,7 +242,7 @@ export async function createPartySettlementAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
   }
@@ -314,7 +315,7 @@ export async function createExpenseAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -336,7 +337,7 @@ export async function updateExpenseAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -361,7 +362,7 @@ export async function payExpenseAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -456,7 +457,7 @@ export async function createAdvanceAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -478,7 +479,7 @@ export async function createAdvanceRepaymentAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -502,7 +503,7 @@ export async function createPayslipAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -524,7 +525,7 @@ export async function paySalaryAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -549,7 +550,7 @@ export async function createLoanAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
   }
@@ -576,7 +577,7 @@ export async function repayLoanAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -633,7 +634,7 @@ export async function postManualTransactionAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) {
+    if (error instanceof BankError || error instanceof FxError) {
       // Name what is holding the debt, so the message is actionable rather than
       // merely correct (spec §4.4). Best-effort: a failure to enumerate must not
       // replace the real error with a different one.
@@ -646,7 +647,7 @@ export async function postManualTransactionAction(
           if (account) {
             const { invoices } = await getSettleableAmount({
               counterpartyId: parsed.data.counterpartyId,
-              currency: account.currency,
+              currency: parsed.data.debtCurrency ?? account.currency,
               direction: parsed.data.kind === "RECEIVE" ? "RECEIVABLE" : "PAYABLE",
             });
             return {
@@ -693,7 +694,7 @@ export async function postPartyAdjustmentAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) {
+    if (error instanceof BankError || error instanceof FxError) {
       // Same courtesy as a blocked settlement: name the invoices holding the
       // debt so the message is actionable. Best-effort — a failure to enumerate
       // must not replace the real error with a different one.
@@ -737,7 +738,7 @@ export async function postPartyOpeningAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -764,7 +765,7 @@ export async function reverseTransactionAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -791,7 +792,7 @@ export async function reverseCreditEntryAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError || error instanceof FxError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
@@ -810,6 +811,8 @@ export async function getSettleableAction(input: {
   accountId: string;
   counterpartyId: string;
   kind: "RECEIVE" | "PAY";
+  /** The debt's currency. Left out, the one this party has a debt in, the main one first. */
+  currency?: Currency;
 }): Promise<{
   outstanding: string;
   settleable: string;
@@ -824,16 +827,23 @@ export async function getSettleableAction(input: {
   try {
     const account = await getAccountById(input.accountId);
     if (!account) return null;
-    const result = await getSettleableAmount({
-      counterpartyId: input.counterpartyId,
-      currency: account.currency,
-      direction: input.kind === "RECEIVE" ? "RECEIVABLE" : "PAYABLE",
-    });
+    const read = (currency: Currency) =>
+      getSettleableAmount({
+        counterpartyId: input.counterpartyId,
+        currency,
+        direction: input.kind === "RECEIVE" ? "RECEIVABLE" : "PAYABLE",
+      });
+    let currency = input.currency ?? (await getMainCurrency());
+    let result = await read(currency);
+    if (!input.currency && currency !== account.currency && result.outstanding.isZero()) {
+      const own = await read(account.currency);
+      if (!own.outstanding.isZero()) [currency, result] = [account.currency, own];
+    }
     return {
       outstanding: result.outstanding.toString(),
       settleable: result.settleable.toString(),
       invoiceBacked: result.invoiceBacked.toString(),
-      currency: account.currency,
+      currency,
       invoices: result.invoices.map((i) => ({ id: i.id, label: i.label })),
     };
   } catch {

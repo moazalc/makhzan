@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -41,10 +42,12 @@ type Kind = "OPENING" | "ADJUSTMENT" | "OWNER_IN" | "OWNER_OUT";
  */
 export function ManualTxnDialog({
   accountId,
+  currency,
   canManualEntry,
   canAdjust,
 }: {
   accountId: string;
+  currency: string;
   canManualEntry: boolean;
   canAdjust: boolean;
 }) {
@@ -76,6 +79,7 @@ export function ManualTxnDialog({
         <ManualTxnForm
           key={runId}
           accountId={accountId}
+          currency={currency}
           canManualEntry={canManualEntry}
           canAdjust={canAdjust}
           onDone={() => setOpen(false)}
@@ -87,11 +91,13 @@ export function ManualTxnDialog({
 
 function ManualTxnForm({
   accountId,
+  currency,
   canManualEntry,
   canAdjust,
   onDone,
 }: {
   accountId: string;
+  currency: string;
   canManualEntry: boolean;
   canAdjust: boolean;
   onDone: () => void;
@@ -110,6 +116,8 @@ function ManualTxnForm({
     postManualTransactionAction,
     {},
   );
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState("");
   const handled = useRef(false);
   const { file, setFile } = useDeferredAttachment();
   // True while the picked file is being re-encoded and sent, AFTER the entry has
@@ -195,6 +203,8 @@ function ManualTxnForm({
                 inputMode="decimal"
                 className="text-end tabular-nums"
                 autoComplete="off"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
               />
               {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
             </div>
@@ -202,10 +212,19 @@ function ManualTxnForm({
               <Label htmlFor="man-date">{t.date}</Label>
               {/* Every kind records something that already happened, so the
                   picker never offers a future date. The service refuses one. */}
-              <Input id="man-date" name="date" type="date" max={today} />
+              <Input id="man-date" name="date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
               {err("date") && <p className="text-sm text-destructive">{err("date")}</p>}
             </div>
           </div>
+
+          <DealRateField
+            id="man-rate"
+            currency={currency}
+            accountCurrency={currency}
+            amount={amount}
+            date={date}
+            error={err("rate")}
+          />
 
           {/* A starting balance and an adjustment can go either way; the
               owner kinds carry their direction in the kind itself. */}

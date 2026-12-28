@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Paperclip } from "lucide-react";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
+import { MoneyPair } from "@/components/ui/money-pair";
 import { formatMoney, decimalToNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -18,15 +19,34 @@ const header = (key: keyof typeof en.banking.txn.columns) => ({
 const typeLabel = (v: LedgerRow["type"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).banking.txnType[v];
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
+
+// What the money gained or lost between arriving and leaving on this movement.
+const gainColumn: Column<LedgerRow> = {
+  id: "gain",
+  header: header("gain"),
+  align: "end",
+  cell: (row, { locale, mainCurrency }) => {
+    const gain = row.fxGainLossMain;
+    if (!gain || gain.isZero()) return <span className="text-muted-foreground">—</span>;
+    return (
+      <span className={cn("whitespace-nowrap tabular-nums", gain.isPositive() ? "text-success" : "text-destructive")}>
+        {formatMoney(gain, mainCurrency, locale)}
+      </span>
+    );
+  },
+  exportValue: (row) => decimalToNumber(row.fxGainLossMain),
+  exportFormat: "money",
+};
 
 // `showAccount` on the all-accounts ledger; hidden on a single account's tab.
 export function transactionColumns({
   showAccount = true,
+  showGain = true,
   canReverse = false,
-}: { showAccount?: boolean; canReverse?: boolean } = {}): Column<LedgerRow>[] {
+}: { showAccount?: boolean; showGain?: boolean; canReverse?: boolean } = {}): Column<LedgerRow>[] {
   const cols: Column<LedgerRow>[] = [
     {
       // The voucher number. It leads the row because it is the only column a
@@ -148,24 +168,25 @@ export function transactionColumns({
       id: "amount",
       header: header("amount"),
       align: "end",
-      cell: (row, { locale }) => {
+      cell: (row, ctx) => {
         const positive = row.amountDelta.greaterThanOrEqualTo(0);
         return (
-          <span
-            className={cn(
-              "tabular-nums font-medium",
-              positive ? "text-success" : "text-destructive",
-            )}
-          >
-            {positive ? "+" : "−"}
-            {formatMoney(row.amountDelta.abs(), row.account.currency, locale)}
-          </span>
+          <MoneyPair
+            amount={row.amountDelta.abs()}
+            currency={row.account.currency}
+            main={row.amountDeltaUsd?.abs() ?? null}
+            ctx={ctx}
+            lead="own"
+            sign={positive ? "+" : "−"}
+            className={cn("font-medium", positive ? "text-success" : "text-destructive")}
+          />
         );
       },
       // Signed, like the ledger itself: the sign IS the direction of the move.
       exportValue: (row) => decimalToNumber(row.amountDelta),
       exportFormat: "money",
     },
+    ...(showGain ? [gainColumn] : []),
     {
       // The running balance, accumulated in valueDate order over the whole
       // account at read time. NOT the stored `balanceAfter` — that is an
@@ -174,8 +195,10 @@ export function transactionColumns({
       id: "balance",
       header: header("balance"),
       align: "end",
+      // The account's own currency only: a running balance is built over many
+      // days' rates. What it is worth today is stated once, on the page's Balance.
       cell: (row, { locale }) => (
-        <span className="tabular-nums text-muted-foreground">
+        <span data-money="own" className="tabular-nums text-muted-foreground">
           {formatMoney(row.runningBalance, row.account.currency, locale)}
         </span>
       ),

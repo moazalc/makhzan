@@ -27,7 +27,7 @@ const wrap = (node: ReactNode, locale: "en" | "ar" = "en") =>
         locale,
         dir: locale === "ar" ? "rtl" : "ltr",
         dict: (locale === "ar" ? ar : en) as typeof en,
-        calendar: "gregorian" as never,
+        calendar: "gregorian", mainCurrency: "USD" as never,
       }}
     >
       {node}
@@ -39,8 +39,9 @@ const builder = (extra: { received?: boolean }) => (
     heading={{ title: "T" }}
     invoiceId="i1"
     invoiceRef="INV-1"
-    baseCurrency="LYD"
-    invoiceNetBase="1000"
+    mainCurrency="USD"
+    invoiceNet="1000"
+    perUsd={{ USD: "1", LYD: "7.5", AED: null }}
     categories={[]}
     backHref="/x"
     edit={{
@@ -71,6 +72,46 @@ describe("landed cost form after receipt", () => {
   });
 });
 
+describe("landed cost form in dollars", () => {
+  const withLines = (lines: { currency: string; amount: string; perUsd: string }[]) => (
+    <LandedCostBuilder
+      heading={{ title: "T" }}
+      invoiceId="i1"
+      invoiceRef="INV-1"
+      mainCurrency="USD"
+      invoiceNet="1000"
+      perUsd={{ USD: "1", LYD: "7.5", AED: null }}
+      categories={[]}
+      backHref="/x"
+      edit={{
+        id: "c1",
+        containerNo: "",
+        note: "",
+        date: "2026-12-01",
+        lines: lines.map((l) => ({ label: "Cost", categoryId: "", ...l })),
+      }}
+    />
+  );
+
+  it("divides a dinar cost by its rate and totals in dollars", () => {
+    const html = wrap(
+      withLines([
+        { currency: "USD", amount: "50", perUsd: "1" },
+        { currency: "LYD", amount: "1500", perUsd: "7.5" },
+      ]),
+    );
+    expect(html).toContain("USD 200.00"); // the customs row
+    expect(html).toContain("USD 250.00"); // the total
+    expect(html).toContain("×1.2500");
+    expect(html).not.toMatch(/LYD [\d,.]/);
+  });
+
+  it("offers a rate box only on a row that needs one", () => {
+    expect(wrap(withLines([{ currency: "USD", amount: "50", perUsd: "1" }]))).not.toContain("1 USD =");
+    expect(wrap(withLines([{ currency: "LYD", amount: "50", perUsd: "" }]))).toContain("1 USD =");
+  });
+});
+
 describe("landed cost adjustments table", () => {
   const adjustments = [
     {
@@ -95,7 +136,7 @@ describe("landed cost adjustments table", () => {
     const rows = flattenAdjustments(adjustments);
     expect(rows).toHaveLength(1);
     const cols = landedCostAdjustmentColumns("USD");
-    const ctx = { locale: "en", calendar: "gregorian" } as never;
+    const ctx = { locale: "en", calendar: "gregorian", mainCurrency: "USD" } as never;
     const text = cols.map((c) => renderToStaticMarkup(<>{c.cell(rows[0], ctx)}</>)).join("|");
     expect(text).toContain("Brake pad");
     expect(text).toContain("10");

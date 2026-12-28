@@ -4,8 +4,8 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { bankRateForDay, getBaseCurrency, rateOn } from "@/lib/fx";
-import { MEASURE_CURRENCY, counterBankRateDiffUsd, plusUsd, toUsd } from "@/lib/measure";
+import { getMainCurrency, resolveRate } from "@/lib/fx";
+import { plusUsd, toUsd } from "@/lib/measure";
 import { invoiceRemaining, settledStatus } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
@@ -20,10 +20,8 @@ import type {
   DiscountInput,
 } from "../schema";
 import { createReturn } from "./returns";
-import { priceAtRate } from "../price-at-rate";
 import {
   InvoiceError,
-  assertShownBankRate,
   ZERO,
   baseTotals,
   dec,
@@ -40,6 +38,9 @@ import {
 // ===========================================================================
 // Stage 2 — Invoice (فاتورة). Raise from a CONFIRMED order, then validate it.
 // ===========================================================================
+
+/** How far the counter may round the cash, either way. */
+const MAX_ROUNDING = 0.01;
 
 // Copy a confirmed order into a DRAFT invoice (1:1). No side effects yet.
 export async function createInvoiceFromOrder(orderId: string) {
@@ -119,13 +120,14 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
   const date = input.date ? new Date(input.date) : new Date();
   const previous = await prisma.invoice.findUnique({
     where: { id },
-    select: { exchangeRate: true, rateId: true },
+    select: { exchangeRate: true, rateId: true, usdRate: true, usdRateId: true },
   });
   const { exchangeRate, ...rateLinks } = await documentRates(
     input.currency as Currency,
     date,
     input.exchangeRate,
     previous,
+    input.perMain,
   );
   return prisma.$transaction(async (tx) => {
     const invoice = await tx.invoice.findUnique({
@@ -548,54 +550,10 @@ export async function sellAtCounter(input: CounterSaleInput) {
   const user = await getCurrentUser();
   const userId = user?.id ?? null;
 
+  // Every sale is in the main currency; only the money taken may be another.
+  const currency = await getMainCurrency();
   const date = input.date ? new Date(input.date) : new Date();
-  const { exchangeRate, ...rateLinks } = await documentRates(
-    input.currency as Currency,
-    date,
-    input.exchangeRate,
-  );
-  // The USD rate the clerk priced the parts at (Phase 1c, Decision 7). Cash:
-  // the document's own cash USD rate — the same one it is measured at, null
-  // when none is on file. A transfer: the bank rate (مصرف) entered on the
-  // sale's business day, or the sale is refused. Resolved before anything is
-  // written (the walk-in party included), so a refusal leaves no trace.
-  const priceRateType = input.rateType;
-  let priceRate = rateLinks.usdRate;
-  // Which lines were priced FROM A USD LIST PRICE AT THE BANK RATE — the only
-  // ones whose share of the total carries a bank rate difference. Decided here,
-  // from the product as it stands: listed in USD, and the line's price is its
-  // retail or bulk price × the bank rate, rounded exactly as the screen rounds
-  // (`priceAtRate`). An LYD-listed part or a price typed by hand costs the same
-  // dinars by cash or transfer, so it carries none. The screen's say is not taken.
-  const bankPriced = new Set<number>();
-  if (priceRateType === "BANK") {
-    // A transfer only re-prices dollar parts into dinars: a counter document in
-    // any other currency has nothing for the bank rate to do (Decision 7).
-    if (input.currency !== (await getBaseCurrency())) throw new InvoiceError("COUNTER_MUST_BE_LYD");
-    priceRate = await bankRateForDay(prisma, date);
-    if (!priceRate) throw new InvoiceError("NO_BANK_RATE_TODAY");
-    // The screen priced the parts at the bank rate it showed. If the server
-    // would now use another (a new rate entered mid-sale), the dinar prices on
-    // the screen are stale: refuse rather than book them at a rate they were
-    // not struck at. Compared as numbers — "7.5" and "7.500000" are one rate.
-    await assertShownBankRate(input.shownRate, priceRate, date);
-    const bankRate = priceRate.toString();
-    const productIds = [...new Set(input.lines.flatMap((l) => (l.productId ? [l.productId] : [])))];
-    const products = await prisma.product.findMany({
-      where: { id: { in: productIds } },
-      select: { id: true, currency: true, retailPrice: true, sellPrice: true },
-    });
-    const productOf = new Map(products.map((p) => [p.id, p]));
-    input.lines.forEach((l, i) => {
-      const p = l.productId ? productOf.get(l.productId) : undefined;
-      if (!p || p.currency !== MEASURE_CURRENCY) return;
-      const listed = [p.retailPrice, p.sellPrice].flatMap((price) => {
-        const converted = price ? priceAtRate(price.toString(), bankRate) : null;
-        return converted === null ? [] : [dec(converted)];
-      });
-      if (listed.some((price) => price.equals(dec(l.unitPrice)))) bankPriced.add(i);
-    });
-  }
+  const { exchangeRate, ...rateLinks } = await documentRates(currency, date);
 
   const walkIn = await ensureWalkInParty();
 
@@ -604,7 +562,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
     const docDiscountPct = dec(input.discountPct);
     let subtotal = ZERO;
     let taxTotal = ZERO;
-    const lines = input.lines.map((l, i) => {
+    const lines = input.lines.map((l) => {
       const amt = lineAmounts(
         dec(l.quantity),
         dec(l.unitPrice),
@@ -622,11 +580,26 @@ export async function sellAtCounter(input: CounterSaleInput) {
         discountPct: dec(l.discountPct),
         taxRate: dec(l.taxRate),
         ...amt,
-        bankPriced: bankPriced.has(i),
       };
     });
     const total = money(subtotal.plus(taxTotal));
-    const totals = baseTotals(money(subtotal), money(taxTotal), exchangeRate, rateLinks.usdRate);
+
+    // --- what the customer hands over ---------------------------------------
+    const account = await tx.bankAccount.findUnique({
+      where: { id: input.accountId },
+      select: { currency: true },
+    });
+    if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+    const rate = resolveRate(currency, account.currency, input.rate);
+    const due = money(total.times(rate));
+    const collected = input.collected ? money(dec(input.collected)) : due;
+    // Rounding the cash is for coins, not for prices: past 1% it is a discount,
+    // and there is a field for that.
+    if (collected.minus(due).abs().greaterThan(due.times(MAX_ROUNDING))) {
+      throw new InvoiceError("ROUNDING_TOO_LARGE");
+    }
+    const paying = collected.equals(due) ? total : money(collected.dividedBy(rate));
+    const rounding = total.minus(paying);
 
     const draft = await tx.invoice.create({
       data: {
@@ -636,7 +609,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
         customerId: walkIn.id,
         walkInName: input.walkInName ?? null,
         walkInPhone: input.walkInPhone ?? null,
-        currency: input.currency as Currency,
+        currency,
         discountPct: docDiscountPct,
         exchangeRate,
         ...rateLinks,
@@ -646,15 +619,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
-        ...totals,
-        // The gap lives HERE, on the invoice — its LYD→LYD payment carries no
-        // rate type and no bank rate difference of its own.
-        priceRateType,
-        priceRate,
-        bankRateDiffUsd:
-          priceRateType === "BANK"
-            ? counterBankRateDiffUsd({ lines, exchangeRate, usdRate: rateLinks.usdRate, priceRate })
-            : null,
+        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate, rateLinks.usdRate),
         note: input.note ?? null,
         userId,
         lines: { create: lines },
@@ -680,29 +645,14 @@ export async function sellAtCounter(input: CounterSaleInput) {
     await deliverInvoiceTx(tx, { invoiceId: draft.id, lines: picks }, userId);
 
     if (total.greaterThan(0)) {
-      // The rate the CASH moves at, from the sale's currency into the drawer's.
-      //
-      // A payment normally has to be told this, because a payment happens on a
-      // different day than the invoice and the gap between the two rates is a
-      // real gain or loss. Here there is no gap: the money is taken in the same
-      // transaction that raises the document. So it is derived rather than
-      // typed — both legs are rates already in play, and dividing them gives
-      // the cross rate without guessing at anything:
-      //
-      //   sale→drawer = (sale→base) / (drawer→base)
-      //
-      // which is 1 when the drawer holds the sale's own currency, and the
-      // document's own rate when the drawer holds base. A drawer in some third
-      // currency still works, and a drawer whose currency has no rate on file
-      // fails loudly in `rateOn` rather than settling at a silent 1.
-      const account = await tx.bankAccount.findUnique({
-        where: { id: input.accountId },
-        select: { currency: true },
-      });
-      if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
-      const accountToBase = await rateOn(account.currency, date, tx);
-      const saleToAccount = exchangeRate.dividedBy(accountToBase);
-
+      if (!rounding.isZero()) {
+        await giveDiscountTx(
+          tx,
+          { invoiceId: draft.id, amount: rounding.toString(), date: input.date },
+          userId,
+          { rounding: true },
+        );
+      }
       await registerPaymentTx(
         tx,
         {
@@ -710,11 +660,11 @@ export async function sellAtCounter(input: CounterSaleInput) {
           customerId: walkIn.id,
           date: input.date,
           note: input.note,
-          rate: account.currency === input.currency ? undefined : saleToAccount.toString(),
-          allocations: [{ invoiceId: draft.id, amount: total.toString() }],
+          rate: input.rate,
+          allocations: [{ invoiceId: draft.id, amount: paying.toString() }],
         },
         userId,
-        { counter: true },
+        { cash: collected },
       );
     }
 
@@ -776,14 +726,8 @@ async function registerPaymentTx(
   tx: Prisma.TransactionClient,
   input: PaymentInput,
   userId: string | null,
-  /**
-   * `counter`: the rate is derived from the sale itself, so no method is asked.
-   * The counter screen only sells LYD into an LYD drawer, where no method
-   * applies anyway; this still matters for a USD counter sale paid into a dinar
-   * drawer, which the service keeps allowing (Decision 9) — its cash-or-transfer
-   * choice is the sale's `priceRateType`, not a second one on the payment.
-   */
-  options: { counter?: boolean } = {},
+  /** `cash`: what the counter really took, when it rounded the figure. */
+  options: { cash?: Prisma.Decimal } = {},
 ) {
   const account = await tx.bankAccount.findUnique({
     where: { id: input.accountId },
@@ -796,9 +740,6 @@ async function registerPaymentTx(
     allocations: input.allocations,
     accountCurrency: account.currency,
     suppliedRate: input.rate,
-    rateType: input.rateType,
-    shownRate: input.shownRate,
-    askMethod: !options.counter,
     on: valueDate ?? new Date(),
   });
 
@@ -808,7 +749,7 @@ async function registerPaymentTx(
   const cashTxn = await postTransaction(tx, {
     accountId: input.accountId,
     type: "INVOICE_PAYMENT_IN",
-    amountDelta: money(total.times(fx.invoiceToAccount)),
+    amountDelta: options.cash ?? money(total.times(fx.invoiceToAccount)),
     counterpartyId: input.customerId,
     sourceType: "INVOICE",
     valueDate,
@@ -816,6 +757,7 @@ async function registerPaymentTx(
     externalRef: input.externalRef ?? null,
     userId,
     exchangeRate: fx.accountToBase,
+    usdRate: fx.usdRate,
   });
 
   for (const alloc of input.allocations) {
@@ -855,8 +797,7 @@ async function registerPaymentTx(
       usdRate: cashTxn.usdRate,
       invoiceUsdRate: invoice.usdRate,
       direction: "SALE",
-      rateType: fx.rateType,
-      cashInvoiceToAccount: fx.cashInvoiceToAccount,
+      cash: options.cash,
     });
 
     await tx.paymentAllocation.create({
@@ -870,8 +811,6 @@ async function registerPaymentTx(
         usdRate: cashTxn.usdRate,
         amountUsd: settled.amountUsd,
         fxGainLossUsd: settled.fxGainLossUsd,
-        rateType: fx.rateType,
-        bankRateDiffUsd: settled.bankRateDiffUsd,
       },
     });
 
@@ -963,8 +902,10 @@ async function giveDiscountTx(
   tx: Prisma.TransactionClient,
   input: DiscountInput,
   userId: string | null,
+  /** The counter rounding the cash: any clerk may, either way, within its own limit. */
+  options: { rounding?: boolean } = {},
 ) {
-  await enforce("invoices:discount");
+  if (!options.rounding) await enforce("invoices:discount");
   await lockInvoice(tx, input.invoiceId);
   const invoice = await tx.invoice.findUnique({
     where: { id: input.invoiceId },
@@ -996,11 +937,12 @@ async function giveDiscountTx(
   }
 
   const amount = money(dec(input.amount));
-  if (amount.lessThanOrEqualTo(0)) throw new InvoiceError("OVER_DISCOUNT");
+  if (!options.rounding && amount.lessThanOrEqualTo(0)) throw new InvoiceError("OVER_DISCOUNT");
   if (amount.greaterThan(invoiceRemaining(invoice))) throw new InvoiceError("OVER_DISCOUNT");
 
   const date = input.date ? new Date(input.date) : new Date();
   const label = invoice.number ?? invoice.ref;
+  const what = options.rounding ? "Rounding" : "Discount";
   // The invoice's own rate: no cash moved, so there is no rate of the day and
   // nothing to gain or lose on exchange.
   const entry = await postCreditEntry(tx, {
@@ -1012,7 +954,7 @@ async function giveDiscountTx(
     sourceType: "INVOICE",
     sourceId: invoice.id,
     valueDate: date,
-    description: input.note ? `Discount on ${label} — ${input.note}` : `Discount on ${label}`,
+    description: input.note ? `${what} on ${label} — ${input.note}` : `${what} on ${label}`,
     userId,
     exchangeRate: invoice.exchangeRate,
   });
@@ -1026,6 +968,7 @@ async function giveDiscountTx(
       usdRate: invoice.usdRate,
       amountUsd: toUsd(amountBase, invoice.usdRate),
       pct: input.pct ? dec(input.pct) : null,
+      rounding: options.rounding ?? false,
       date,
       note: input.note || null,
       userId,
@@ -1069,6 +1012,8 @@ export async function undoDiscount(id: string) {
     await lockInvoice(tx, found.invoiceId);
 
     const discount = await tx.invoiceDiscount.findUniqueOrThrow({ where: { id } });
+    // Part of how the cash was counted, not a favour that can be taken back.
+    if (discount.rounding) throw new InvoiceError("NOT_DISCOUNTABLE");
     if (discount.cancelledAt) throw new InvoiceError("DISCOUNT_ALREADY_UNDONE");
     const invoice = await tx.invoice.findUniqueOrThrow({
       where: { id: discount.invoiceId },

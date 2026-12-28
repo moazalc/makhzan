@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -29,7 +29,7 @@ const KIND_TONE: Record<string, StatusTone> = {
   DOCUMENT: "neutral",
 };
 
-function formatUploadedAt(at: Date, ctx: CellContext) {
+function formatUploadedAt(at: Date, ctx: DateContext) {
   return <DateText value={at} ctx={ctx} timeStyle="short" />;
 }
 

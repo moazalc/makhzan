@@ -130,8 +130,7 @@ describe("createReturn", () => {
     const sale = await sellAtCounter({
       warehouseId: setup.warehouseId,
       accountId: setup.accountId,
-      currency: "LYD",
-      rateType: "CASH",
+      rate: "1",
       discountPct: "0",
       lines: [
         {

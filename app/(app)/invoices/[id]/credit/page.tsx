@@ -1,3 +1,4 @@
+import { perMainOf } from "@/modules/invoices/money-view";
 import { notFound, redirect } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -60,6 +61,7 @@ export default async function CreditCustomerInvoicePage({
         invoiceDate={invoice.date.toISOString().slice(0, 10)}
         direction="SALE"
         currency={invoice.currency}
+        perMain={Number(perMainOf(invoice)) || null}
         docDiscountPct={invoice.discountPct.toString()}
         lines={lines}
         warehouses={warehouses}

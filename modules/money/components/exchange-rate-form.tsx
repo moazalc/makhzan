@@ -69,18 +69,6 @@ export function ExchangeRateForm({
           </Select>
         </Field>
 
-        {/* Only the dollar has a bank rate; any other currency submits CASH. */}
-        {currency === "USD" ? (
-          <Field id="type" label={t.fields.type} hint={t.typeHint} error={err("type")}>
-            <Select id="type" name="type" defaultValue="CASH">
-              <option value="CASH">{t.typeCash}</option>
-              <option value="BANK">{t.typeBank}</option>
-            </Select>
-          </Field>
-        ) : (
-          <input type="hidden" name="type" value="CASH" />
-        )}
-
         <Field
           id="effectiveFrom"
           label={t.fields.effectiveFrom}

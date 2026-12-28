@@ -56,6 +56,7 @@ async function makeInvoice(opts: {
       total: dec(opts.total ?? "0"),
       totalBase: dec(opts.totalBase ?? opts.total ?? "0"),
       subtotalBase: dec(opts.subtotalBase ?? "0"),
+      subtotalUsd: dec(opts.subtotalBase ?? "0").dividedBy(5),
       date: opts.date ?? new Date(),
       lines: {
         create: opts.lines.map((l) => {
@@ -282,11 +283,28 @@ describe("product detail — Invoices tab landed costs", () => {
     await asSuperAdmin();
   });
 
-  /** Freight/customs of `total` (base) against an invoice. */
-  const addLandedCost = (invoiceId: string, total: string) =>
-    prisma.landedCost.create({
-      data: { ref: ref("LC"), invoiceId, total: dec(total) },
+  /** Freight/customs of `total` dinars against an invoice, at 5 to the dollar. */
+  const addLandedCost = async (invoiceId: string, total: string) => {
+    const category = await prisma.expenseCategory.create({ data: { name: ref("CAT") } });
+    return prisma.landedCost.create({
+      data: {
+        ref: ref("LC"),
+        invoiceId,
+        total: dec(total),
+        lines: {
+          create: {
+            label: "Freight",
+            categoryId: category.id,
+            amount: dec(total),
+            currency: "LYD",
+            amountBase: dec(total),
+            usdRate: dec(5),
+            amountUsd: dec(total).dividedBy(5),
+          },
+        },
+      },
     });
+  };
 
   it("spreads the multiplier over the invoice's net", async () => {
     // 5,000 of goods carrying 1,000 of costs lands at 1.2 — the worked example

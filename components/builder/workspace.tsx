@@ -72,6 +72,7 @@ import { cn } from "@/lib/utils";
  * total stays in the page header.
  */
 const PANE_HEIGHT = "lg:h-[calc(100dvh-21rem)] lg:min-h-[20rem] lg:max-h-[52rem]";
+const PANE_HEIGHT_TALL = "lg:h-[calc(100dvh-21rem)] lg:min-h-[44rem] lg:max-h-[52rem]";
 
 /**
  * Side-by-side panes on a wide screen; one pane at a time with a switcher below
@@ -82,10 +83,13 @@ export function BuilderWorkspace({
   tabs,
   catalogue,
   order,
+  tall = false,
 }: {
   tabs: { catalogue: string; order: string; count: number };
   catalogue: React.ReactNode;
   order: React.ReactNode;
+  /** The order pane's footer holds more than totals: keep room for the lines above it. */
+  tall?: boolean;
 }) {
   const [tab, setTab] = useState<"catalogue" | "order">("catalogue");
 
@@ -113,7 +117,7 @@ export function BuilderWorkspace({
           // `minmax(0,1fr)` below `lg` too: an implicit column is sized by its
           // content, and the catalogue table would push it past the screen.
           "grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]",
-          PANE_HEIGHT,
+          tall ? PANE_HEIGHT_TALL : PANE_HEIGHT,
         )}
       >
         <div className={cn("min-h-0 lg:flex", tab === "catalogue" ? "flex" : "hidden")}>

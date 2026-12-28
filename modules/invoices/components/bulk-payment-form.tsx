@@ -33,8 +33,8 @@ import {
   PaymentPaperworkFields,
   usePaymentPaperwork,
 } from "@/modules/banking/components/payment-paperwork";
-import { defaultPaymentRateType, paymentRatesNeedMethod } from "../payment-defaults";
-import { PaymentMethodField, type PaymentRateType } from "./payment-method-field";
+import { RateField } from "@/components/ui/rate-field";
+import { useDailyRate } from "@/components/providers/rates-provider";
 
 export type PartyOption = { id: string; code: string; name: string };
 export type AccountOption = {
@@ -43,8 +43,6 @@ export type AccountOption = {
   name: string;
   currency: string;
   color: string | null;
-  /** CASH / CURRENT / SAVINGS — picks cash or transfer by default (Phase 1c). */
-  type?: string;
 };
 
 // ONE cash movement spread over several open invoices. The service has always
@@ -61,8 +59,6 @@ export function BulkPaymentForm({
   accounts,
   initialPartyId,
   canDiscount = false,
-  dailyRates = {},
-  dailyBankRate = null,
 }: {
   direction: "SALE" | "PURCHASE";
   parties: PartyOption[];
@@ -71,10 +67,6 @@ export function BulkPaymentForm({
   initialPartyId?: string;
   /** May let an invoice's unpaid rest off as a late discount (`invoices:discount`). Sales only. */
   canDiscount?: boolean;
-  /** Today's cash rate per currency — what a USD debt paid in dinars shows cash at. */
-  dailyRates?: Record<string, string | null>;
-  /** Today's USD bank rate (مصرف), or null when none is entered today. */
-  dailyBankRate?: string | null;
 }) {
   const { dict, locale, calendar } = useI18n();
   const t = dict.invoices.bulkPayment;
@@ -91,7 +83,7 @@ export function BulkPaymentForm({
   // single-invoice payment dialog.
   const [discounts, setDiscounts] = useState<Record<string, boolean>>({});
   const [accountId, setAccountId] = useState("");
-  const [rateType, setRateType] = useState<PaymentRateType>("CASH");
+  const [rate, setRate] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const [loading, startLoading] = useTransition();
@@ -143,31 +135,16 @@ export function BulkPaymentForm({
   );
   const total = allocated.reduce((s, i) => s + num(amounts[i.id]), 0);
 
-  // One cash leg means one account, and an account holds one currency — so the
-  // picked invoices must agree on currency. The service would reject a mismatch
-  // anyway (CURRENCY_MISMATCH); catching it here keeps the account list honest.
+  // One cash movement goes at one rate, so the picked invoices must share a
+  // currency. The service would refuse a mix anyway (MIXED_CURRENCIES).
   const currencies = new Set(allocated.map((i) => i.currency));
   const mixed = currencies.size > 1;
   const currency = currencies.size === 1 ? [...currencies][0] : undefined;
-  // A customer's USD debt is also payable in dinars, cash or transfer (Phase 1c);
-  // every other pair stays same-currency on this screen.
-  const eligible = currency
-    ? accounts.filter(
-        (a) => a.currency === currency || (!isPurchase && paymentRatesNeedMethod(currency, a.currency)),
-      )
-    : accounts;
+  // Any account pays: one holding another currency asks for the rate.
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency;
-  const needsMethod =
-    !isPurchase && !!currency && !!accountCurrency && paymentRatesNeedMethod(currency, accountCurrency);
-  // The cash rate for the pair, from the two currencies' rates against base.
-  const cashRate = (() => {
-    if (!currency || !accountCurrency) return null;
-    const from = dailyRates[currency];
-    const to = dailyRates[accountCurrency];
-    if (!from || !to || Number(to) === 0) return null;
-    return String(Number(from) / Number(to));
-  })();
-  const bankBlocked = needsMethod && rateType === "BANK" && !dailyBankRate;
+  const crossing = !!currency && !!accountCurrency && currency !== accountCurrency;
+  const daily = useDailyRate(currency ?? "", accountCurrency ?? "", date);
+  const usedRate = rate || daily?.rate || "";
   // What the total is labelled in: the allocated invoices' currency, or — before
   // anything is allocated — the one currency every open invoice shares. Never a
   // hardcoded LYD: an all-USD vendor read "LYD 0.00" here. Null when mixed.
@@ -188,7 +165,7 @@ export function BulkPaymentForm({
     !anyOver &&
     !mixed &&
     !!accountId &&
-    !bankBlocked &&
+    !(crossing && !usedRate) &&
     !pending &&
     !paperwork.uploading;
 
@@ -213,11 +190,7 @@ export function BulkPaymentForm({
       JSON.stringify({
         customerId: partyId,
         accountId,
-        // Cash or transfer, only where it applies; the server reads the rate.
-        rateType: needsMethod ? rateType : undefined,
-        // The bank rate this screen showed; the server refuses a transfer
-        // (BANK_RATE_CHANGED) if a newer one was entered since.
-        shownRate: needsMethod && rateType === "BANK" ? dailyBankRate : undefined,
+        rate: crossing ? usedRate : undefined,
         date,
         note,
         allocations: allocated.map((i) => ({
@@ -227,7 +200,7 @@ export function BulkPaymentForm({
         })),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- offerDiscount reads only these
-    [partyId, accountId, needsMethod, rateType, dailyBankRate, date, note, allocated, amounts, discounts, canDiscount, isPurchase],
+    [partyId, accountId, crossing, usedRate, date, note, allocated, amounts, discounts, canDiscount, isPurchase],
   );
 
 
@@ -357,36 +330,35 @@ export function BulkPaymentForm({
                 value={accountId}
                 onChange={(e) => {
                   setAccountId(e.target.value);
-                  setRateType(defaultPaymentRateType(accounts.find((a) => a.id === e.target.value)?.type));
+                  setRate("");
                 }}
                 disabled={mixed}
               >
                 <option value="">—</option>
-                {eligible.map((a) => (
+                {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
                     {accountOptionLabel(a)}
                   </option>
                 ))}
               </Select>
               <p className="text-xs text-muted-foreground">
-                {eligible.length === 0 && currency
-                  ? t.noAccount
-                  : isPurchase
-                    ? t.accountHintPurchase
-                    : t.accountHintSale}
+                {isPurchase ? t.accountHintPurchase : t.accountHintSale}
               </p>
             </div>
 
-            {needsMethod && accountCurrency && (
+            {crossing && (
               <div className="sm:col-span-2">
-                <PaymentMethodField
-                  id="bp-method"
-                  value={rateType}
-                  onValueChange={setRateType}
-                  amount={total}
-                  accountCurrency={accountCurrency}
-                  cashRate={cashRate}
-                  bankRate={dailyBankRate}
+                <RateField
+                  id="bp-rate"
+                  name="bp-rate"
+                  from={currency}
+                  to={accountCurrency}
+                  amount={String(total)}
+                  dailyRate={daily?.rate ?? null}
+                  since={daily?.since}
+                  value={usedRate}
+                  onValueChange={setRate}
+                  error={err("rate")}
                 />
               </div>
             )}

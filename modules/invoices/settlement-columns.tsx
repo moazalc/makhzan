@@ -2,11 +2,10 @@ import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { decimalToNumber, formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
-import { cn } from "@/lib/utils";
 import { returnTone } from "./status-tone";
 import type { SettlementRow } from "./settlements";
 import { UndoDiscountButton } from "./components/undo-discount-button";
@@ -49,19 +48,19 @@ function Dash() {
 }
 
 export function settlementColumns({
-  direction,
   currency,
-  baseCurrency,
-  showBase,
-  showRates,
+  mainCurrency,
+  showMain,
+  showMainColumn,
   undoDiscountsOf,
 }: {
-  direction: "SALE" | "PURCHASE";
   /** The currency the page is stating its money in right now. */
   currency: string;
-  baseCurrency: string;
-  showBase: boolean;
-  showRates: boolean;
+  mainCurrency: string;
+  /** The page is stating a document in another currency in the main one. */
+  showMain: boolean;
+  /** The document is in another currency, so each row says its main value too. */
+  showMainColumn: boolean;
   /** The invoice whose late discounts the viewer may undo, if they may. */
   undoDiscountsOf?: string;
 }): Column<SettlementRow>[] {
@@ -152,44 +151,37 @@ export function settlementColumns({
       id: "amount",
       header: { en: cols.en.amount, ar: cols.ar.amount },
       align: "end",
-      // The row's OWN frozen base figure in base view — a payment carries the
-      // rate of the day it moved, so it is never re-converted here.
+      // The row's OWN frozen value in main view — a payment carries the rate of
+      // the day it moved, so it is never re-converted here.
       cell: (row, { locale }) => (
-        <span className={cn("tabular-nums", TONE_CLASS[row.tone])}>
-          {row.sign}
-          {formatMoney(showBase ? row.amountBase : row.amount, currency, locale)}
+        <span className="tabular-nums">
+          <span className={TONE_CLASS[row.tone]}>
+            {row.sign}
+            {formatMoney(showMain ? row.amountUsd : row.amount, currency, locale)}
+          </span>
+          {/* What was really handed over, when that was another currency. */}
+          {row.cashLeg && (
+            <span className="block text-xs text-muted-foreground">
+              {formatMoney(row.cashLeg.amount, row.cashLeg.currency, locale)} ·{" "}
+              {formatNumber(row.cashLeg.rate, locale, { maximumFractionDigits: 6 })}
+            </span>
+          )}
         </span>
       ),
-      exportValue: (row) => Number(showBase ? row.amountBase : row.amount),
+      exportValue: (row) => decimalToNumber(showMain ? row.amountUsd : row.amount),
     },
   ];
 
-  if (showRates) {
+  if (showMainColumn && !showMain) {
     columns.push({
-      id: "exchangeRate",
-      header: { en: cols.en.rate, ar: cols.ar.rate },
+      id: "amountUsd",
+      header: { en: `${cols.en.value} (${mainCurrency})`, ar: `${cols.ar.value} (${mainCurrency})` },
       align: "end",
-      // Six decimals, like the column it comes from.
-      cell: (row, { locale }) =>
-        formatNumber(row.exchangeRate, locale, { maximumFractionDigits: 6 }),
-      exportValue: (row) => Number(row.exchangeRate),
+      cell: (row, { locale }) => (
+        <span className="tabular-nums">{formatMoney(row.amountUsd, mainCurrency, locale)}</span>
+      ),
+      exportValue: (row) => decimalToNumber(row.amountUsd),
     });
-    // Only in document-currency view: in base view the amount column already IS
-    // the stored base figure, and a second column of the same numbers would
-    // invite the reader to look for a difference that cannot exist.
-    if (!showBase) {
-      columns.push({
-        id: "amountBase",
-        header: { en: cols.en.base, ar: cols.ar.base },
-        align: "end",
-        cell: (row, { locale }) => (
-          <span className="tabular-nums">
-            {formatMoney(row.amountBase, baseCurrency, locale)}
-          </span>
-        ),
-        exportValue: (row) => Number(row.amountBase),
-      });
-    }
   }
 
   if (undoDiscountsOf) {

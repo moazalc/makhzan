@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
-import { formatMoney } from "@/lib/format";
+import { MoneyPair } from "@/components/ui/money-pair";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { TransferRow } from "./service";
@@ -11,9 +11,13 @@ const header = (key: keyof typeof en.banking.transfer.columns) => ({
   ar: ar.banking.transfer.columns[key],
 });
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
+
+/** What a leg was worth when it moved, from the ledger row it wrote. */
+const legWorth = (row: TransferRow, type: "TRANSFER_OUT" | "TRANSFER_IN") =>
+  row.transactions.find((t) => t.type === type)?.amountDeltaUsd?.abs() ?? null;
 
 export const transferColumns: Column<TransferRow>[] = [
   {
@@ -43,20 +47,32 @@ export const transferColumns: Column<TransferRow>[] = [
     id: "amount",
     header: header("amount"),
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums text-destructive">
-        −{formatMoney(row.fromAmount, row.fromAccount.currency, locale)}
-      </span>
+    cell: (row, ctx) => (
+      <MoneyPair
+        amount={row.fromAmount}
+        currency={row.fromAccount.currency}
+        main={legWorth(row, "TRANSFER_OUT")}
+        ctx={ctx}
+        lead="own"
+        sign="−"
+        className="text-destructive"
+      />
     ),
   },
   {
     id: "received",
     header: header("received"),
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums text-success">
-        +{formatMoney(row.toAmount, row.toAccount.currency, locale)}
-      </span>
+    cell: (row, ctx) => (
+      <MoneyPair
+        amount={row.toAmount}
+        currency={row.toAccount.currency}
+        main={legWorth(row, "TRANSFER_IN")}
+        ctx={ctx}
+        lead="own"
+        sign="+"
+        className="text-success"
+      />
     ),
   },
   {

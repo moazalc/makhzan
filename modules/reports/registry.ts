@@ -2,6 +2,7 @@ import "server-only";
 import { CATALOGUE, type ReportKey } from "./catalogue";
 import { runSalesMargin, salesMarginFilters } from "@/modules/invoices/reports";
 import { runAging } from "@/modules/invoices/aging-report";
+import { runExchange } from "@/modules/books/exchange-report";
 import { runInventory } from "@/modules/warehouses/reports";
 import type { AnyReport, ReportParams, ReportRunner } from "./types";
 import type { FilterDef } from "@/components/data-table/filter-types";
@@ -30,6 +31,7 @@ import type { FilterDef } from "@/components/data-table/filter-types";
    by construction; each entry's types are checked at its own definition. */
 const RUNNERS: Record<ReportKey, ReportRunner<any, any>> = {
   "sales-margin": runSalesMargin,
+  "exchange-gain-loss": runExchange,
   "receivables-aging": runAging,
   "inventory-valuation": runInventory,
 };

@@ -3,8 +3,8 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { useDict } from "@/components/providers/i18n-provider";
-import { CURRENCIES } from "@/lib/currencies";
+import { useDict, useMainCurrency } from "@/components/providers/i18n-provider";
+import { CurrencyField } from "@/components/ui/currency-select";
 import { toast } from "@/components/ui/toast";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import {
@@ -19,7 +19,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
+import type { Currency } from "@/lib/generated/prisma/enums";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DeferredAttachmentField,
@@ -273,6 +275,12 @@ function PartyCashForm({
   const today = new Date().toISOString().slice(0, 10);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const [amount, setAmount] = useState("");
+  const [date, setDate] = useState("");
+  const main = useMainCurrency();
+  const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? main;
+  // The currency of the debt being settled. Unpicked, the server answers with
+  // the one this party actually owes in, the main currency first.
+  const [picked, setPicked] = useState("");
   const [fetched, setFetched] = useState<{ key: string; data: Settleable } | null>(null);
   const [state, formAction, pending] = useActionState<ManualFormState, FormData>(
     postManualTransactionAction,
@@ -292,19 +300,26 @@ function PartyCashForm({
   // amount is typed. Cached WITH the inputs it was fetched for, so a stale
   // answer is discarded by comparison rather than by clearing state in an
   // effect.
-  const key = accountId ? `${accountId}|${partyId}|${kind}` : null;
+  const asked = picked === main || picked === accountCurrency ? picked : "";
+  const key = accountId ? `${accountId}|${partyId}|${kind}|${asked}` : null;
   useEffect(() => {
     if (!key || !accountId) return;
     let stale = false;
-    void getSettleableAction({ accountId, counterpartyId: partyId, kind }).then((data) => {
+    void getSettleableAction({
+      accountId,
+      counterpartyId: partyId,
+      kind,
+      ...(asked && { currency: asked as Currency }),
+    }).then((data) => {
       if (!stale) setFetched({ key, data });
     });
     return () => {
       stale = true;
     };
-  }, [key, accountId, partyId, kind]);
+  }, [key, accountId, partyId, kind, asked]);
 
   const settleable = fetched && fetched.key === key ? fetched.data : null;
+  const debtCurrency = asked || settleable?.currency || accountCurrency;
 
   // Whether the typed amount goes past what can be settled by hand. The excess
   // is kept as credit on the party's account — allowed, but only once
@@ -330,7 +345,7 @@ function PartyCashForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="pl-amount">{t.amount}</Label>
+          <Label htmlFor="pl-amount">{`${t.amount} (${debtCurrency})`}</Label>
           <Input
             id="pl-amount"
             name="amount"
@@ -347,7 +362,7 @@ function PartyCashForm({
           <Label htmlFor="pl-date">{t.date}</Label>
           {/* A receipt records money that ALREADY arrived, so the picker never
               offers a future date. The service refuses one too. */}
-          <Input id="pl-date" name="date" type="date" max={today} />
+          <Input id="pl-date" name="date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
           {err("date") && <p className="text-sm text-destructive">{err("date")}</p>}
         </div>
       </div>
@@ -371,6 +386,25 @@ function PartyCashForm({
         {err("accountId") && <p className="text-sm text-destructive">{err("accountId")}</p>}
         {settleable && <SettleableHint data={settleable} />}
       </div>
+
+      {accountCurrency !== main && (
+        <div className="space-y-2">
+          <Label htmlFor="pl-debt">{t.debtCurrency}</Label>
+          <Select id="pl-debt" value={debtCurrency} onChange={(e) => setPicked(e.target.value)}>
+            <option value={main}>{main}</option>
+            <option value={accountCurrency}>{accountCurrency}</option>
+          </Select>
+        </div>
+      )}
+      <input type="hidden" name="debtCurrency" value={debtCurrency} />
+      <DealRateField
+        id="pl-rate"
+        currency={debtCurrency}
+        accountCurrency={accountCurrency}
+        amount={amount}
+        date={date}
+        error={err("rate")}
+      />
 
       {/* Shown only when the amount would leave the party in credit. The
           acknowledgement is deliberate: nobody should discover a credit position
@@ -536,7 +570,14 @@ function PartyAdjustmentForm({ partyId, onDone }: { partyId: string; onDone: () 
       <AmountAndDate prefix="pa" max={today} err={err} t={t} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <CurrencyField prefix="pa" err={err} t={t} />
+        <CurrencyField
+          id="pa-currency"
+          name="currency"
+          label={t.currency}
+          error={err("currency")}
+          defaultValue={useMainCurrency()}
+          short
+        />
         <div className="space-y-2">
           {/* ONE question, not two. A party has two balances and this moves one
               of them either way — four outcomes, which used to be a direction
@@ -618,30 +659,6 @@ function AmountAndDate({
   );
 }
 
-function CurrencyField({
-  prefix,
-  err,
-  t,
-}: {
-  prefix: string;
-  err: (field: string) => string | undefined;
-  t: T;
-}) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={`${prefix}-currency`}>{t.currency}</Label>
-      <Select id={`${prefix}-currency`} name="currency" defaultValue="LYD">
-        {CURRENCIES.map((c) => (
-          <option key={c.code} value={c.code}>
-            {c.code}
-          </option>
-        ))}
-      </Select>
-      {err("currency") && <p className="text-sm text-destructive">{err("currency")}</p>}
-    </div>
-  );
-}
-
 /**
  * Opening balances keep a direction picker of their own: an opening states a
  * position that exists BEFORE anything in this system, so which side it sits on
@@ -658,7 +675,14 @@ function CurrencyAndDirection({
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <CurrencyField prefix={prefix} err={err} t={t} />
+      <CurrencyField
+        id={`${prefix}-currency`}
+        name="currency"
+        label={t.currency}
+        error={err("currency")}
+        defaultValue={useMainCurrency()}
+        short
+      />
       <div className="space-y-2">
         {/* An obligation is a POSITION: the amount is a magnitude and this is
             which way it is owed. Never a sign on the amount. */}

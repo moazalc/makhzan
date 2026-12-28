@@ -11,6 +11,7 @@ import {
   orderLineTotals,
   sortOrderLines,
 } from "../line-list";
+import type { MoneyView } from "../money-view";
 import type { OrderDetail } from "../service";
 
 type Line = OrderDetail["lines"][number];
@@ -25,11 +26,13 @@ const LINE_PAGE_SIZES = [10, 20, 50] as const;
 export function OrderLinesTable({
   order,
   columns,
+  view,
   raw,
   locale,
 }: {
   order: OrderDetail;
   columns: Column<Line>[];
+  view: Pick<MoneyView, "currency" | "m">;
   raw: Record<string, string | string[] | undefined>;
   locale: Locale;
 }) {
@@ -71,7 +74,7 @@ export function OrderLinesTable({
             {formatNumber(totals.qty.toString(), locale, { maximumFractionDigits: 3 })}
           </span>
         ),
-        total: <span className="tabular-nums">{formatMoney(totals.total, order.currency, locale)}</span>,
+        total: <span className="tabular-nums">{formatMoney(view.m(totals.total), view.currency, locale)}</span>,
       }}
     />
   );

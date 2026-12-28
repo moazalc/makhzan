@@ -56,6 +56,9 @@ export const orderInputSchema = z.object({
   // prefills anyway. Present means the deal was struck at a negotiated rate,
   // which is the normal case for an import business.
   exchangeRate: text.optional(),
+  // The same rate said the way the screens say it: "1 main = N of the document's
+  // currency". Wins over `exchangeRate`; ignored on a main-currency document.
+  perMain: text.optional(),
   date: text.optional(),
   note: text.optional(),
   // Whole-document discount, applied on top of each line's own discount.
@@ -79,15 +82,10 @@ export const counterSaleSchema = z.object({
   warehouseId: z.string().min(1, { message: "REQUIRED" }),
   // The drawer the cash goes into.
   accountId: z.string().min(1, { message: "REQUIRED" }),
-  currency,
-  // How the customer pays (Phase 1c, Decision 7): CASH prices the USD-listed
-  // parts at the cash rate, BANK (a transfer, مصرف) at today's bank rate. No
-  // default — the two give different dinar prices, so the counter must say.
-  rateType: z.enum(["CASH", "BANK"], { message: "REQUIRED" }),
-  // The bank rate the screen priced the parts at. On a transfer the server
-  // refuses with BANK_RATE_CHANGED if it would use another one.
-  shownRate: text.optional(),
-  exchangeRate: text.optional(),
+  // "1 of the main currency = this much of the drawer's", when they differ.
+  rate: text.optional(),
+  // The cash really taken, when the clerk rounded it. In the drawer's currency.
+  collected: text.optional(),
   date: text.optional(),
   note: text.optional(),
   discountPct: pct,
@@ -187,17 +185,19 @@ export const returnInputSchema = creditNoteInputSchema.extend({
   date: text.optional(),
   refundAccountId: text.optional(),
   refundAmount: text.optional(),
+  refundRate: text.optional(),
   externalRef: text.optional(),
 });
 export type ReturnInput = z.infer<typeof returnInputSchema>;
 
 // A cash refund against a validated SALE credit note. `amount` is in the credit
-// note's currency; the service caps it at the customer credit still owed and
-// rejects an account in a different currency.
+// note's currency; the service caps it at the customer credit still owed.
+// `rate` is needed when the account holds another currency.
 export const refundInputSchema = z.object({
   creditNoteId: z.string().min(1, { message: "REQUIRED" }),
   accountId: z.string().min(1, { message: "REQUIRED" }),
   amount: positive,
+  rate: text.optional(),
   date: text.optional(),
   note: text.optional(),
   externalRef: text.optional(),
@@ -206,19 +206,9 @@ export type RefundInput = z.infer<typeof refundInputSchema>;
 
 // --- Landed costs (تكاليف الاستيراد) -----------------------------------------
 
-// A strictly-positive rate. Defaults to "1" so a cost row quoted in the base
-// currency needs no rate at all; `resolveRate` in lib/fx.ts still rejects a
-// mismatched pair that arrives with 1, since converting at 1 would be a silent
-// lie — a $1,000 freight bill recorded as 1,000 dinars.
-const rate = z
-  .string()
-  .trim()
-  .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
-  .refine((v) => Number(v) > 0, { message: "MUST_BE_POSITIVE" })
-  .default("1");
-
 // One cost on the shipment. `amount` is what was quoted, in `currency`;
-// `exchangeRate` converts it into BASE currency (Phase 3.5). Zero is allowed — a
+// `perUsd` is the rate people type: how many of `currency` one dollar buys. It is
+// ignored on a dollar row and required on any other. Zero amounts are allowed — a
 // cost line placeheld at 0 until the bill lands is legitimate, and it simply
 // contributes nothing to the multiplier.
 const landedCostLineSchema = z.object({
@@ -226,7 +216,7 @@ const landedCostLineSchema = z.object({
   categoryId: z.string().min(1, { message: "REQUIRED" }),
   amount: money,
   currency,
-  exchangeRate: rate,
+  perUsd: text.optional(),
 });
 
 export const landedCostInputSchema = z.object({
@@ -243,15 +233,15 @@ export type LandedCostInput = z.infer<typeof landedCostInputSchema>;
 // dollars from the dollar account, the customs in dinars from the dinar account,
 // the agent's fee onto the vendor's آجل because they fronted it.
 //
-// `amount` is in that LINE's own currency. There is deliberately NO rate: the
-// line's frozen rate is the only one that may be used, so a payer cannot restate
-// a cost that has already gone into stock.
+// `amount` is in that LINE's own currency; `rate` is this payment's one rate
+// (lib/deal-rate.ts). It never touches the cost that already went into stock.
 export const landedCostSettlementSchema = z.object({
   landedCostLineId: z.string().min(1, { message: "REQUIRED" }),
   amount: positive,
   // CASH needs an account; VENDOR posts to the invoice vendor's آجل instead.
   method: z.enum(["CASH", "VENDOR"]),
   accountId: text.optional(),
+  rate: text.optional(),
 });
 export type LandedCostSettlementInput = z.infer<typeof landedCostSettlementSchema>;
 
@@ -288,13 +278,6 @@ export const paymentInputSchema = z.object({
   // Required by the service only when the two differ (Phase 3.5 §3.5.7 — a USD
   // invoice became payable from an LYD account here).
   rate: text.optional(),
-  // How a USD debt paid in dinars was paid (Phase 1c): CASH or BANK (a
-  // transfer). When it applies the server reads that type's rate from the
-  // table and ignores `rate`; elsewhere it is ignored.
-  rateType: z.enum(["CASH", "BANK"]).optional(),
-  // The bank rate the screen showed. On a transfer the server refuses with
-  // BANK_RATE_CHANGED if it would use another one.
-  shownRate: text.optional(),
   date: text.optional(),
   note: text.optional(),
   /** The bank's reference (or SWIFT) for this movement — what we RECORD, not issue. */

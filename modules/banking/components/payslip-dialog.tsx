@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DealRateField } from "@/components/ui/deal-rate-field";
 import { Select } from "@/components/ui/select";
 import { createPayslipAction, type DialogFormState } from "../actions";
 
@@ -37,6 +38,9 @@ export function PayslipDialog({
     createPayslipAction,
     {},
   );
+  const [employee, setEmployee] = useState(employeeId ?? "");
+  const [gross, setGross] = useState("");
+  const currency = employees.find((e) => e.id === employee)?.currency ?? "";
   const handled = useRef(false);
 
   useEffect(() => {
@@ -76,7 +80,7 @@ export function PayslipDialog({
           ) : (
             <div className="space-y-2">
               <Label htmlFor="ps-employee">{t.employee}</Label>
-              <Select id="ps-employee" name="employeeId" defaultValue="">
+              <Select id="ps-employee" name="employeeId" value={employee} onChange={(e) => setEmployee(e.target.value)}>
                 <option value="" disabled>
                   —
                 </option>
@@ -107,10 +111,20 @@ export function PayslipDialog({
                 className="text-end tabular-nums"
                 autoComplete="off"
                 placeholder="—"
+                value={gross}
+                onChange={(e) => setGross(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">{t.grossHint}</p>
             </div>
           </div>
+
+          <DealRateField
+            id="ps-rate"
+            currency={currency}
+            accountCurrency={currency}
+            amount={gross}
+            error={err("rate")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="ps-note">{t.note}</Label>

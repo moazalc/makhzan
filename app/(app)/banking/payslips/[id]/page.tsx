@@ -1,11 +1,12 @@
+import { worthAtDocument, worthInMain } from "@/lib/main-money";
+import { getCellContext } from "@/components/data-table/context";
+import { MoneyPair } from "@/components/ui/money-pair";
 import Link from "next/link";
 import { Printer } from "lucide-react";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney } from "@/lib/format";
 import { getPayslipById, getAdvanceTotal, getAccountOptions } from "@/modules/banking/queries";
 import { salaryPaymentColumns } from "@/modules/banking/salary-payment-columns";
 import { PaySalaryDialog } from "@/modules/banking/components/pay-salary-dialog";
@@ -38,7 +39,8 @@ export default async function PayslipDetailPage({
   const user = await getCurrentUser();
   const canManage = can(user, "salaries:manage");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const dict = await getDictionary(locale);
   const t = dict.banking.payslip;
   const b = t.breakdown;
@@ -51,10 +53,14 @@ export default async function PayslipDetailPage({
   const totalAdvances = await getAdvanceTotal(payslip.employeeId);
   const advanceRepaid = totalAdvances.minus(outstanding);
 
-  const accounts = canManage
-    ? (await getAccountOptions()).filter((a) => a.currency === currency)
-    : [];
-  const money = (v: typeof paid) => formatMoney(v, currency, locale);
+  const accounts = canManage ? await getAccountOptions() : [];
+  // The slip at its own frozen rates; the advance, still owed, at today's.
+  const money = (v: typeof paid) => (
+    <MoneyPair amount={v} currency={currency} main={worthAtDocument(v, payslip)} ctx={ctx} />
+  );
+  const advance = (v: typeof paid) => (
+    <MoneyPair amount={v} currency={currency} main={worthInMain(v, ctx.perMain[currency])} ctx={ctx} />
+  );
 
   return (
     <Page>
@@ -83,6 +89,7 @@ export default async function PayslipDetailPage({
             </Link>
             {canManage && payslip.status !== "PAID" && (
               <PaySalaryDialog
+                currency={currency}
                 payslipId={payslip.id}
                 remaining={remaining.toString()}
                 advanceOutstanding={outstanding.toString()}
@@ -109,13 +116,13 @@ export default async function PayslipDetailPage({
       <SectionCard title={b.advanceOutstanding}>
         <DetailGrid columns={3}>
           <DetailRow label={b.totalAdvances}>
-            <span className="tabular-nums">{money(totalAdvances)}</span>
+            <span className="tabular-nums">{advance(totalAdvances)}</span>
           </DetailRow>
           <DetailRow label={b.advanceRepaid}>
-            <span className="tabular-nums">{money(advanceRepaid)}</span>
+            <span className="tabular-nums">{advance(advanceRepaid)}</span>
           </DetailRow>
           <DetailRow label={b.advanceOutstanding}>
-            <span className="font-semibold tabular-nums">{money(outstanding)}</span>
+            <span className="font-semibold tabular-nums">{advance(outstanding)}</span>
           </DetailRow>
         </DetailGrid>
       </SectionCard>

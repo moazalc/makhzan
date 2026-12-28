@@ -1,3 +1,4 @@
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { Prisma } from "@/lib/generated/prisma/client";
 
 // ---------------------------------------------------------------------------
@@ -41,8 +42,8 @@ export const PRICE_ROUNDING_DP = 0;
 /** Dollars are priced to the cent: $1.20 at 30% is $1.56, not $2. */
 export const USD_PRICE_ROUNDING_DP = 2;
 
-export function roundPrice(value: Prisma.Decimal, currency = "LYD"): Prisma.Decimal {
-  const dp = currency === "USD" ? USD_PRICE_ROUNDING_DP : PRICE_ROUNDING_DP;
+export function roundPrice(value: Prisma.Decimal, currency: string): Prisma.Decimal {
+  const dp = currency === MEASURE_CURRENCY ? USD_PRICE_ROUNDING_DP : PRICE_ROUNDING_DP;
   return value.toDecimalPlaces(dp, Prisma.Decimal.ROUND_HALF_UP);
 }
 
@@ -63,7 +64,7 @@ export function isRepriceable(input: { costPriceUsd: Prisma.Decimal | null }): b
 export function priceFromMargin(
   cost: Prisma.Decimal,
   marginPct: Prisma.Decimal,
-  currency = "LYD",
+  currency: string,
 ): Prisma.Decimal {
   return roundPrice(cost.times(dec(100).plus(marginPct)).dividedBy(100), currency);
 }
@@ -116,7 +117,7 @@ export type SuggestedPrices = { sellPrice: Prisma.Decimal; retailPrice: Prisma.D
 export function suggestPrices(
   cost: Prisma.Decimal,
   policy: MarginPolicy,
-  currency = "LYD",
+  currency: string,
 ): SuggestedPrices {
   return {
     sellPrice: priceFromMargin(cost, policy.bulkMarginPct, currency),
@@ -148,7 +149,7 @@ export function reconcileMargin(
   cost: Prisma.Decimal | null,
   price: Prisma.Decimal | null,
   submittedMargin: Prisma.Decimal | null,
-  currency = "LYD",
+  currency: string,
 ): Prisma.Decimal | null {
   if (cost == null || cost.lessThanOrEqualTo(0) || price == null) {
     return submittedMargin;

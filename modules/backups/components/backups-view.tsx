@@ -1,5 +1,5 @@
 import { Check, Download, Minus } from "lucide-react";
-import type { CellContext } from "@/components/data-table/types";
+import type { DateContext } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
 import { Banner, type BannerTone } from "@/components/ui/banner";
 import { buttonVariants } from "@/components/ui/button";
@@ -30,7 +30,7 @@ export function HealthBanner({
 }: {
   overview: BackupsOverview;
   t: T;
-  ctx: CellContext;
+  ctx: DateContext;
 }) {
   const newest = overview.entries[0];
   const when = newest
@@ -57,7 +57,7 @@ function Item({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-export function LastRunCard({ lastRun, t, ctx }: { lastRun: LastRun; t: T; ctx: CellContext }) {
+export function LastRunCard({ lastRun, t, ctx }: { lastRun: LastRun; t: T; ctx: DateContext }) {
   return (
     <Card>
       <CardHeader>
@@ -95,7 +95,7 @@ export function BackupsTable({
   entries: BackupEntry[];
   canDownload: boolean;
   t: T;
-  ctx: CellContext;
+  ctx: DateContext;
 }) {
   if (entries.length === 0) return null;
 

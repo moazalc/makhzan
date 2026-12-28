@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, type Currency, type RateType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { landedRateUsd } from "@/lib/cost-usd";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
@@ -198,15 +199,19 @@ async function invoiceListTotals(where: Prisma.InvoiceWhereInput) {
       currency: true,
       status: true,
       total: true,
+      totalUsd: true,
       paidAmount: true,
       lateDiscount: true,
       creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
   });
-  const byCurrency = new Map<Currency, { total: Prisma.Decimal; remaining: Prisma.Decimal }>();
+  // `totalMain` null: an invoice has no main value on file, so there is no honest total.
+  type Sums = { total: Prisma.Decimal; totalMain: Prisma.Decimal | null; remaining: Prisma.Decimal };
+  const byCurrency = new Map<Currency, Sums>();
   for (const row of rows) {
-    const sums = byCurrency.get(row.currency) ?? { total: ZERO, remaining: ZERO };
+    const sums = byCurrency.get(row.currency) ?? { total: ZERO, totalMain: ZERO, remaining: ZERO };
     sums.total = sums.total.plus(row.total);
+    sums.totalMain = row.totalUsd && sums.totalMain ? sums.totalMain.plus(row.totalUsd) : null;
     if (row.status !== "DRAFT") sums.remaining = sums.remaining.plus(invoiceRemaining(row));
     byCurrency.set(row.currency, sums);
   }
@@ -285,10 +290,11 @@ const productInvoiceLineInclude = {
       date: true,
       currency: true,
       exchangeRate: true,
+      usdRate: true,
       total: true,
-      totalBase: true,
+      totalUsd: true,
       // The landed-cost multiplier's denominator — see landedRatesFor below.
-      subtotalBase: true,
+      subtotalUsd: true,
       customer: { select: { id: true, name: true } },
     },
   },
@@ -398,6 +404,8 @@ export async function getLastProductPurchase(productId: string) {
           number: true,
           date: true,
           currency: true,
+          exchangeRate: true,
+          usdRate: true,
           customer: { select: { id: true, name: true } },
         },
       },
@@ -414,6 +422,8 @@ export async function getLastProductPurchase(productId: string) {
     ref: line.invoice.number ?? line.invoice.ref,
     date: line.invoice.date,
     currency: line.invoice.currency,
+    exchangeRate: line.invoice.exchangeRate,
+    usdRate: line.invoice.usdRate,
     unitPrice: unitNet.toDecimalPlaces(2).toString(),
     quantity: line.quantity.toString(),
     vendor: line.invoice.customer,
@@ -425,32 +435,33 @@ export type LastProductPurchase = Awaited<ReturnType<typeof getLastProductPurcha
 /**
  * The landed-cost multiplier for a PAGE of invoices, in one query.
  *
- * Same arithmetic as `landedRateOf` — (net + landed) / net, base on base, so
- * the result is dimensionless and can multiply a cost in any currency — but
+ * Same arithmetic as the receipt's (`landedRateUsd`) — (net + landed) / net, in
+ * dollars, so the result is dimensionless and can multiply a cost in any currency — but
  * batched, because a product's history is a page of documents rather than one.
  * An invoice with no costs entered (and every SALE invoice, which cannot carry
  * them) is simply absent from the map, and the caller reads that as 1: no
  * uplift, and the plain and landed columns agree.
  */
 export async function landedRatesFor(
-  invoices: { id: string; subtotalBase: Prisma.Decimal }[],
+  invoices: { id: string; subtotalUsd: Prisma.Decimal | null }[],
 ): Promise<Map<string, Prisma.Decimal>> {
   const ids = [...new Set(invoices.map((i) => i.id))];
   if (!ids.length) return new Map();
 
-  const sums = await prisma.landedCost.groupBy({
-    by: ["invoiceId"],
+  const docs = await prisma.landedCost.findMany({
     where: { invoiceId: { in: ids } },
-    _sum: { total: true },
+    select: { invoiceId: true, lines: { select: { amountUsd: true } } },
   });
+  const linesOf = new Map<string, (Prisma.Decimal | null)[]>();
+  for (const doc of docs) {
+    linesOf.set(doc.invoiceId, [...(linesOf.get(doc.invoiceId) ?? []), ...doc.lines.map((l) => l.amountUsd)]);
+  }
 
-  const netOf = new Map(invoices.map((i) => [i.id, i.subtotalBase]));
+  const netOf = new Map(invoices.map((i) => [i.id, i.subtotalUsd]));
   const rates = new Map<string, Prisma.Decimal>();
-  for (const row of sums) {
-    const net = netOf.get(row.invoiceId) ?? ZERO;
-    const landed = row._sum.total ?? ZERO;
-    if (net.lessThanOrEqualTo(0) || landed.lessThanOrEqualTo(0)) continue;
-    rates.set(row.invoiceId, net.plus(landed).dividedBy(net).toDecimalPlaces(6));
+  for (const [invoiceId, lines] of linesOf) {
+    const rate = landedRateUsd(netOf.get(invoiceId) ?? null, lines);
+    if (rate && !rate.equals(1)) rates.set(invoiceId, rate);
   }
   return rates;
 }
@@ -505,10 +516,12 @@ export async function getInvoiceForPrint(id: string) {
       include: {
         lines: true,
         delivery: { select: { ref: true, deliveredAt: true } },
+        // Cash rounded at the counter, named as such on the receipt.
+        discounts: { where: { rounding: true, cancelledAt: null }, select: { amount: true } },
         // The rate each dinar payment was computed at (Decision 11).
         allocations: {
           select: {
-            amount: true,
+            amountBase: true,
             exchangeRate: true,
             rateType: true,
             cashTxn: { select: { exchangeRate: true, account: { select: { currency: true } } } },
@@ -540,10 +553,11 @@ export async function getInvoiceForPrint(id: string) {
     invoice.lines.map((l) => l.productId).filter((v): v is string => Boolean(v)),
     [],
   );
-  const { allocations, ...rest } = invoice;
+  const { allocations, discounts, ...rest } = invoice;
   return {
     invoice: {
       ...rest,
+      rounding: discounts.reduce((sum, d) => sum.plus(d.amount), new Prisma.Decimal(0)),
       dinarPayments: dinarPayments(invoice.currency, await getBaseCurrency(), allocations),
       lines: invoice.lines.map((l) => {
         const product = l.productId ? labels.product.get(l.productId) : undefined;
@@ -577,7 +591,7 @@ export function dinarPayments(
   invoiceCurrency: Currency,
   baseCurrency: Currency,
   allocations: {
-    amount: Prisma.Decimal;
+    amountBase: Prisma.Decimal;
     exchangeRate: Prisma.Decimal;
     rateType: RateType | null;
     cashTxn: { exchangeRate: Prisma.Decimal; account: { currency: Currency } } | null;
@@ -589,7 +603,7 @@ export function dinarPayments(
     if (!a.cashTxn || a.cashTxn.account.currency !== baseCurrency) continue;
     const rate = a.exchangeRate.dividedBy(a.cashTxn.exchangeRate);
     out.push({
-      amount: a.amount.times(rate).toFixed(2),
+      amount: a.amountBase.dividedBy(a.cashTxn.exchangeRate).toFixed(2),
       currency: a.cashTxn.account.currency,
       rateType: a.rateType,
       rate: rate.toString(),

@@ -72,14 +72,13 @@ async function setup() {
         categoryId: category.id,
         amount: "200",
         currency: "USD",
-        exchangeRate: "9",
       },
       {
         label: "Customs",
         categoryId: category.id,
         amount: "1500",
         currency: "LYD",
-        exchangeRate: "1",
+        perUsd: "9",
       },
     ],
   });
@@ -151,11 +150,8 @@ describe("landed cost — per-cost settlement", () => {
     expect(doc.status).toBe("PARTIAL"); // customs still owed
   });
 
-  it("pays the same freight bill from the dinar account at the line's FROZEN rate", async () => {
+  it("pays the same freight bill from the dinar account at the rate typed, and leaves the cost alone", async () => {
     const s = await setup();
-
-    // The day's rate is irrelevant, and deliberately so: moving it must not
-    // change what settling this cost takes out of the till.
     await prisma.exchangeRate.create({
       data: { currency: "USD", effectiveFrom: on("2026-01-01"), rateToBase: dec("12") },
     });
@@ -163,12 +159,13 @@ describe("landed cost — per-cost settlement", () => {
     await payLandedCost({
       landedCostId: s.docId,
       settlements: [
-        { landedCostLineId: s.freight.id, amount: "200", method: "CASH", accountId: s.lydAcctId },
+        { landedCostLineId: s.freight.id, amount: "200", method: "CASH", accountId: s.lydAcctId, rate: "12.5" },
       ],
     });
 
-    // 200 × 9 = 1,800 — the rate the cost went into stock at, NOT 200 × 12.
-    expect((await balanceOf(s.lydAcctId)).equals(dec(98200))).toBe(true);
+    // 200 × 12.5 left the till; the document still counts the cost at the 9 it
+    // went into stock at.
+    expect((await balanceOf(s.lydAcctId)).equals(dec(97500))).toBe(true);
     expect((await docOf(s.docId)).paidAmount.equals(dec(1800))).toBe(true);
 
     const payment = await prisma.landedCostPayment.findFirstOrThrow({
@@ -177,6 +174,10 @@ describe("landed cost — per-cost settlement", () => {
     expect(payment.exchangeRate.equals(dec(9))).toBe(true);
     expect(payment.lineAmount.equals(dec(200))).toBe(true);
     expect(payment.lineCurrency).toBe("USD");
+    // Two hundred dollars were owed and two hundred were paid.
+    const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: payment.cashTxnId! } });
+    expect(payment.amountUsd!.toFixed(2)).toBe("200.00");
+    expect(cash.amountDeltaUsd!.toFixed(2)).toBe("-200.00");
   });
 
   it("settles every cost its own way in one submission, and closes the document", async () => {
@@ -286,26 +287,29 @@ describe("landed cost — per-cost settlement", () => {
     expect((await docOf(s.docId)).paidAmount.equals(dec(0))).toBe(true);
   });
 
-  it("refuses an account whose currency the line's rate cannot reach", async () => {
+  it("pays from an account in a third currency, but not without a rate", async () => {
     const s = await setup();
+    await prisma.exchangeRate.create({
+      data: { currency: "AED", effectiveFrom: on("2026-01-01"), rateToBase: dec("2.5") },
+    });
     const aed = await createAccount({
       name: "AED",
       type: "CURRENT",
       currency: "AED",
       isDefault: false,
+      openingBalance: "1000",
     });
-
-    // The USD freight line carries USD→LYD and nothing else. Paying it out of a
-    // dirham account would need a rate nobody has agreed, so it's refused rather
-    // than invented.
-    await expect(
+    const pay = (rate?: string) =>
       payLandedCost({
         landedCostId: s.docId,
         settlements: [
-          { landedCostLineId: s.freight.id, amount: "200", method: "CASH", accountId: aed.id },
+          { landedCostLineId: s.freight.id, amount: "200", method: "CASH", accountId: aed.id, rate },
         ],
-      }),
-    ).rejects.toThrow("CURRENCY_MISMATCH");
+      });
+
+    await expect(pay()).rejects.toThrow("RATE_REQUIRED");
+    await pay("3.67");
+    expect((await balanceOf(aed.id)).equals(dec(266))).toBe(true);
   });
 
   it("locks the document against edits once anything has been paid", async () => {
@@ -329,7 +333,6 @@ describe("landed cost — per-cost settlement", () => {
             categoryId: s.categoryId,
             amount: "999",
             currency: "USD",
-            exchangeRate: "9",
           },
         ],
       }),

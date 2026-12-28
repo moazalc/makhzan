@@ -73,8 +73,8 @@ async function renderForm() {
   const dict = await getDictionary("en");
   await act(async () => {
     root.render(
-      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian" }}>
-        <TransferForm accounts={ACCOUNTS} dailyRates={{}} />
+      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian", mainCurrency: "USD" }}>
+        <TransferForm accounts={ACCOUNTS} />
       </I18nProvider>,
     );
   });

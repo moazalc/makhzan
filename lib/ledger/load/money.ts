@@ -1,9 +1,10 @@
-import { Prisma, type CreditEntry } from "@/lib/generated/prisma/client";
+import { Prisma, type CreditEntry, type Currency } from "@/lib/generated/prisma/client";
 import { periodOf } from "../post";
 import { payExpense, recordExpense } from "../rules/expenses";
 import { giveAdvance, issuePayslip, paySalary, repayAdvance } from "../rules/payroll";
 import { giveLoan, repayLoan } from "../rules/loans";
 import { bankTransfer, manualCash } from "../rules/cash";
+import { currencyPerUsd } from "../rules/lines";
 import { partyEntry, partySettlement } from "../rules/parties";
 import { oldExpenseCredit, oldSalaryCash } from "../rules/old";
 import type { PartyMove } from "../rules/party";
@@ -92,6 +93,25 @@ const loadPayslip: Loader = async (tx, id, ctx) => {
   };
 };
 
+/**
+ * The cash row a payroll document posted, when it left (or reached) an account
+ * in another currency. Null in the ordinary case: the document says it all.
+ */
+async function crossedCash(tx: Tx, sourceType: string, sourceId: string, currency: Currency) {
+  const t = await tx.accountTransaction.findFirst({
+    where: { sourceType, sourceId, account: { currency: { not: currency } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    include: { account: { select: { currency: true } } },
+  });
+  if (!t) return null;
+  return {
+    amount: t.amountDelta.abs(),
+    currency: t.account.currency,
+    rate: currencyPerUsd(t.account.currency, t.exchangeRate, t.usdRate),
+    usd: t.amountDeltaUsd,
+  };
+}
+
 const loadSalaryPayment: Loader = async (tx, id, ctx) => {
   const fills: Fill[] = [];
   const s = await tx.salaryPayment.findUniqueOrThrow({ where: { id }, include: { payslip: true } });
@@ -110,6 +130,7 @@ const loadSalaryPayment: Loader = async (tx, id, ctx) => {
       payslip: { currency: p.currency, exchangeRate: p.exchangeRate, usdRate: pm.usdRate, gross: p.grossSalary, grossUsd: pm.usd },
       settledBefore: earlier.reduce((sum, r) => sum.plus(r.amount).plus(r.advanceDeduction), ZERO),
       amount: s.amount, amountUsd: sm.usd, bankAccountId: s.accountId, advanceDeduction: s.advanceDeduction,
+      cash: await crossedCash(tx, "SALARY", s.id, s.currency),
     }),
   };
 };
@@ -125,6 +146,7 @@ function advanceLoader(table: "salaryAdvance" | "advanceRepayment", kind: string
     const facts = {
       id: a.id, date: a.date, employeeId: a.employeeId, bankAccountId: a.accountId, amount: a.amount,
       amountUsd: m.usd, currency: a.currency, exchangeRate: a.exchangeRate, usdRate: m.usdRate,
+      cash: await crossedCash(tx, given ? "ADVANCE" : "ADVANCE_REPAYMENT", a.id, a.currency),
     };
     return { fills, entry: given ? giveAdvance(facts) : repayAdvance(facts) };
   };
@@ -161,7 +183,7 @@ const loadLoanRepayment: Loader = async (tx, id, ctx) => {
   if (e.cashTxnId) {
     const t = await tx.accountTransaction.findUniqueOrThrow({ where: { id: e.cashTxnId }, include: { account: { select: { currency: true } } } });
     const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate, base: t.amountDeltaBase, usd: t.amountDeltaUsd }, ctx, fills, "AccountTransaction", t.id);
-    cash = { bankAccountId: t.accountId, usd: cm.usd, exchangeRate: t.exchangeRate, usdRate: cm.usdRate };
+    cash = { bankAccountId: t.accountId, currency: t.account.currency, amount: t.amountDelta.abs(), usd: cm.usd, exchangeRate: t.exchangeRate, usdRate: cm.usdRate };
   }
   return {
     fills,
@@ -207,12 +229,18 @@ const loadManualCash: Loader = async (tx, id, ctx) => {
   // A reversal is valued at the reversed row's rates, so the pair cancels in USD.
   const rates = t.reversalOf ?? t;
   const m = await measured({ currency: t.account.currency, exchangeRate: rates.exchangeRate, usdRate: rates.usdRate }, ctx, fills, "AccountTransaction", t.reversalOf?.id ?? id);
+  // A receipt may settle a debt in another currency than the money itself.
+  const other = t.creditSettlements.find((e) => e.currency !== t.account.currency);
+  const debt =
+    other && t.settledAmount
+      ? { amount: t.settledAmount, currency: other.currency, rate: currencyPerUsd(other.currency, other.exchangeRate, other.usdRate) }
+      : null;
   return {
     fills,
     entry: manualCash({
       cashTxnId: t.id, date: t.valueDate, type, bankAccountId: t.accountId, currency: t.account.currency,
       amountDelta: t.amountDelta, exchangeRate: rates.exchangeRate, usdRate: m.usdRate,
-      credits: t.creditSettlements.map(moveOf),
+      credits: t.creditSettlements.map(moveOf), debt,
     }),
   };
 };

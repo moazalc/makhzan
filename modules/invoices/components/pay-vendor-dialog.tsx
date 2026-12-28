@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { AmountField } from "@/components/ui/amount-field";
 import { defaultPaymentAccountId } from "../payment-defaults";
+import { useDailyRate } from "@/components/providers/rates-provider";
 import { RateField } from "@/components/ui/rate-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,7 +48,6 @@ export function PayVendorDialog({
   remaining,
   currency,
   accounts,
-  dailyRates,
 }: {
   invoiceId: string;
   vendorId: string;
@@ -55,7 +55,6 @@ export function PayVendorDialog({
   /** The invoice's currency — what `remaining` is expressed in. */
   currency: string;
   accounts: PaymentAccount[];
-  dailyRates: Record<string, string | null>;
 }) {
   const dict = useDict();
   const t = dict.purchases.payment;
@@ -64,14 +63,8 @@ export function PayVendorDialog({
   const [amount, setAmount] = useState(remaining);
   const [accountId, setAccountId] = useState(() => defaultPaymentAccountId(accounts, currency));
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? currency;
-  // Invoice currency → account currency, via each one's rate against base.
-  const crossRate = (() => {
-    if (accountCurrency === currency) return null;
-    const from = dailyRates[currency];
-    const to = dailyRates[accountCurrency];
-    if (!from || !to || Number(to) === 0) return null;
-    return String(Number(from) / Number(to));
-  })();
+  const [date, setDate] = useState("");
+  const daily = useDailyRate(currency, accountCurrency, date);
   const [rate, setRate] = useState("");
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
@@ -84,6 +77,7 @@ export function PayVendorDialog({
       setAmount(remaining);
       setAccountId(defaultPaymentAccountId(accounts, currency));
       setRate("");
+      setDate("");
     }
     setOpen(next);
   };
@@ -164,15 +158,22 @@ export function PayVendorDialog({
             from={currency}
             to={accountCurrency}
             amount={amount}
-            dailyRate={crossRate}
-            value={rate || crossRate || ""}
+            dailyRate={daily?.rate ?? null}
+            since={daily?.since}
+            value={rate || daily?.rate || ""}
             onValueChange={setRate}
             error={err("rate")}
           />
 
           <div className="space-y-2">
             <Label htmlFor="pay-date">{t.date}</Label>
-            <Input id="pay-date" name="date" type="date" />
+            <Input
+              id="pay-date"
+              name="date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
           </div>
 
           <NoteField id="pv-note" />

@@ -121,7 +121,7 @@ describe("money loaders", () => {
     await prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom: new Date(Date.now() - 1000), rateToBase: "8" } });
     const rev = await reverseManualTransaction(orig.id, { reason: "typo" });
     const revRow = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: rev.id } });
-    expect(revRow.usdRate?.toString()).toBe("8");
+    expect(revRow.usdRate?.toString()).toBe("5");
     const { entry } = await load("MANUAL_CASH", rev.id);
     expect(summary(entry)).toEqual(["credit cash 160.00", "debit customerCredit 160.00"]);
   });

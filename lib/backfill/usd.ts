@@ -9,6 +9,7 @@ import {
   usdRateAt,
   type UsdRateRow,
 } from "@/lib/measure";
+import { firstUsdRate } from "@/lib/ledger/load/fill";
 import { USD_CHECKS } from "@/lib/reconcile/checks";
 import { runChecks } from "@/lib/reconcile/run";
 import type { CheckResult } from "@/lib/reconcile/types";
@@ -30,7 +31,7 @@ import type { CheckResult } from "@/lib/reconcile/types";
 //     prints is the result `--apply` would commit.
 // ---------------------------------------------------------------------------
 
-export type TableReport = { table: string; candidates: number; filled: number; noRate: number };
+export type TableReport = { table: string; candidates: number; filled: number; noRate: number; /** The rows filled. */ ids: string[] };
 
 export type UsdBackfillReport = {
   applied: boolean;
@@ -55,27 +56,50 @@ const measure = toUsd;
 const SETTLED = /^(\d+(?:\.\d+)?) (LYD|USD|AED) @ (\d+(?:\.\d+)?)$/;
 
 /** Fills one table's rows, counting them as it goes. */
-async function fill<T>(
+async function fill<T extends { id: string }>(
   table: string,
   rows: T[],
   write: (row: T) => Promise<boolean>, // false = no rate in force, left unset
 ): Promise<TableReport> {
-  const report: TableReport = { table, candidates: rows.length, filled: 0, noRate: 0 };
+  const report: TableReport = { table, candidates: rows.length, filled: 0, noRate: 0, ids: [] };
   for (const row of rows) {
-    if (await write(row)) report.filled++;
+    if (await write(row)) {
+      report.filled++;
+      report.ids.push(row.id);
+    }
     else report.noRate++;
   }
   return report;
 }
 
-async function fillAll(tx: Tx): Promise<Omit<UsdBackfillReport, "applied" | "checks">> {
+/**
+ * Fills every unset USD column. `firstRate` also gives a row from before the
+ * first dollar rate that first rate, as the journal does for the same row
+ * (lib/ledger/load/fill.ts); without it such a row stays unset.
+ */
+export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promise<Omit<UsdBackfillReport, "applied" | "checks">> {
   const rates: UsdRateRow[] = await tx.exchangeRate.findMany({
     where: { currency: MEASURE_CURRENCY, type: "CASH", correctedBy: { is: null } },
     select: { effectiveFrom: true, createdAt: true, rateToBase: true },
   });
+  const earliest = opts.firstRate ? await firstUsdRate(tx) : null;
+  const tableRate = (date: Date, createdAt: Date) => usdRateAt(rates, rateMoment(date, createdAt)) ?? earliest;
   /** The rate a row in `currency`, dated `date` and written at `createdAt`, measures at. */
   const rateOf = (currency: Currency, exchangeRate: Prisma.Decimal, date: Date, createdAt: Date) =>
-    measureRate(currency, exchangeRate, usdRateAt(rates, rateMoment(date, createdAt)));
+    measureRate(currency, exchangeRate, tableRate(date, createdAt));
+
+  // An invoice keeps the rate it froze; one from before any rate has none to measure by.
+  if (earliest) {
+    for (const i of await tx.invoice.findMany({
+      where: { usdRate: null },
+      select: { id: true, currency: true, exchangeRate: true, date: true, createdAt: true },
+    })) {
+      await tx.invoice.update({
+        where: { id: i.id },
+        data: { usdRate: rateOf(i.currency, i.exchangeRate, i.date, i.createdAt) },
+      });
+    }
+  }
 
   const tables: TableReport[] = [];
 
@@ -288,7 +312,7 @@ async function fillAll(tx: Tx): Promise<Omit<UsdBackfillReport, "applied" | "che
         select: { id: true, valueDate: true, createdAt: true },
       }),
       async (s) => {
-        const usdRate = usdRateAt(rates, rateMoment(s.valueDate, s.createdAt));
+        const usdRate = tableRate(s.valueDate, s.createdAt);
         if (!usdRate) return false;
         const legs = await tx.creditEntry.findMany({
           where: { sourceType: "SETTLEMENT", sourceId: s.id },
@@ -414,7 +438,7 @@ async function fillAll(tx: Tx): Promise<Omit<UsdBackfillReport, "applied" | "che
       })
     ).map((e) => [e.id, e.currency]),
   );
-  const settled: TableReport = { table: "ExpensePayment", candidates: payments.length, filled: 0, noRate: 0 };
+  const settled: TableReport = { table: "ExpensePayment", candidates: payments.length, filled: 0, noRate: 0, ids: [] };
   for (const p of payments) {
     const currency = p.sourceId ? expenses.get(p.sourceId) : undefined;
     const cash = p.amountDelta.negated();
@@ -440,6 +464,7 @@ async function fillAll(tx: Tx): Promise<Omit<UsdBackfillReport, "applied" | "che
     }
     await tx.accountTransaction.update({ where: { id: p.id }, data: { settledAmount, settledRate } });
     settled.filled++;
+    settled.ids.push(p.id);
   }
   tables.push(settled);
 
@@ -455,7 +480,7 @@ export async function backfillUsd(db: PrismaClient, opts: { apply: boolean }): P
   try {
     return await db.$transaction(
       async (tx) => {
-        const filled = await fillAll(tx);
+        const filled = await fillUsd(tx);
         const checks = await runChecks(tx, USD_CHECKS);
         const passed = checks.every((c) => c.ok);
         const report: UsdBackfillReport = { applied: opts.apply && passed, ...filled, checks };

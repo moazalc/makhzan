@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Info } from "lucide-react";
-import { useDict, useCalendar } from "@/components/providers/i18n-provider";
+import { useCurrencies, useDict, useCalendar } from "@/components/providers/i18n-provider";
 import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -44,7 +44,7 @@ import {
   NAME_CELL,
 } from "@/components/builder/workspace";
 import { LineList, LineTotals, PotentialProfit, type BuilderLine } from "./document-lines";
-import { orderProfit } from "../order-profit";
+import { orderProfit, mainCostIn } from "../order-profit";
 import {
   createOrderAction,
   updateOrderAction,
@@ -71,8 +71,8 @@ export type EditTarget = {
   discountPct: string;
   /** The draft's own currency — it may already differ from the customer's. */
   currency: string;
-  /** The rate it was last saved with, so an edit doesn't silently re-rate it. */
-  exchangeRate: string;
+  /** The rate it was last saved with ("1 main = N"), so an edit doesn't silently re-rate it. */
+  perMain: string;
   lines: Line[];
   backHref: string;
 };
@@ -109,8 +109,8 @@ export function OrderBuilder({
   initialTotal,
   pageSize,
   locale,
-  baseCurrency,
-  dailyRates,
+  mainCurrency,
+  perMain: ratesPerMain,
   edit,
   extraProducts = [],
   initialCustomerId,
@@ -123,10 +123,10 @@ export function OrderBuilder({
   initialTotal: number;
   pageSize: number;
   locale: Locale;
-  /** The books' currency — the rate below converts INTO it. */
-  baseCurrency: string;
-  /** Today's rate per currency code, for prefilling. Null where none is on file. */
-  dailyRates: Record<string, string | null>;
+  /** What costs, prices and new documents are in. */
+  mainCurrency: string;
+  /** Today's rates, "1 main = N of the code". Null where none is on file. */
+  perMain: Record<string, string | null>;
   edit?: EditTarget;
   // Products already on the draft. They seed `known` without joining the picker
   // page, so an existing line still shows its ref and availability even when the
@@ -140,6 +140,7 @@ export function OrderBuilder({
 }) {
   const calendar = useCalendar();
   const dict = useDict();
+  const manyCurrencies = useCurrencies().length > 1;
   const t = dict.invoices.form;
   const pc = dict.products.columns; // shared product-column labels (ref/OEM/alt/mfr/car/price)
   const errors = dict.invoices.errors as Record<string, string>;
@@ -161,7 +162,7 @@ export function OrderBuilder({
   const [discountPct, setDiscountPct] = useState(edit?.discountPct ?? "0");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
-  const [exchangeRate, setExchangeRate] = useState(edit?.exchangeRate ?? "");
+  const [typedRate, setTypedRate] = useState(edit?.perMain ?? "");
   // The line most recently added, so the order pane can scroll it into view and
   // tint it — with the panes side by side the new line lands off-screen as soon
   // as the order is longer than the pane.
@@ -284,14 +285,14 @@ export function OrderBuilder({
     };
   }, [customerId, isEdit]);
 
-  // Named customers buy in dollars (Phase 1c, Decision 9): a new order opens in
-  // USD with no picker, and an existing draft shows the currency it already has.
-  const currency = edit?.currency ?? "USD";
-  const dailyRate = dailyRates[currency] ?? null;
+  // Named customers buy in the main currency: a new order opens in it with no
+  // picker, and an existing draft shows the currency it already has.
+  const currency = edit?.currency ?? mainCurrency;
+  const dailyRate = ratesPerMain[currency] ?? null;
   // The rate THIS DOCUMENT converts at: the one typed into the rate chip, else
   // the day's. It lives up here rather than beside its field because the
   // catalogue prices below are now quoted through it.
-  const effectiveRate = exchangeRate || dailyRate || "";
+  const effectiveRate = typedRate || dailyRate || "";
   const availableOf = (productId: string) => Number(known.get(productId)?.available ?? 0);
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
@@ -304,17 +305,14 @@ export function OrderBuilder({
   // prefilling 0 rather than putting a dinar cost on a dollar line; the selling
   // side never got the same treatment.
   //
-  // Both hops go through base, because that is the only currency every rate is
-  // quoted against — `rateToBase` is "1 unit of X = N base":
-  //   base = amount x rate(from)        doc = base / rate(to)
-  // and the base currency's own rate is 1 by definition.
-  const rateOf = (code: string): number | null => {
-    if (code === baseCurrency) return 1;
+  // Both hops go through the main currency, which every rate is quoted against
+  // ("1 main = N of X").
+  const perMainOf = (code: string): number | null => {
+    if (code === mainCurrency) return 1;
     // The document's own currency takes the DOCUMENT's rate, never the day's,
     // so a price quoted in the catalogue matches the rate the invoice freezes.
-    const raw = code === currency ? effectiveRate : dailyRates[code];
-    const n = Number(raw);
-    return raw && Number.isFinite(n) && n > 0 ? n : null;
+    const n = Number(code === currency ? effectiveRate : ratesPerMain[code]);
+    return Number.isFinite(n) && n > 0 ? n : null;
   };
 
   /** `amount` (denominated in `from`) restated in the document's currency.
@@ -324,10 +322,10 @@ export function OrderBuilder({
     const n = Number(amount);
     if (!amount || !Number.isFinite(n)) return null;
     if (from === currency) return amount; // already there — don't round a typed figure
-    const fromRate = rateOf(from);
-    const toRate = rateOf(currency);
+    const fromRate = perMainOf(from);
+    const toRate = perMainOf(currency);
     if (fromRate == null || toRate == null) return null;
-    return ((n * fromRate) / toRate).toFixed(2);
+    return ((n / fromRate) * toRate).toFixed(2);
   };
 
   // Which price tier the line prefills from. Both figures are shown in the
@@ -411,11 +409,9 @@ export function OrderBuilder({
   const docDiscount = Math.min(Math.max(Number(discountPct) || 0, 0), 100);
   const grossTotal = lines.reduce((s, l) => s + lineTotal(l, 0), 0);
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l, docDiscount), 0);
-  // Average cost is held in base; restated at the document's rate, like prices.
-  const costInDoc = rateOf(currency);
   const profit = orderProfit(lines, docDiscount, (i) => {
     const p = known.get(lines[i].productId);
-    return p && costInDoc !== null ? Number(p.costPriceBase) / costInDoc : null;
+    return p ? mainCostIn(p.costPriceUsd, perMainOf(currency)) : null;
   });
   const canSubmit = Boolean(customerId && lines.length > 0);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -427,7 +423,7 @@ export function OrderBuilder({
         currency,
         // Empty for a base-currency document; the service then takes the day's
         // rate, which for base is 1 by definition.
-        exchangeRate: (exchangeRate || dailyRate || "").trim() || undefined,
+        perMain: currency === mainCurrency ? undefined : effectiveRate.trim() || undefined,
         note: note.trim() || undefined,
         date: date.trim() || undefined,
         discountPct: discountPct.trim() || "0",
@@ -440,7 +436,7 @@ export function OrderBuilder({
           taxRate: l.taxRate || "0",
         })),
       }),
-    [customerId, currency, exchangeRate, dailyRate, note, date, discountPct, lines],
+    [customerId, currency, mainCurrency, effectiveRate, note, date, discountPct, lines],
   );
 
   return (
@@ -465,6 +461,9 @@ export function OrderBuilder({
                 <span className="font-medium text-foreground">
                   {formatMoney(grandTotal, currency, locale)}
                 </span>
+                {currency !== mainCurrency && Number(effectiveRate) > 0 && (
+                  <> ≈ {formatMoney(grandTotal / Number(effectiveRate), mainCurrency, locale)}</>
+                )}
               </p>
             ) : (
               heading.meta
@@ -506,22 +505,21 @@ export function OrderBuilder({
             />
           </DocField>
 
-          {edit && (
+          {edit && (manyCurrencies || currency !== mainCurrency) && (
             <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
               <CurrencySelect id="currency" value={currency} disabled />
             </DocField>
           )}
 
-          {/* RateField renders nothing when the document is already in base
-              currency, so the chip only appears when there is a rate to set. */}
-          {currency !== baseCurrency && (
+          {/* A main-currency document converts nothing, so it has no rate. */}
+          {currency !== mainCurrency && (
             <DocPopover
               label={dict.money.rates.fields.rateToBase}
               summary={
                 effectiveRate
                   ? // The leading 1 goes through formatNumber too, so the chip
                     // isn't half Arabic-Indic and half Latin digits.
-                    `${formatNumber(1, locale)} ${currency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${baseCurrency}`
+                    `${formatNumber(1, locale)} ${mainCurrency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${currency}`
                   : undefined
               }
               filled={Boolean(effectiveRate)}
@@ -529,13 +527,13 @@ export function OrderBuilder({
               <RateField
                 id="exchangeRate"
                 name="exchangeRateDisplay"
-                from={currency}
-                to={baseCurrency}
-                amount={String(grandTotal)}
+                from={mainCurrency}
+                to={currency}
+                amount={Number(effectiveRate) > 0 ? (grandTotal / Number(effectiveRate)).toFixed(2) : ""}
                 dailyRate={dailyRate}
                 value={effectiveRate}
-                onValueChange={setExchangeRate}
-                error={err("exchangeRate")}
+                onValueChange={setTypedRate}
+                error={err("perMain") ?? err("exchangeRate")}
               />
             </DocPopover>
           )}
@@ -844,7 +842,7 @@ export function OrderBuilder({
                         profit={profit}
                         currency={currency}
                         locale={locale}
-                        missingRate={costInDoc === null}
+                        missingRate={perMainOf(currency) === null}
                         t={t}
                       />
                     }

@@ -3,13 +3,12 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
   getCustomerOptions,
   getSellableProductPage,
-  getDailyRates,
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency, perUsdRates } from "@/lib/fx";
 
 export default async function NewOrderPage({
   searchParams,
@@ -23,6 +22,7 @@ export default async function NewOrderPage({
   const initialQuery = typeof q === "string" && q.trim() ? q.trim() : undefined;
   // Only the first page of the catalog — the builder searches/paginates the rest
   // through a server action rather than shipping thousands of SKUs to the client.
+  const mainCurrency = await getMainCurrency();
   const [customers, firstPage] = await Promise.all([
     getCustomerOptions(),
     getSellableProductPage({ page: 1, q: initialQuery }),
@@ -32,7 +32,7 @@ export default async function NewOrderPage({
     id: c.id,
     code: c.code,
     name: c.name,
-    currency: c.currency ?? "LYD",
+    currency: c.currency ?? mainCurrency,
   }));
 
   const locale = await getLocale();
@@ -47,8 +47,8 @@ export default async function NewOrderPage({
         initialTotal={firstPage.total}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
-        baseCurrency={await getBaseCurrency()}
-        dailyRates={await getDailyRates()}
+        mainCurrency={mainCurrency}
+        perMain={await perUsdRates()}
         initialCustomerId={typeof party === "string" ? party : undefined}
         initialQuery={initialQuery}
       />

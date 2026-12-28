@@ -1,7 +1,7 @@
 import { SectionCard } from "@/components/layout/detail";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { MoneyPair, moneyText, type MoneyContext } from "@/components/ui/money-pair";
+import { formatNumber } from "@/lib/format";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import type { Locale } from "@/lib/i18n/config";
 import { effectiveRate, type DiscountPosition, type PartyDiscounts } from "../discounts";
 
 /**
@@ -12,17 +12,18 @@ import { effectiveRate, type DiscountPosition, type PartyDiscounts } from "../di
  * card carries a note saying so. Without that line a reader has no way to tell
  * whether the discount still has to come off what they owe.
  *
- * Per currency and never totalled, the same rule the statement blocks follow.
+ * Per currency and never totalled, the same rule the statement blocks follow; an
+ * old dinar position leads with its main value.
  * No red/green here either — a discount is not an obligation and has no
  * direction to colour; the two headings say who gave what.
  */
 export function PartyDiscountsCard({
   discounts,
-  locale,
+  ctx,
   t,
 }: {
   discounts: PartyDiscounts;
-  locale: Locale;
+  ctx: MoneyContext;
   t: Dictionary["thirdParties"]["statement"]["discounts"];
 }) {
   const sides = [
@@ -44,7 +45,7 @@ export function PartyDiscountsCard({
                   <DiscountFigure
                     key={position.currency}
                     position={position}
-                    locale={locale}
+                    ctx={ctx}
                     t={t}
                   />
                 ))}
@@ -61,19 +62,20 @@ export function PartyDiscountsCard({
 
 function DiscountFigure({
   position,
-  locale,
+  ctx,
   t,
 }: {
   position: DiscountPosition;
-  locale: Locale;
+  ctx: MoneyContext;
   t: Dictionary["thirdParties"]["statement"]["discounts"];
 }) {
+  const { locale } = ctx;
   const rate = effectiveRate(position);
 
   return (
     <div>
       <p className="text-lg font-semibold tabular-nums">
-        {formatMoney(position.discount, position.currency, locale)}
+        <MoneyPair amount={position.discount} currency={position.currency} main={position.discountMain} ctx={ctx} />
         {/* The rate is what makes the money mean something: 4,000 off is a
             rounding error on a million and a giveaway on twelve thousand. */}
         {rate !== null && (
@@ -84,7 +86,7 @@ function DiscountFigure({
       </p>
       <p className="text-sm text-muted-foreground">
         {t.gross}: <span className="tabular-nums">
-          {formatMoney(position.gross, position.currency, locale)}
+          {moneyText(position.gross, position.currency, ctx, position.grossMain)}
         </span>
         {" · "}
         {t.invoices.replace("{count}", formatNumber(position.invoiceCount, locale))}

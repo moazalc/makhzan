@@ -26,7 +26,7 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
   const q = <R>(ids: string[], run: (ids: string[]) => Promise<R[]>): Promise<R[]> => (ids.length ? run(ids) : Promise.resolve([]));
 
   const invoiceSelect = { id: true, ref: true, number: true, direction: true } as const;
-  const [invoices, discounts, deliveries, cash, expensePays, receipts, landed, adjustments, landedPays, moves, expenses, payslips, salaryPays, advances, repays, loans, loanRepays, transfers, partyRows, settlements] =
+  const [invoices, discounts, deliveries, cash, expensePays, receipts, landed, adjustments, landedPays, moves, expenses, payslips, salaryPays, advances, repays, loans, loanRepays, transfers, partyRows, settlements, accounts] =
     await Promise.all([
       q(idsOf("INVOICE", "CREDIT_NOTE"), (ids) => prisma.invoice.findMany({ where: { id: { in: ids } }, select: invoiceSelect })),
       q(idsOf("INVOICE_DISCOUNT"), (ids) =>
@@ -84,6 +84,7 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
         }),
       ),
       q(idsOf("PARTY_SETTLEMENT"), (ids) => prisma.partySettlement.findMany({ where: { id: { in: ids } }, select: { id: true, ref: true } })),
+      q(idsOf("BOOK_WORTH"), (ids) => prisma.bankAccount.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })),
     ]);
 
   const links = new Map<string, SourceLink>();
@@ -138,6 +139,7 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
     links.set(key("PARTY_ENTRY", e.id), link);
     links.set(key("OLD_EXPENSE_CREDIT", e.id), link);
   }
+  for (const a of accounts) links.set(key("BOOK_WORTH", a.id), { label: a.name, href: `/banking/${a.id}` });
   for (const s of settlements) links.set(key("PARTY_SETTLEMENT", s.id), { label: s.ref, href: `/banking/settlements/${s.id}` });
 
   return rows.map((r) => ({

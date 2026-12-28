@@ -1,4 +1,5 @@
 import "server-only";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
@@ -141,10 +142,10 @@ function toProductRaw(values: Record<string, unknown>) {
     nature: str("nature"),
     manufacturerId: "", // resolved by the commit, not by the schema
     country: str("country"),
-    currency: str("currency") || "LYD",
+    currency: str("currency") || MEASURE_CURRENCY,
     sellPrice: str("sellPrice"),
     retailPrice: str("retailPrice"),
-    costPriceBase: str("costPriceBase"),
+    costPriceUsd: str("costPriceUsd"),
     bulkMarginPct: str("bulkMarginPct"),
     retailMarginPct: str("retailMarginPct"),
     priceLocked: bool("priceLocked", false),

@@ -33,6 +33,8 @@ export type AccountTransactionAvgAggregateOutputType = {
   amountDeltaBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
   amountDeltaUsd: runtime.Decimal | null
+  bookWorthDeltaMain: runtime.Decimal | null
+  fxGainLossMain: runtime.Decimal | null
   settledAmount: runtime.Decimal | null
   settledRate: runtime.Decimal | null
 }
@@ -44,6 +46,8 @@ export type AccountTransactionSumAggregateOutputType = {
   amountDeltaBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
   amountDeltaUsd: runtime.Decimal | null
+  bookWorthDeltaMain: runtime.Decimal | null
+  fxGainLossMain: runtime.Decimal | null
   settledAmount: runtime.Decimal | null
   settledRate: runtime.Decimal | null
 }
@@ -60,6 +64,8 @@ export type AccountTransactionMinAggregateOutputType = {
   amountDeltaBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
   amountDeltaUsd: runtime.Decimal | null
+  bookWorthDeltaMain: runtime.Decimal | null
+  fxGainLossMain: runtime.Decimal | null
   settledAmount: runtime.Decimal | null
   settledRate: runtime.Decimal | null
   counterpartyId: string | null
@@ -85,6 +91,8 @@ export type AccountTransactionMaxAggregateOutputType = {
   amountDeltaBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
   amountDeltaUsd: runtime.Decimal | null
+  bookWorthDeltaMain: runtime.Decimal | null
+  fxGainLossMain: runtime.Decimal | null
   settledAmount: runtime.Decimal | null
   settledRate: runtime.Decimal | null
   counterpartyId: string | null
@@ -110,6 +118,8 @@ export type AccountTransactionCountAggregateOutputType = {
   amountDeltaBase: number
   usdRate: number
   amountDeltaUsd: number
+  bookWorthDeltaMain: number
+  fxGainLossMain: number
   settledAmount: number
   settledRate: number
   counterpartyId: number
@@ -132,6 +142,8 @@ export type AccountTransactionAvgAggregateInputType = {
   amountDeltaBase?: true
   usdRate?: true
   amountDeltaUsd?: true
+  bookWorthDeltaMain?: true
+  fxGainLossMain?: true
   settledAmount?: true
   settledRate?: true
 }
@@ -143,6 +155,8 @@ export type AccountTransactionSumAggregateInputType = {
   amountDeltaBase?: true
   usdRate?: true
   amountDeltaUsd?: true
+  bookWorthDeltaMain?: true
+  fxGainLossMain?: true
   settledAmount?: true
   settledRate?: true
 }
@@ -159,6 +173,8 @@ export type AccountTransactionMinAggregateInputType = {
   amountDeltaBase?: true
   usdRate?: true
   amountDeltaUsd?: true
+  bookWorthDeltaMain?: true
+  fxGainLossMain?: true
   settledAmount?: true
   settledRate?: true
   counterpartyId?: true
@@ -184,6 +200,8 @@ export type AccountTransactionMaxAggregateInputType = {
   amountDeltaBase?: true
   usdRate?: true
   amountDeltaUsd?: true
+  bookWorthDeltaMain?: true
+  fxGainLossMain?: true
   settledAmount?: true
   settledRate?: true
   counterpartyId?: true
@@ -209,6 +227,8 @@ export type AccountTransactionCountAggregateInputType = {
   amountDeltaBase?: true
   usdRate?: true
   amountDeltaUsd?: true
+  bookWorthDeltaMain?: true
+  fxGainLossMain?: true
   settledAmount?: true
   settledRate?: true
   counterpartyId?: true
@@ -321,6 +341,8 @@ export type AccountTransactionGroupByOutputType = {
   amountDeltaBase: runtime.Decimal
   usdRate: runtime.Decimal | null
   amountDeltaUsd: runtime.Decimal | null
+  bookWorthDeltaMain: runtime.Decimal | null
+  fxGainLossMain: runtime.Decimal | null
   settledAmount: runtime.Decimal | null
   settledRate: runtime.Decimal | null
   counterpartyId: string | null
@@ -369,6 +391,8 @@ export type AccountTransactionWhereInput = {
   amountDeltaBase?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
@@ -402,6 +426,8 @@ export type AccountTransactionOrderByWithRelationInput = {
   amountDeltaBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
   amountDeltaUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  bookWorthDeltaMain?: Prisma.SortOrderInput | Prisma.SortOrder
+  fxGainLossMain?: Prisma.SortOrderInput | Prisma.SortOrder
   settledAmount?: Prisma.SortOrderInput | Prisma.SortOrder
   settledRate?: Prisma.SortOrderInput | Prisma.SortOrder
   counterpartyId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -439,6 +465,8 @@ export type AccountTransactionWhereUniqueInput = Prisma.AtLeast<{
   amountDeltaBase?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
@@ -471,6 +499,8 @@ export type AccountTransactionOrderByWithAggregationInput = {
   amountDeltaBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
   amountDeltaUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  bookWorthDeltaMain?: Prisma.SortOrderInput | Prisma.SortOrder
+  fxGainLossMain?: Prisma.SortOrderInput | Prisma.SortOrder
   settledAmount?: Prisma.SortOrderInput | Prisma.SortOrder
   settledRate?: Prisma.SortOrderInput | Prisma.SortOrder
   counterpartyId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -504,6 +534,8 @@ export type AccountTransactionScalarWhereWithAggregatesInput = {
   amountDeltaBase?: Prisma.DecimalWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.DecimalNullableWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.DecimalNullableWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.DecimalNullableWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.DecimalNullableWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.DecimalNullableWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
@@ -528,6 +560,8 @@ export type AccountTransactionCreateInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -558,6 +592,8 @@ export type AccountTransactionUncheckedCreateInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -586,6 +622,8 @@ export type AccountTransactionUpdateInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -616,6 +654,8 @@ export type AccountTransactionUncheckedUpdateInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -645,6 +685,8 @@ export type AccountTransactionCreateManyInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -669,6 +711,8 @@ export type AccountTransactionUpdateManyMutationInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -691,6 +735,8 @@ export type AccountTransactionUncheckedUpdateManyInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -731,6 +777,8 @@ export type AccountTransactionCountOrderByAggregateInput = {
   amountDeltaBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
   amountDeltaUsd?: Prisma.SortOrder
+  bookWorthDeltaMain?: Prisma.SortOrder
+  fxGainLossMain?: Prisma.SortOrder
   settledAmount?: Prisma.SortOrder
   settledRate?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
@@ -751,6 +799,8 @@ export type AccountTransactionAvgOrderByAggregateInput = {
   amountDeltaBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
   amountDeltaUsd?: Prisma.SortOrder
+  bookWorthDeltaMain?: Prisma.SortOrder
+  fxGainLossMain?: Prisma.SortOrder
   settledAmount?: Prisma.SortOrder
   settledRate?: Prisma.SortOrder
 }
@@ -767,6 +817,8 @@ export type AccountTransactionMaxOrderByAggregateInput = {
   amountDeltaBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
   amountDeltaUsd?: Prisma.SortOrder
+  bookWorthDeltaMain?: Prisma.SortOrder
+  fxGainLossMain?: Prisma.SortOrder
   settledAmount?: Prisma.SortOrder
   settledRate?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
@@ -792,6 +844,8 @@ export type AccountTransactionMinOrderByAggregateInput = {
   amountDeltaBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
   amountDeltaUsd?: Prisma.SortOrder
+  bookWorthDeltaMain?: Prisma.SortOrder
+  fxGainLossMain?: Prisma.SortOrder
   settledAmount?: Prisma.SortOrder
   settledRate?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
@@ -812,6 +866,8 @@ export type AccountTransactionSumOrderByAggregateInput = {
   amountDeltaBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
   amountDeltaUsd?: Prisma.SortOrder
+  bookWorthDeltaMain?: Prisma.SortOrder
+  fxGainLossMain?: Prisma.SortOrder
   settledAmount?: Prisma.SortOrder
   settledRate?: Prisma.SortOrder
 }
@@ -1056,6 +1112,8 @@ export type AccountTransactionCreateWithoutAccountInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -1084,6 +1142,8 @@ export type AccountTransactionUncheckedCreateWithoutAccountInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -1142,6 +1202,8 @@ export type AccountTransactionScalarWhereInput = {
   amountDeltaBase?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.DecimalNullableFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
@@ -1166,6 +1228,8 @@ export type AccountTransactionCreateWithoutReversedByInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -1195,6 +1259,8 @@ export type AccountTransactionUncheckedCreateWithoutReversedByInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -1227,6 +1293,8 @@ export type AccountTransactionCreateWithoutReversalOfInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -1256,6 +1324,8 @@ export type AccountTransactionUncheckedCreateWithoutReversalOfInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -1299,6 +1369,8 @@ export type AccountTransactionUpdateWithoutReversedByInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1328,6 +1400,8 @@ export type AccountTransactionUncheckedUpdateWithoutReversedByInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1366,6 +1440,8 @@ export type AccountTransactionUpdateWithoutReversalOfInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1395,6 +1471,8 @@ export type AccountTransactionUncheckedUpdateWithoutReversalOfInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1422,6 +1500,8 @@ export type AccountTransactionCreateWithoutTransferInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -1451,6 +1531,8 @@ export type AccountTransactionUncheckedCreateWithoutTransferInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -1504,6 +1586,8 @@ export type AccountTransactionCreateWithoutCreditSettlementsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -1533,6 +1617,8 @@ export type AccountTransactionUncheckedCreateWithoutCreditSettlementsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -1576,6 +1662,8 @@ export type AccountTransactionUpdateWithoutCreditSettlementsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1605,6 +1693,8 @@ export type AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1632,6 +1722,8 @@ export type AccountTransactionCreateWithoutInvoiceAllocationsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -1661,6 +1753,8 @@ export type AccountTransactionUncheckedCreateWithoutInvoiceAllocationsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -1704,6 +1798,8 @@ export type AccountTransactionUpdateWithoutInvoiceAllocationsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1733,6 +1829,8 @@ export type AccountTransactionUncheckedUpdateWithoutInvoiceAllocationsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1760,6 +1858,8 @@ export type AccountTransactionCreateWithoutLandedCostPaymentsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -1789,6 +1889,8 @@ export type AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -1832,6 +1934,8 @@ export type AccountTransactionUpdateWithoutLandedCostPaymentsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1861,6 +1965,8 @@ export type AccountTransactionUncheckedUpdateWithoutLandedCostPaymentsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1888,6 +1994,8 @@ export type AccountTransactionCreateWithoutCounterpartyInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
@@ -1917,6 +2025,8 @@ export type AccountTransactionUncheckedCreateWithoutCounterpartyInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   transferId?: string | null
@@ -1970,6 +2080,8 @@ export type AccountTransactionCreateManyAccountInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -1994,6 +2106,8 @@ export type AccountTransactionUpdateWithoutAccountInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2022,6 +2136,8 @@ export type AccountTransactionUncheckedUpdateWithoutAccountInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2050,6 +2166,8 @@ export type AccountTransactionUncheckedUpdateManyWithoutAccountInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2075,6 +2193,8 @@ export type AccountTransactionCreateManyTransferInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: string | null
@@ -2098,6 +2218,8 @@ export type AccountTransactionUpdateWithoutTransferInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2127,6 +2249,8 @@ export type AccountTransactionUncheckedUpdateWithoutTransferInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2155,6 +2279,8 @@ export type AccountTransactionUncheckedUpdateManyWithoutTransferInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2179,6 +2305,8 @@ export type AccountTransactionCreateManyCounterpartyInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   transferId?: string | null
@@ -2202,6 +2330,8 @@ export type AccountTransactionUpdateWithoutCounterpartyInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2231,6 +2361,8 @@ export type AccountTransactionUncheckedUpdateWithoutCounterpartyInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2259,6 +2391,8 @@ export type AccountTransactionUncheckedUpdateManyWithoutCounterpartyInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bookWorthDeltaMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledAmount?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   settledRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2332,6 +2466,8 @@ export type AccountTransactionSelect<ExtArgs extends runtime.Types.Extensions.In
   amountDeltaBase?: boolean
   usdRate?: boolean
   amountDeltaUsd?: boolean
+  bookWorthDeltaMain?: boolean
+  fxGainLossMain?: boolean
   settledAmount?: boolean
   settledRate?: boolean
   counterpartyId?: boolean
@@ -2366,6 +2502,8 @@ export type AccountTransactionSelectCreateManyAndReturn<ExtArgs extends runtime.
   amountDeltaBase?: boolean
   usdRate?: boolean
   amountDeltaUsd?: boolean
+  bookWorthDeltaMain?: boolean
+  fxGainLossMain?: boolean
   settledAmount?: boolean
   settledRate?: boolean
   counterpartyId?: boolean
@@ -2395,6 +2533,8 @@ export type AccountTransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.
   amountDeltaBase?: boolean
   usdRate?: boolean
   amountDeltaUsd?: boolean
+  bookWorthDeltaMain?: boolean
+  fxGainLossMain?: boolean
   settledAmount?: boolean
   settledRate?: boolean
   counterpartyId?: boolean
@@ -2424,6 +2564,8 @@ export type AccountTransactionSelectScalar = {
   amountDeltaBase?: boolean
   usdRate?: boolean
   amountDeltaUsd?: boolean
+  bookWorthDeltaMain?: boolean
+  fxGainLossMain?: boolean
   settledAmount?: boolean
   settledRate?: boolean
   counterpartyId?: boolean
@@ -2437,7 +2579,7 @@ export type AccountTransactionSelectScalar = {
   createdAt?: boolean
 }
 
-export type AccountTransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "type" | "ref" | "externalRef" | "amountDelta" | "balanceAfter" | "exchangeRate" | "amountDeltaBase" | "usdRate" | "amountDeltaUsd" | "settledAmount" | "settledRate" | "counterpartyId" | "transferId" | "reversalOfId" | "sourceType" | "sourceId" | "valueDate" | "description" | "userId" | "createdAt", ExtArgs["result"]["accountTransaction"]>
+export type AccountTransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "type" | "ref" | "externalRef" | "amountDelta" | "balanceAfter" | "exchangeRate" | "amountDeltaBase" | "usdRate" | "amountDeltaUsd" | "bookWorthDeltaMain" | "fxGainLossMain" | "settledAmount" | "settledRate" | "counterpartyId" | "transferId" | "reversalOfId" | "sourceType" | "sourceId" | "valueDate" | "description" | "userId" | "createdAt", ExtArgs["result"]["accountTransaction"]>
 export type AccountTransactionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
@@ -2486,6 +2628,8 @@ export type $AccountTransactionPayload<ExtArgs extends runtime.Types.Extensions.
     amountDeltaBase: runtime.Decimal
     usdRate: runtime.Decimal | null
     amountDeltaUsd: runtime.Decimal | null
+    bookWorthDeltaMain: runtime.Decimal | null
+    fxGainLossMain: runtime.Decimal | null
     settledAmount: runtime.Decimal | null
     settledRate: runtime.Decimal | null
     counterpartyId: string | null
@@ -2939,6 +3083,8 @@ export interface AccountTransactionFieldRefs {
   readonly amountDeltaBase: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
   readonly usdRate: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
   readonly amountDeltaUsd: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
+  readonly bookWorthDeltaMain: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
+  readonly fxGainLossMain: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
   readonly settledAmount: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
   readonly settledRate: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
   readonly counterpartyId: Prisma.FieldRef<"AccountTransaction", 'String'>

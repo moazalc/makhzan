@@ -1,5 +1,5 @@
 import type { Currency, Prisma } from "@/lib/generated/prisma/client";
-import { clearedUsd, credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf } from "./lines";
+import { clearedUsd, credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf, type Held } from "./lines";
 import { RuleError, type RuleEntry, type RuleLine } from "./types";
 
 type Measured = {
@@ -16,6 +16,9 @@ const held = (amount: Prisma.Decimal, m: Measured) => ({
   currency: m.currency,
   rate: currencyPerUsd(m.currency, m.exchangeRate, m.usdRate),
 });
+
+/** A cash row in another currency than the record it belongs to. */
+export type CashHeld = Held & { usd: Prisma.Decimal | null };
 
 export type PayslipFacts = Measured & {
   /** Payslip.id */
@@ -79,6 +82,8 @@ export type SalaryPaymentFacts = Measured & {
   amountUsd: Prisma.Decimal | null;
   /** SalaryPayment.accountId; null when nothing but a deduction */
   bankAccountId: string | null;
+  /** What left the account, when it is not in the payslip's currency */
+  cash?: CashHeld | null;
   /** SalaryPayment.advanceDeduction */
   advanceDeduction: Prisma.Decimal;
 };
@@ -100,10 +105,12 @@ export function paySalary(f: SalaryPaymentFacts): RuleEntry {
   let gap = owedUsd;
   if (f.amount.gt(0)) {
     if (f.bankAccountId === null) throw new RuleError("INVALID_FACTS", "a cash salary payment needs an account");
-    const cashUsd = requireUsd(f.amountUsd, "SalaryPayment.amountUsd");
+    const cashUsd = f.cash
+      ? requireUsd(f.cash.usd, "AccountTransaction.amountDeltaUsd").abs()
+      : requireUsd(f.amountUsd, "SalaryPayment.amountUsd");
     gap = gap.minus(cashUsd);
     lines.push(
-      ...credit({ cash: f.bankAccountId }, cashUsd, held(f.amount, f), { bankAccountId: f.bankAccountId }),
+      ...credit({ cash: f.bankAccountId }, cashUsd, f.cash ?? held(f.amount, f), { bankAccountId: f.bankAccountId }),
     );
   }
   if (f.advanceDeduction.gt(0)) {
@@ -125,6 +132,8 @@ export type AdvanceFacts = Measured & {
   bankAccountId: string;
   amount: Prisma.Decimal;
   amountUsd: Prisma.Decimal | null;
+  /** What moved in the account, when it is not in the employee's currency */
+  cash?: CashHeld | null;
 };
 
 function advanceLines(f: AdvanceFacts, given: boolean): RuleLine[] {
@@ -134,9 +143,16 @@ function advanceLines(f: AdvanceFacts, given: boolean): RuleLine[] {
   const cashTags = { bankAccountId: f.bankAccountId };
   const advances = { system: "salaryAdvances" } as const;
   const employee = { employeeId: f.employeeId };
-  return given
-    ? [...debit(advances, usd, h, employee), ...credit(cash, usd, h, cashTags)]
-    : [...debit(cash, usd, h, cashTags), ...credit(advances, usd, h, employee)];
+  const cashUsd = f.cash ? requireUsd(f.cash.usd, "AccountTransaction.amountDeltaUsd").abs() : usd;
+  const cashHeld = f.cash ?? h;
+  // At one typed rate both sides are the same dollars; only a cent of rounding can differ.
+  const gain = given ? usd.minus(cashUsd) : cashUsd.minus(usd);
+  return [
+    ...(given
+      ? [...debit(advances, usd, h, employee), ...credit(cash, cashUsd, cashHeld, cashTags)]
+      : [...debit(cash, cashUsd, cashHeld, cashTags), ...credit(advances, usd, h, employee)]),
+    ...credit({ system: "realisedFx" }, gain, usdHeld(gain)),
+  ];
 }
 
 /** Dr salaryAdvances, Cr cash. */

@@ -35,14 +35,14 @@ describe("bankTransfer", () => {
     expect(lineOn(e, "cash", "credit")!.bankAccountId).toBe("b1");
   });
 
-  it("changing dinars to dollars above the cash rate books the bank rate difference", () => {
+  it("changing dinars to dollars above the day's rate books an exchange loss", () => {
     const e = bankTransfer({
       ...transfer,
       out: { ...transfer.out, amountDelta: D(-7500), amountDeltaUsd: D("-1071.43") },
       into: { ...transfer.into, currency: "USD", amountDelta: D(1000), amountDeltaUsd: D(1000), exchangeRate: D(7) },
     });
     expectBalanced(e);
-    expect(summary(e)).toEqual(["debit cash 1000.00", "credit cash 1071.43", "debit bankRateDifference 71.43"]);
+    expect(summary(e)).toEqual(["debit cash 1000.00", "credit cash 1071.43", "debit realisedFx 71.43"]);
   });
 
   it("a transfer with its legs swapped is refused", () => {

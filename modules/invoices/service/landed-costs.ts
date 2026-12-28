@@ -6,14 +6,16 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { getBaseCurrency, rateRowOn, resolveRate, toBase } from "@/lib/fx";
-import { MEASURE_CURRENCY, measureRate, toUsd } from "@/lib/measure";
+import { dealRates } from "@/lib/deal-rate";
+import { getBaseCurrency, getMainCurrency, rateRowOn, toBase } from "@/lib/fx";
+import { MEASURE_CURRENCY, toUsd } from "@/lib/measure";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import type { LandedCostInput, LandedCostPaymentInput } from "../schema";
 import { contains, searchWhere } from "@/lib/search";
-import { receiptUnitUsd } from "@/lib/cost-usd";
+import { landedRateUsd, receiptUnitUsd } from "@/lib/cost-usd";
+import { landedShareUsd } from "@/lib/ledger/rules/purchases";
 import { receivableOf } from "@/lib/purchase-cost";
 import { splitLateLanded, type LateProduct } from "@/lib/landed-late";
 import { InvoiceError, ONE, ZERO, dec, money } from "./shared";
@@ -203,35 +205,42 @@ export async function applyLateLanded(
   return adjustment.id;
 }
 
-// Convert the submitted rows into BASE currency (Phase 3.5 — it used to be the
-// invoice's currency, which meant a 1,500 LYD customs bill on a USD invoice was
-// converted into dollars only to be converted back later). A row already in base
-// converts at 1 regardless of what the form sent; a row in another currency MUST
-// carry a real rate — `resolveRate` is the single guard that enforces it, since
-// defaulting to 1 would silently record a $1,000 freight bill as 1,000 dinars.
+// What each submitted row is worth in dollars, at the rate typed on it. A dollar
+// row is its own amount. Any other row MUST carry a real `perUsd` ("1 USD = 7
+// LYD") — a silent 1 would record a 1,500 LYD customs bill as $1,500.
 //
-// Each row is also measured in USD (lib/measure.ts): a dollar row at its own
-// rate, any other at `tableUsdRate`, the table USD rate on the document's date.
+// The base columns are still written beside it: a base row's own rate says what
+// a dollar is worth, any other row goes through `tableUsdRate`, the USD rate on
+// file for the document's date.
 function convertLandedLines(
   input: LandedCostInput,
   base: Currency,
   tableUsdRate: Prisma.Decimal | null,
 ) {
   return input.lines.map((l) => {
-    const rate = resolveRate(l.currency as Currency, base, l.exchangeRate);
+    const currency = l.currency as Currency;
+    const typed = currency === MEASURE_CURRENCY ? ONE : perUsdOf(l.perUsd);
+    // Base per USD: the typed rate itself on a base row, else the one on file.
+    const usdRate = currency === base ? typed : tableUsdRate;
+    if (usdRate == null) throw new InvoiceError("LANDED_COST_NO_USD");
+    const rate = currency === base ? ONE : usdRate.dividedBy(typed).toDecimalPlaces(6);
     const amountBase = toBase(dec(l.amount), rate);
-    const usdRate = measureRate(l.currency as Currency, rate, tableUsdRate);
     return {
       label: l.label,
       categoryId: l.categoryId,
       amount: money(dec(l.amount)),
-      currency: l.currency as Currency,
+      currency,
       exchangeRate: rate,
       amountBase,
       usdRate,
       amountUsd: toUsd(amountBase, usdRate),
     };
   });
+}
+
+function perUsdOf(typed: string | undefined): Prisma.Decimal {
+  if (!typed || !/^\d+(\.\d+)?$/.test(typed) || Number(typed) <= 0) throw new InvoiceError("RATE_REQUIRED");
+  return dec(typed);
 }
 
 export async function createLandedCost(input: LandedCostInput) {
@@ -402,16 +411,6 @@ export async function deleteLandedCost(id: string) {
   await removeStoredFiles(orphaned);
 }
 
-// Which accounts may settle a given cost line. The line carries exactly ONE
-// rate — its own currency into base — so those are the only two currencies whose
-// conversion is knowable without inventing a number. A dollar freight bill is
-// therefore payable from a dollar account (1:1) or from the dinar account (at
-// the line's frozen rate), and from nothing else. If it genuinely has to come
-// out of the dirham account, the cost belonged in dirhams on the document.
-export function accountCurrenciesForLine(lineCurrency: Currency, base: Currency): Currency[] {
-  return lineCurrency === base ? [base] : [lineCurrency, base];
-}
-
 // Pay a landed-cost document, ONE COST AT A TIME. A shipment's costs are not a
 // single bill: the sea freight is invoiced in dollars by the shipping line, the
 // customs duty in dinars by the authority, and the clearing agent is as often as
@@ -422,22 +421,20 @@ export function accountCurrenciesForLine(lineCurrency: Currency, base: Currency)
 // So each settlement names its line, its amount IN THAT LINE'S CURRENCY, and how
 // it was paid:
 //
-//   CASH    money leaves a bank account. The account must hold the line's
-//           currency or the base currency (see accountCurrenciesForLine).
+//   CASH    money leaves a bank account, any of them, at the one rate typed
+//           for this payment (lib/deal-rate.ts).
 //   VENDOR  no cash moves. The vendor fronted it, so the amount goes onto their
 //           آجل balance as an ACCRUED payable — a real debt we now owe them,
 //           settled later through the ordinary vendor-payment route.
 //
-// There is NO rate parameter anywhere. The line's frozen rate is the only rate
-// used, in both legs. That is not a simplification: the rate is already baked
-// into `Product.costPriceBase` and into the reported margin of every sale made
-// from this stock, so letting a payer pick a different one would silently
-// restate closed months. Editing the rate means editing the landed cost, which
-// is refused once any payment exists (LANDED_COST_PAID).
+// The rate typed here is what THIS payment was worth, and nothing more. The
+// line keeps the rate it was entered at, because that is already inside the
+// product's cost and the profit of every sale since; when the two differ, the
+// gap is exchange gain/loss, not a new cost. So the document's paid figure
+// moves by the line's own rate, and a cost paid in full reads as paid in full.
 export async function payLandedCost(input: LandedCostPaymentInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
-  const base = await getBaseCurrency();
   const valueDate = input.date ? new Date(input.date) : null;
 
   return prisma.$transaction(async (tx) => {
@@ -492,7 +489,7 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
       let cashTxnId: string | null = null;
       let creditEntryId: string | null = null;
       // A dollar line keeps its own rate, like its base value; anything else is
-      // measured at the USD rate its cash row (or credit entry) froze.
+      // measured at what this payment was worth.
       let usdRate: Prisma.Decimal | null = line.currency === MEASURE_CURRENCY ? rate : null;
 
       if (s.method === "CASH") {
@@ -502,30 +499,34 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
           select: { currency: true },
         });
         if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
-        if (!accountCurrenciesForLine(line.currency, base).includes(account.currency))
-          throw new InvoiceError("CURRENCY_MISMATCH");
-
-        // Same currency as the line → the cash IS the amount. Base account →
-        // the amount at the frozen rate, which is `amountBase` exactly.
-        const cash = account.currency === line.currency ? amount : amountBase;
+        const deal = await dealRates(tx, {
+          currency: line.currency,
+          accountCurrency: account.currency,
+          rate: s.rate,
+          date: valueDate ?? new Date(),
+        });
         const txn = await postTransaction(tx, {
           accountId: s.accountId,
           type: "LANDED_COST",
-          amountDelta: cash.negated(),
+          amountDelta: deal.inAccount(amount).negated(),
+          ...deal.cash,
           sourceType: "LANDED_COST",
           sourceId: doc.id,
           valueDate,
           description:
             input.note ??
-            (account.currency === line.currency
-              ? label
-              : `${label} · ${amount.toString()} ${line.currency} @ ${rate.toString()}`),
+            (deal.crosses
+              ? `${label} · ${amount.toString()} ${line.currency} @ ${deal.toAccount.toDecimalPlaces(6).toString()}`
+              : label),
           externalRef: input.externalRef ?? null,
           userId: user?.id ?? null,
         });
         cashTxnId = txn.id;
         cashTxnIds.push(txn.id);
-        if (line.currency !== MEASURE_CURRENCY) usdRate = txn.usdRate;
+        // What the payment was worth, against the line's own base value: its
+        // currency may have moved against the base since the cost was entered.
+        if (line.currency !== MEASURE_CURRENCY)
+          usdRate = deal.record.usdRate.times(rate).div(deal.record.exchangeRate).toDecimalPlaces(6);
       } else {
         // VENDOR: the obligation moves rather than being discharged. It lands on
         // the vendor of the invoice these costs belong to, in the LINE's
@@ -596,9 +597,12 @@ export type LandedCostLineRow = {
   /** What was quoted, in `currency`. */
   amount: string;
   currency: Currency;
+  /** The frozen rate into base. */
   exchangeRate: string;
-  /** amount × exchangeRate, in base currency. */
-  amountBase: string;
+  /** The rate as people read it: this many `currency` to one dollar. "" when unknown. */
+  perUsd: string;
+  /** What the cost is worth in dollars, at that rate. "" when unknown. */
+  amountUsd: string;
   /** Settled so far, in THIS line's currency. */
   paidAmount: string;
   /** Still owed on this cost, in THIS line's currency. */
@@ -611,7 +615,7 @@ export type LandedCostRow = {
   containerNo: string | null;
   note: string | null;
   status: "UNPAID" | "PARTIAL" | "PAID";
-  /** Base currency — the document has no currency of its own since Phase 3.5. */
+  /** All three in the main currency, summed from the lines. "" when a line has no known value. */
   total: string;
   paidAmount: string;
   remaining: string;
@@ -621,11 +625,12 @@ export type LandedCostRow = {
 
 export type LandedCostSummary = {
   rows: LandedCostRow[];
-  total: string; // Σ of the documents, in BASE currency
+  total: string; // Σ of the documents, in the main currency; "" when one is unknown
   rate: string; // the multiplier itself, e.g. "1.2"
   /** Goods on the order have been received: changes now write adjustments. */
   received: boolean;
-  /** The base currency, so the UI can label `total` without asking again. */
+  /** What `total` is in, so the UI can label it without asking again. */
+  mainCurrency: Currency;
   baseCurrency: Currency;
   /** The invoice's own currency, for the "quoted in" side of the breakdown. */
   invoiceCurrency: Currency;
@@ -635,18 +640,39 @@ const landedCostInclude = {
   lines: { include: { category: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
 } satisfies Prisma.LandedCostInclude;
 
+/**
+ * A document's figures in dollars. Paid is the share of each line's booked value
+ * its payments cleared — the same curve the journal uses — so paid + remaining
+ * is always the total, whatever the rate was on the day money moved.
+ */
+function usdTotals(
+  lines: { amount: Prisma.Decimal; paidAmount: Prisma.Decimal; amountUsd: Prisma.Decimal | null }[],
+): { total: Prisma.Decimal; paid: Prisma.Decimal } | null {
+  let total = ZERO;
+  let paid = ZERO;
+  for (const l of lines) {
+    if (l.amountUsd == null) return null;
+    total = total.plus(l.amountUsd);
+    paid = paid.plus(
+      landedShareUsd({ lineAmount: l.amount, lineAmountUsd: l.amountUsd, paidBefore: ZERO, paying: l.paidAmount }),
+    );
+  }
+  return { total, paid };
+}
+
 function toLandedCostRow(
   c: Prisma.LandedCostGetPayload<{ include: typeof landedCostInclude }>,
 ): LandedCostRow {
+  const usd = usdTotals(c.lines);
   return {
     id: c.id,
     ref: c.ref,
     containerNo: c.containerNo,
     note: c.note,
     status: c.status,
-    total: decimalToString(c.total),
-    paidAmount: decimalToString(c.paidAmount),
-    remaining: decimalToString(c.total.minus(c.paidAmount)),
+    total: decimalToString(usd?.total),
+    paidAmount: decimalToString(usd?.paid),
+    remaining: decimalToString(usd?.total.minus(usd.paid)),
     date: c.date,
     lines: c.lines.map((l) => ({
       id: l.id,
@@ -656,7 +682,10 @@ function toLandedCostRow(
       amount: decimalToString(l.amount),
       currency: l.currency,
       exchangeRate: decimalToString(l.exchangeRate),
-      amountBase: decimalToString(l.amountBase),
+      perUsd: decimalToString(
+        l.currency === MEASURE_CURRENCY ? ONE : l.usdRate?.dividedBy(l.exchangeRate).toDecimalPlaces(6),
+      ),
+      amountUsd: decimalToString(l.amountUsd),
       paidAmount: decimalToString(l.paidAmount),
       remaining: decimalToString(l.amount.minus(l.paidAmount)),
     })),
@@ -665,16 +694,17 @@ function toLandedCostRow(
 
 export async function getLandedCosts(invoiceId: string): Promise<LandedCostSummary | null> {
   await enforce("invoices:read");
-  const [invoice, base] = await Promise.all([
+  const [invoice, base, main] = await Promise.all([
     prisma.invoice.findUnique({
       where: { id: invoiceId },
-      select: { currency: true, direction: true },
+      select: { currency: true, direction: true, subtotalUsd: true },
     }),
     getBaseCurrency(),
+    getMainCurrency(),
   ]);
   if (!invoice || invoice.direction !== "PURCHASE") return null;
 
-  const [rows, rate, received] = await Promise.all([
+  const [rows, baseRate, received] = await Promise.all([
     prisma.landedCost.findMany({
       where: { invoiceId },
       include: landedCostInclude,
@@ -684,11 +714,16 @@ export async function getLandedCosts(invoiceId: string): Promise<LandedCostSumma
     orderReceived(prisma, invoiceId),
   ]);
 
+  const lines = rows.flatMap((r) => r.lines);
+  // The multiplier the dollar cost took. The base one only stands in for an old
+  // purchase with no dollar value on file.
+  const rate = landedRateUsd(invoice.subtotalUsd, lines.map((l) => l.amountUsd)) ?? baseRate;
   return {
     rows: rows.map(toLandedCostRow),
-    total: decimalToString(money(rows.reduce((s, r) => s.plus(r.total), ZERO))),
+    total: decimalToString(usdTotals(lines)?.total),
     rate: decimalToString(rate),
     received,
+    mainCurrency: main,
     baseCurrency: base,
     invoiceCurrency: invoice.currency,
   };
@@ -715,8 +750,8 @@ export async function listCostCategoryOptions() {
 // could not find unless you already knew which invoice it was buried under.
 //
 // The list is only honestly SUMMABLE because of §3.5.4 — every document's total
-// is now base currency, so "we spent 340,000 LYD on freight and customs this
-// year" is a question with an answer.
+// is in one currency, so "we spent $48,000 on freight and customs this year" is
+// a question with an answer.
 // ---------------------------------------------------------------------------
 
 export type LandedCostListRow = LandedCostRow & {
@@ -773,13 +808,18 @@ export async function listLandedCosts(
   } satisfies Prisma.LandedCostInclude;
 
   const [raw, total] = await Promise.all([
-    prisma.landedCost.findMany({
-      where,
-      orderBy,
-      skip: offset(params),
-      take: params.pageSize,
-      include: listInclude,
-    }),
+    params.sort?.field === "total"
+      ? pageByTotal(where, params.sort.dir, offset(params), params.pageSize).then(async (ids) => {
+          const found = await prisma.landedCost.findMany({ where: { id: { in: ids } }, include: listInclude });
+          return found.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+        })
+      : prisma.landedCost.findMany({
+          where,
+          orderBy,
+          skip: offset(params),
+          take: params.pageSize,
+          include: listInclude,
+        }),
     prisma.landedCost.count({ where }),
   ]);
 
@@ -792,6 +832,30 @@ export async function listLandedCosts(
     lineCount: c.lines.length,
   }));
   return { rows, total };
+}
+
+/**
+ * One page of ids ordered by dollar total. The total is a sum over lines, which
+ * the database cannot order by here, and there is one document per shipment, so
+ * reading them all is cheap. Unknown totals go last either way.
+ */
+async function pageByTotal(
+  where: Prisma.LandedCostWhereInput,
+  dir: "asc" | "desc",
+  skip: number,
+  take: number,
+): Promise<string[]> {
+  const docs = await prisma.landedCost.findMany({
+    where,
+    select: { id: true, lines: { select: { amount: true, paidAmount: true, amountUsd: true } } },
+    orderBy: { id: "asc" },
+  });
+  const totals = docs.map((d) => ({ id: d.id, total: usdTotals(d.lines)?.total ?? null }));
+  totals.sort((a, b) => {
+    if (a.total === null || b.total === null) return Number(a.total === null) - Number(b.total === null);
+    return dir === "asc" ? a.total.comparedTo(b.total) : b.total.comparedTo(a.total);
+  });
+  return totals.slice(skip, skip + take).map((d) => d.id);
 }
 
 /** Vendors that actually have landed costs — the filter's option set. */
@@ -814,7 +878,7 @@ export async function listLandedCostVendorOptions() {
  */
 export async function getLandedCost(id: string) {
   await enforce("invoices:read");
-  const [doc, base] = await Promise.all([
+  const [doc, base, main] = await Promise.all([
     prisma.landedCost.findUnique({
       where: { id },
       include: {
@@ -856,7 +920,7 @@ export async function getLandedCost(id: string) {
             vendorRef: true,
             currency: true,
             subtotal: true,
-            subtotalBase: true,
+            subtotalUsd: true,
             customerId: true,
             customer: { select: { name: true } },
           },
@@ -868,18 +932,33 @@ export async function getLandedCost(id: string) {
       },
     }),
     getBaseCurrency(),
+    getMainCurrency(),
   ]);
   if (!doc) return null;
   const received = await orderReceived(prisma, doc.invoiceId);
+
+  // What each payment cleared of its cost's booked dollars, in the order they
+  // were made, so the payments add up to the paid figure above them.
+  const lineById = new Map(doc.lines.map((l) => [l.id, l]));
+  const paidBefore = new Map<string, Prisma.Decimal>();
+  const clearedUsd = (p: (typeof doc.payments)[number]) => {
+    const line = p.landedCostLineId ? lineById.get(p.landedCostLineId) : undefined;
+    if (!line) return p.amountUsd;
+    if (line.amountUsd == null) return null;
+    const before = paidBefore.get(line.id) ?? ZERO;
+    paidBefore.set(line.id, before.plus(p.lineAmount));
+    return landedShareUsd({ lineAmount: line.amount, lineAmountUsd: line.amountUsd, paidBefore: before, paying: p.lineAmount });
+  };
 
   return {
     ...toLandedCostRow(doc),
     invoiceId: doc.invoiceId,
     invoiceRef: doc.invoice.vendorRef ?? doc.invoice.ref,
     invoiceCurrency: doc.invoice.currency,
-    invoiceNetBase: decimalToString(doc.invoice.subtotalBase),
+    invoiceNetUsd: decimalToString(doc.invoice.subtotalUsd),
     vendorId: doc.invoice.customerId,
     vendorName: doc.invoice.customer?.name ?? "—",
+    mainCurrency: main,
     baseCurrency: base,
     received,
     // Books 3d: the changes made after goods were received, newest first.
@@ -905,12 +984,19 @@ export async function getLandedCost(id: string) {
       paidBy: (p.creditEntryId ? "VENDOR" : "CASH") as "CASH" | "VENDOR",
       /** The cost this settled. Null on rows written before payments were line-scoped. */
       lineLabel: p.landedCostLine?.label ?? null,
-      /** In base — what moved the document's paid figure. */
-      amount: decimalToString(p.amount),
+      /** In dollars — its share of the document's paid figure. */
+      amountUsd: decimalToString(clearedUsd(p)),
       /** In the cost's own currency — what the user actually settled. */
       lineAmount: decimalToString(p.lineAmount),
       lineCurrency: p.lineCurrency,
-      exchangeRate: decimalToString(p.exchangeRate),
+      /** The cost's own rate, this many of its currency to one dollar. */
+      perUsd: decimalToString(
+        p.lineCurrency === MEASURE_CURRENCY
+          ? ONE
+          : (p.landedCostLineId ? lineById.get(p.landedCostLineId) : undefined)?.usdRate
+              ?.dividedBy(p.exchangeRate)
+              .toDecimalPlaces(6),
+      ),
       date: p.cashTxn?.valueDate ?? p.creditEntry?.valueDate ?? p.createdAt,
       accountId: p.cashTxn?.account.id ?? null,
       accountName: p.cashTxn?.account.name ?? null,

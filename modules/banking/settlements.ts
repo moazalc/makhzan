@@ -88,9 +88,30 @@ const settlementInclude = {
   toParty: { select: { id: true, code: true, name: true, displayName: true } },
 } satisfies Prisma.PartySettlementInclude;
 
-export type SettlementRow = Prisma.PartySettlementGetPayload<{
+type SettlementRecord = Prisma.PartySettlementGetPayload<{
   include: typeof settlementInclude;
 }>;
+/** With what each leg was worth in the main currency, from the entries it booked. */
+export type SettlementRow = SettlementRecord & {
+  fromMain: Prisma.Decimal | null;
+  toMain: Prisma.Decimal | null;
+};
+
+async function withWorth(rows: SettlementRecord[]): Promise<SettlementRow[]> {
+  const entries = await prisma.creditEntry.findMany({
+    where: { sourceType: "SETTLEMENT", sourceId: { in: rows.map((r) => r.id) } },
+    select: { sourceId: true, counterpartyId: true, direction: true, currency: true, amountDeltaUsd: true },
+  });
+  const worth = (id: string, party: string, direction: string, currency: string) =>
+    entries
+      .find((e) => e.sourceId === id && e.counterpartyId === party && e.direction === direction && e.currency === currency)
+      ?.amountDeltaUsd?.abs() ?? null;
+  return rows.map((r) => ({
+    ...r,
+    fromMain: worth(r.id, r.fromPartyId, r.fromDirection, r.fromCurrency),
+    toMain: worth(r.id, r.toPartyId, r.toDirection, r.toCurrency),
+  }));
+}
 
 export type ListSettlementsParams = ListParams & {
   partyId?: string;
@@ -147,15 +168,16 @@ export async function listPartySettlements(params: ListSettlementsParams) {
     }),
     prisma.partySettlement.count({ where }),
   ]);
-  return { rows, total };
+  return { rows: await withWorth(rows), total };
 }
 
 export async function getPartySettlement(id: string) {
   await enforce("banking:read");
-  return prisma.partySettlement.findUnique({
+  const row = await prisma.partySettlement.findUnique({
     where: { id },
     include: settlementInclude,
   });
+  return row ? (await withWorth([row]))[0] : null;
 }
 
 /**

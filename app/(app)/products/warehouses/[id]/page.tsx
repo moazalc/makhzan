@@ -7,7 +7,7 @@ import { getCalendar } from "@/lib/calendar/calendar";
 import { parseListParams } from "@/lib/list-params";
 import { countryName } from "@/lib/countries";
 import { formatDate, formatNumber, formatMoney, decimalToString } from "@/lib/format";
-import { MEASURE_CURRENCY } from "@/lib/measure";
+import { getMainCurrency } from "@/lib/fx";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
 import {
   getWarehouseById,
@@ -83,6 +83,7 @@ export default async function WarehouseDetailPage({
   ]);
 
   const locale = await getLocale();
+  const mainCurrency = await getMainCurrency();
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.warehouses;
@@ -106,7 +107,7 @@ export default async function WarehouseDetailPage({
     carName: p.carName,
     manufacturer: p.manufacturer?.name ?? null,
     price: decimalToString(p.retailPrice ?? p.sellPrice ?? 0),
-    currency: p.currency ?? "LYD",
+    currency: p.currency,
   }));
 
   const last = summary?.lastMovement ?? null;
@@ -197,7 +198,7 @@ export default async function WarehouseDetailPage({
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))]">
           <Tile label={ts.value}>
             <div className="text-2xl font-semibold tabular-nums">
-              {formatMoney(summary.totalCost, MEASURE_CURRENCY, locale)}
+              {formatMoney(summary.totalCost, mainCurrency, locale)}
             </div>
             <p className={cn("text-sm", summary.uncosted > 0 ? "text-warning" : "text-muted-foreground")}>
               {summary.uncosted > 0
@@ -321,6 +322,7 @@ async function StockTab({
   ]);
 
   const locale = await getLocale();
+  const mainCurrency = await getMainCurrency();
   const t = (await getDictionary(locale)).warehouses.stock.states;
   const base = `/products/warehouses/${warehouseId}`;
   const chips: { key: "all" | "low" | "out"; href: string; count?: number }[] = [
@@ -355,7 +357,7 @@ async function StockTab({
         })}
       </div>
       <DataTable
-        columns={stockColumns({ warehouses, measureCurrency: MEASURE_CURRENCY, canAdjust })}
+        columns={stockColumns({ warehouses, measureCurrency: mainCurrency, canAdjust })}
         rows={rows}
         total={total}
         page={listParams.page}

@@ -1,10 +1,8 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
 import { guardPage } from "@/lib/rbac/guard";
 import {
-  getDailyBankRate,
-  getDailyRates,
   getPaymentAccounts,
   getSellableProductPage,
   getWarehouseStockForProducts,
@@ -26,8 +24,7 @@ export default async function CounterSalePage() {
   await guardPage("invoices:read", "invoices:create", "invoices:validate");
 
   const locale = await getLocale();
-  const baseCurrency = await getBaseCurrency();
-  const [dict, firstPage, warehouses, accounts, dailyRates, dailyBankRate] = await Promise.all([
+  const [dict, firstPage, warehouses, accounts] = await Promise.all([
     getDictionary(locale),
     // Only the first page: the builder searches the rest through a server
     // action rather than shipping the whole catalogue to the counter.
@@ -37,10 +34,7 @@ export default async function CounterSalePage() {
     // needing `warehouses:read` to sell a filter would be the wrong permission
     // asked at the wrong moment.
     getWarehouseStockForProducts([]),
-    getPaymentAccounts(baseCurrency),
-    getDailyRates(),
-    // A transfer is priced at today's bank rate (مصرف), and refused without one.
-    getDailyBankRate(),
+    getPaymentAccounts(await getMainCurrency()),
   ]);
   const t = dict.invoices.counter;
 
@@ -49,7 +43,6 @@ export default async function CounterSalePage() {
     id: a.id,
     name: a.name,
     currency: a.currency,
-    type: a.type,
   }));
 
   // A counter sale cannot happen without somewhere to sell from and somewhere
@@ -71,12 +64,9 @@ export default async function CounterSalePage() {
       <CounterSaleBuilder
         warehouses={shelves}
         accounts={drawers}
-        baseCurrency={baseCurrency}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}
         locale={locale}
-        dailyRates={dailyRates}
-        dailyBankRate={dailyBankRate}
       />
     </Page>
   );

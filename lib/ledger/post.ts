@@ -41,9 +41,9 @@ export type JournalEntryInput = {
   reversesId?: string | null;
   createdById?: string | null;
   /**
-   * Lets a line carry amount 0 (books 3c, Decision 7): a revaluation moves USD
-   * with no held amount. Implied by kind REVALUATION; reverseJournal sets it
-   * for a revaluation's reversal.
+   * Lets a line carry amount 0: the worth of an account moves and no money
+   * does (settle-worth.ts). Implied by kind REVALUATION, which old month closes
+   * posted; reverseJournal sets it for the reversal of one.
    */
   allowZeroAmount?: boolean;
   lines: JournalLineInput[];

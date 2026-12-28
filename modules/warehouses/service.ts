@@ -9,8 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { rateRowOn } from "@/lib/fx";
-import { handCostUsd } from "@/lib/cost-usd";
+import { rateRowOn, toBase } from "@/lib/fx";
 import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 import { nextRef, peekRef } from "@/lib/sequence";
@@ -791,14 +790,12 @@ export async function receiveStock(input: ReceiveStockInput) {
   await enforce("stock:adjust");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
-    const unitCost = input.unitCost != null ? new Prisma.Decimal(input.unitCost) : null;
-    // A typed cost is measured at the cash rate now — the same rule the USD
-    // replay applies to hand costs. It is recorded on the movement only: a hand
+    // The cost is typed in the main currency and kept as typed; the dinar figure
+    // is derived at the cash rate now. It is recorded on the movement only: a hand
     // entry never moves Product.costPriceUsd (that is receiving's job).
-    const unitCostUsd =
-      unitCost == null
-        ? null
-        : handCostUsd(unitCost, (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null);
+    const unitCostUsd = input.unitCost != null ? new Prisma.Decimal(input.unitCost).toDecimalPlaces(6) : null;
+    const rate = unitCostUsd ? ((await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null) : null;
+    const unitCost = unitCostUsd && rate ? toBase(unitCostUsd, rate) : null;
     const movement = await applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,

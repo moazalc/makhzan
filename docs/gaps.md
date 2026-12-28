@@ -479,6 +479,8 @@ proportion to what is refunded.
 
 ## A corrected bank rate does not restate past payments
 
+**Closed 2026-12-28.** No longer applies: there is one rate per currency and nothing reads bank rates.
+
 **What.** Correcting a bank rate (Settings › Exchange rates) only affects later
 lookups. Payments and counter sales already settled at the wrong rate keep
 it, with their `bankRateDiffUsd`. Unlike a cash-rate correction, the
@@ -767,6 +769,8 @@ just as unlikely in real data.
 ---
 
 ## Books 2c: Phase 3's revaluation must include salary advances
+
+**Closed 2026-12-28.** No longer applies: month close does not revalue any more.
 
 **What.** `giveAdvance`, `repayAdvance` and the deduction in `paySalary` move
 `salaryAdvances` at each event's own rate. After a rate move, an advance repaid
@@ -1141,6 +1145,8 @@ Rerunning the history replay (`pnpm db:replay:journal`) after months are closed 
 
 ## Books 3c: revaluation reads every money account; a new money account type must be added to its list
 
+**Closed 2026-12-28.** No longer applies: month close does not revalue any more.
+
 **What.** The revaluation covers every cash account and a fixed list of party and employee accounts (receivables, customer credit, payables, loans given and taken, salary advances, salaries to pay, expenses to pay, landed costs to pay). A new kind of account that holds a foreign currency would be left out of the revaluation without any warning.
 
 **Why it's still open.** The list is short and every account in it is known today.
@@ -1153,6 +1159,8 @@ Rerunning the history replay (`pnpm db:replay:journal`) after months are closed 
 ---
 
 ## Books 3c: the revaluation rate counts the end of the UTC day
+
+**Closed 2026-12-28.** No longer applies: month close does not revalue any more.
 
 **What.** The month-end revaluation reads the rate through the end of the UTC day of the month's last day. The business timezone is Tripoli, two hours ahead, so a rate entered between 00:00 and 02:00 Tripoli time on the 1st of the next month is used to value the closing month.
 

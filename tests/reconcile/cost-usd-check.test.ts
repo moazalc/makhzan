@@ -34,7 +34,7 @@ async function usdCost() {
   return result!.failures;
 }
 
-function productInput(costPriceBase: string) {
+function productInput(costPriceUsd: string) {
   return productInputSchema.parse({
     label: "فلتر",
     forSale: true,
@@ -44,7 +44,7 @@ function productInput(costPriceBase: string) {
     unit: "PIECE",
     sellPrice: "",
     retailPrice: "",
-    costPriceBase,
+    costPriceUsd,
     bulkMarginPct: "",
     retailMarginPct: "",
     taxRate: "",
@@ -116,10 +116,10 @@ beforeEach(async () => {
 
 describe("usd-cost", () => {
   it("a flow through receipt, typed cost, sale and delivery passes", async () => {
-    // Typed 90 LYD = 10 USD; 5 in by hand at 90 (10 USD, average untouched);
+    // Typed 10 USD (90 LYD); 5 in by hand at 10 (90 LYD, average untouched);
     // 5 received at 180 LYD = 20 USD → average (5×10 + 5×20) / 10 = 15.
-    const s = await setup("90");
-    await receiveStock({ productId: s.productId, warehouseId: s.warehouseId, quantity: "5", initial: false, unitCost: "90" });
+    const s = await setup("10");
+    await receiveStock({ productId: s.productId, warehouseId: s.warehouseId, quantity: "5", initial: false, unitCost: "10" });
     await buy(s, "5", "180");
     const delivery = await sell(s, 3);
 
@@ -190,7 +190,7 @@ describe("usd-cost", () => {
       warehouseId: s.warehouseId,
       quantity: "4",
       initial: false,
-      unitCost: "70",
+      unitCost: "10",
     });
     expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
     expect(await usdCost()).toEqual([]);
@@ -208,13 +208,13 @@ describe("usd-cost", () => {
   });
 
   it("a rate correction after a receipt does not fail usd-cost", async () => {
-    // Received at the invoice's usdRate 9 (180 LYD = 20 USD). Correcting that
-    // rate re-measures the invoice, but the receipt keeps what it saw.
+    // Received at the invoice's usdRate 9 (180 LYD = 20 USD). Both are posted,
+    // so correcting that rate moves neither.
     const s = await setup();
     const receipt = await buy(s, "5", "180");
     await correctExchangeRate({ id: cashRateId, rateToBase: "10", note: "Typo" });
     const bill = await prisma.invoice.findFirstOrThrow({ where: { direction: "PURCHASE" } });
-    expect(bill.usdRate!.equals(dec(10))).toBe(true);
+    expect(bill.usdRate!.equals(dec(9))).toBe(true);
     const line = await prisma.receiptLine.findFirstOrThrow({ where: { receiptId: receipt.id } });
     expect(line.unitCostUsd!.equals(dec(20))).toBe(true);
 
@@ -230,7 +230,7 @@ describe("usd-cost", () => {
       warehouseId: s.warehouseId,
       quantity: "2",
       initial: false,
-      unitCost: "90",
+      unitCost: "10",
     });
     expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);

@@ -18,7 +18,7 @@ import {
 } from "@/modules/invoices/service";
 
 // A cost typed by hand (product form, product edit, import) is recorded in
-// ProductCostChange and converted to USD at the CASH rate.
+// ProductCostChange in the main currency, with its dinar twin at the CASH rate.
 
 function input(over: Record<string, unknown> = {}) {
   return productInputSchema.parse({
@@ -30,7 +30,7 @@ function input(over: Record<string, unknown> = {}) {
     unit: "PIECE",
     sellPrice: "",
     retailPrice: "",
-    costPriceBase: "",
+    costPriceUsd: "",
     bulkMarginPct: "",
     retailMarginPct: "",
     taxRate: "",
@@ -57,7 +57,7 @@ beforeEach(async () => {
 
 describe("hand-typed costs", () => {
   it("creating a product with a cost records it in USD", async () => {
-    const p = await createProduct(input({ costPriceBase: "70" }));
+    const p = await createProduct(input({ costPriceUsd: "10" }));
     const rows = await changes(p.id);
     expect(rows).toHaveLength(1);
     expect(rows[0].source).toBe("FORM");
@@ -75,14 +75,14 @@ describe("hand-typed costs", () => {
   });
 
   it("editing without changing the cost records nothing", async () => {
-    const p = await createProduct(input({ costPriceBase: "70" }));
-    await updateProduct(p.id, input({ costPriceBase: "70.00", label: "فلتر زيت" }));
+    const p = await createProduct(input({ costPriceUsd: "10" }));
+    await updateProduct(p.id, input({ costPriceUsd: "10.00", label: "فلتر زيت" }));
     expect(await changes(p.id)).toHaveLength(1);
   });
 
   it("editing to a new cost records a change", async () => {
-    const p = await createProduct(input({ costPriceBase: "70" }));
-    await updateProduct(p.id, input({ costPriceBase: "140" }));
+    const p = await createProduct(input({ costPriceUsd: "10" }));
+    await updateProduct(p.id, input({ costPriceUsd: "20" }));
     const rows = await changes(p.id);
     expect(rows).toHaveLength(2);
     expect(rows[1].costUsd!.equals(dec(20))).toBe(true);
@@ -91,7 +91,7 @@ describe("hand-typed costs", () => {
   });
 
   it("clearing the cost clears the USD cost", async () => {
-    const p = await createProduct(input({ costPriceBase: "70" }));
+    const p = await createProduct(input({ costPriceUsd: "10" }));
     await updateProduct(p.id, input());
     const rows = await changes(p.id);
     expect(rows).toHaveLength(2);
@@ -103,9 +103,9 @@ describe("hand-typed costs", () => {
   });
 
   it("an import that sets a cost records an IMPORT row", async () => {
-    const headers = ["label", "costPriceBase"];
+    const headers = ["label", "costPriceUsd"];
     const rows = [
-      ["فلتر زيت", "70"],
+      ["فلتر زيت", "10"],
       ["مكبح", ""],
     ];
     const plan = await planImport({
@@ -125,27 +125,27 @@ describe("hand-typed costs", () => {
     expect(await changes(bare.id)).toHaveLength(0);
   });
 
-  it("a typed cost converts at the cash rate, not a bank rate", async () => {
+  it("the dinar twin uses the cash rate, not a bank rate", async () => {
     await prisma.exchangeRate.create({
       data: { currency: "USD", type: "BANK", effectiveFrom: new Date("2021-01-01T00:00:00.000Z"), rateToBase: dec(5) },
     });
-    const p = await createProduct(input({ costPriceBase: "70" }));
+    const p = await createProduct(input({ costPriceUsd: "10" }));
     const [row] = await changes(p.id);
     expect(row.usdRate!.equals(dec(7))).toBe(true);
-    expect(row.costUsd!.equals(dec(10))).toBe(true);
+    expect(row.costBase!.equals(dec(70))).toBe(true);
   });
 
-  it("with no cash rate on file the USD cost stays unknown", async () => {
+  it("with no cash rate on file the typed cost still stands", async () => {
     await prisma.exchangeRate.deleteMany();
-    const p = await createProduct(input({ costPriceBase: "70" }));
+    const p = await createProduct(input({ costPriceUsd: "10" }));
     const [row] = await changes(p.id);
-    expect(row.costBase!.equals(dec(70))).toBe(true);
-    expect(row.costUsd).toBeNull();
+    expect(row.costUsd!.equals(dec(10))).toBe(true);
+    expect(row.costBase).toBeNull();
     expect(row.usdRate).toBeNull();
   });
 
   it("a hand-typed cost seeds the average the next receipt blends with", async () => {
-    const p = await createProduct(input({ costPriceBase: "70" }));
+    const p = await createProduct(input({ costPriceUsd: "10" }));
     const warehouse = await makeWarehouse();
     const vendor = await makeThirdParty();
     await receiveStock({ productId: p.id, warehouseId: warehouse.id, quantity: "10", initial: false });

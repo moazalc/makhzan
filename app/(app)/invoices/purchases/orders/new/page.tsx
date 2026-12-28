@@ -3,13 +3,12 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
   getVendorOptions,
   getPurchasableProductPage,
-  getDailyRates,
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency, perUsdRates } from "@/lib/fx";
 
 export default async function NewPurchaseOrderPage({
   searchParams,
@@ -21,6 +20,7 @@ export default async function NewPurchaseOrderPage({
   // `?q=` opens the catalogue on a search — "New order" from a product's page.
   const { party, q } = await searchParams;
   const initialQuery = typeof q === "string" && q.trim() ? q.trim() : undefined;
+  const mainCurrency = await getMainCurrency();
   const [vendors, firstPage] = await Promise.all([
     getVendorOptions(),
     getPurchasableProductPage({ page: 1, q: initialQuery }),
@@ -30,7 +30,7 @@ export default async function NewPurchaseOrderPage({
     id: v.id,
     code: v.code,
     name: v.name,
-    currency: v.currency ?? "LYD",
+    currency: v.currency ?? mainCurrency,
   }));
 
   const locale = await getLocale();
@@ -45,8 +45,8 @@ export default async function NewPurchaseOrderPage({
         initialTotal={firstPage.total}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
-        baseCurrency={await getBaseCurrency()}
-        dailyRates={await getDailyRates()}
+        mainCurrency={mainCurrency}
+        perMain={await perUsdRates()}
         initialVendorId={typeof party === "string" ? party : undefined}
         initialQuery={initialQuery}
       />

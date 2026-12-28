@@ -116,8 +116,8 @@ describe("costing in base currency", () => {
     const landed = await createLandedCost({
       invoiceId: invoice.id,
       lines: [
-        { label: "Freight", categoryId: s.categoryId, amount: "200", currency: "USD", exchangeRate: "9" },
-        { label: "Customs", categoryId: s.categoryId, amount: "1500", currency: "LYD", exchangeRate: "1" },
+        { label: "Freight", categoryId: s.categoryId, amount: "200", currency: "USD" },
+        { label: "Customs", categoryId: s.categoryId, amount: "1500", currency: "LYD", perUsd: "9" },
       ],
     });
     // 200 × 9 = 1,800, plus 1,500 = 3,300 LYD.

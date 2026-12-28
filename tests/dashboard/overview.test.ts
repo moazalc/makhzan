@@ -219,7 +219,7 @@ describe("cash flow this month", () => {
     await asSuperAdmin();
   });
 
-  it("sums the base column and ignores transfers between our own accounts", async () => {
+  it("sums the main-currency column and ignores transfers between our own accounts", async () => {
     const account = await anAccount("0", null);
     const row = (
       type: "INVOICE_PAYMENT_IN" | "EXPENSE" | "TRANSFER_IN" | "TRANSFER_OUT",
@@ -230,7 +230,8 @@ describe("cash flow this month", () => {
           accountId: account.id,
           type,
           amountDelta: dec(base),
-          amountDeltaBase: dec(base),
+          amountDeltaBase: dec(base).times(5),
+          amountDeltaUsd: dec(base),
           balanceAfter: dec("0"),
           valueDate: new Date(),
         },
@@ -262,7 +263,8 @@ describe("cash flow this month", () => {
           accountId: account.id,
           type: "MANUAL_IN",
           amountDelta: dec(base),
-          amountDeltaBase: dec(base),
+          amountDeltaBase: dec(base).times(5),
+          amountDeltaUsd: dec(base),
           balanceAfter: dec("0"),
           valueDate,
           reversalOfId,

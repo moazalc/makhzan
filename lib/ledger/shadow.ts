@@ -1,6 +1,7 @@
 import type { JournalMode, Prisma } from "@/lib/generated/prisma/client";
 import { JournalError, periodOf } from "./post";
 import { activeEntryFor, reverseJournal } from "./reverse";
+import { atBookWorth } from "./cash-worth";
 import { postRule } from "./rules/post-rule";
 import { loaderFor, makeLoadCtx } from "./load";
 import { firstOpenDate, isPeriodClosedRow } from "./periods";
@@ -127,7 +128,8 @@ async function post(
   if (entry.lines.length === 0) return { status: "EMPTY", fills };
   const movable = action === "REPOST" || sourceType === "INVOICE_DISCOUNT";
   const date = movable ? await firstOpenDate(tx, entry.date) : entry.date;
-  const posted = await postRule(tx, { ...entry, date }, { createdById: opts.createdById });
+  const atWorth = await atBookWorth(tx, sourceType, sourceId, entry);
+  const posted = await postRule(tx, { ...atWorth, date }, { createdById: opts.createdById });
   return { status: "POSTED", entryId: posted.id, fills };
 }
 
@@ -176,21 +178,4 @@ export function repostSource(
     await unpost(tx, sourceType, sourceId, args);
     return post(tx, sourceType, sourceId, "REPOST", args);
   });
-}
-
-/**
- * Reposts a source only if it already has an active entry, keeping that
- * entry's date (books 2d, Decision 11: rate corrections). A source never
- * posted (a draft, or written while the mode was OFF) is left alone.
- */
-export async function repostIfPosted(
-  tx: Prisma.TransactionClient,
-  sourceType: SourceType,
-  sourceId: string,
-  args: { reason: string } & PostOpts,
-): Promise<PostResult | null> {
-  const active = await activeEntryFor(tx, sourceType, sourceId);
-  if (!active) return null;
-  const { date } = await tx.journalEntry.findUniqueOrThrow({ where: { id: active }, select: { date: true } });
-  return repostSource(tx, sourceType, sourceId, { ...args, date });
 }

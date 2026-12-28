@@ -13,7 +13,7 @@ import {
 } from "@/lib/navigation";
 import { accessChecker, type AccessSnapshot } from "@/lib/rbac/access";
 import type { Locale } from "@/lib/i18n/config";
-import { useI18n } from "@/components/providers/i18n-provider";
+import { useCurrencies, useI18n } from "@/components/providers/i18n-provider";
 import { useNav } from "@/components/layout/nav-state";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -31,7 +31,7 @@ export function Sidebar({
   const { locale, dict } = useI18n();
   const { collapsed, mobileOpen, setMobileOpen } = useNav();
 
-  const items = visibleModules(accessChecker(access));
+  const items = visibleModules(accessChecker(access), useCurrencies().length > 1);
   const activeId = activeModuleId(pathname);
   const activeModule = items.find((m) => m.id === activeId) ?? items[0];
   const pages = [...(extraPages?.[activeModule.id] ?? []), ...activeModule.pages];

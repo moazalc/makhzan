@@ -22,11 +22,11 @@ const TONE: Record<LandedCostListRow["status"], StatusTone> = {
 };
 
 /**
- * The "all shipments" list (spec §3.5.8). Money columns are BASE currency —
- * a landed-cost document has no currency of its own since Phase 3.5, which is
- * exactly what makes this list summable across shipments.
+ * The "all shipments" list (spec §3.5.8). Money columns are in the
+ * main currency, whatever each cost was quoted in, which is what makes this list
+ * summable across shipments.
  */
-export function landedCostColumns(baseCurrency: string): Column<LandedCostListRow>[] {
+export function landedCostColumns(mainCurrency: string): Column<LandedCostListRow>[] {
   return [
     {
       id: "ref",
@@ -98,7 +98,7 @@ export function landedCostColumns(baseCurrency: string): Column<LandedCostListRo
       align: "end",
       cell: (row, { locale }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {formatMoney(row.total, baseCurrency, locale)}
+          {formatMoney(row.total, mainCurrency, locale)}
         </span>
       ),
       exportValue: (row) => decimalToNumber(row.total),
@@ -110,7 +110,7 @@ export function landedCostColumns(baseCurrency: string): Column<LandedCostListRo
       align: "end",
       cell: (row, { locale }) => (
         <span className="whitespace-nowrap tabular-nums text-muted-foreground">
-          {formatMoney(row.paidAmount, baseCurrency, locale)}
+          {formatMoney(row.paidAmount, mainCurrency, locale)}
         </span>
       ),
       exportValue: (row) => decimalToNumber(row.paidAmount),
@@ -122,7 +122,7 @@ export function landedCostColumns(baseCurrency: string): Column<LandedCostListRo
       align: "end",
       cell: (row, { locale }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {formatMoney(row.remaining, baseCurrency, locale)}
+          {formatMoney(row.remaining, mainCurrency, locale)}
         </span>
       ),
       exportValue: (row) => decimalToNumber(row.remaining),
@@ -161,17 +161,17 @@ const invoiceHeader = (key: keyof typeof en.purchases.landedCosts.columns) => ({
 });
 
 export function invoiceLandedCostColumns({
-  baseCurrency,
+  mainCurrency,
   locale,
   /** Rendered in the last column: the Pay dialog and the edit link. */
   actions,
 }: {
-  baseCurrency: string;
+  mainCurrency: string;
   locale: "en" | "ar";
   actions?: (row: InvoiceLandedCostRow) => React.ReactNode;
 }): Column<InvoiceLandedCostRow>[] {
   const lc = (locale === "ar" ? ar : en).purchases.landedCosts;
-  const money = (v: string, l: "en" | "ar") => formatMoney(v, baseCurrency, l);
+  const money = (v: string, l: "en" | "ar") => formatMoney(v, mainCurrency, l);
 
   const columns: Column<InvoiceLandedCostRow>[] = [
     {
@@ -208,9 +208,9 @@ export function invoiceLandedCostColumns({
               </span>
               {/* A converted row shows its original quote AND rate — the number
                   that was agreed, not just the result it produced. */}
-              {line.currency !== baseCurrency && (
+              {line.currency !== mainCurrency && (
                 <span className="text-muted-foreground tabular-nums">
-                  {formatMoney(line.amount, line.currency, l)} × {Number(line.exchangeRate)}
+                  {formatMoney(line.amount, line.currency, l)} ÷ {Number(line.perUsd)}
                 </span>
               )}
             </li>

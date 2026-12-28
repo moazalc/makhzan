@@ -1,4 +1,5 @@
-import { getLocale } from "@/lib/i18n/locale";
+import { getCellContext } from "@/components/data-table/context";
+import { MainTotal } from "@/components/ui/money-pair";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import {
@@ -10,7 +11,6 @@ import { DataTable } from "@/components/data-table/data-table";
 import { Page, PageHeader } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { ViewChips, viewHref } from "@/components/data-table/view-chips";
-import { formatMoney } from "@/lib/format";
 import {
   getExpenseTotals,
   getExpenses,
@@ -68,7 +68,8 @@ export default async function ExpensesPage({
     getExpenseTotals(),
   ]);
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const t = (await getDictionary(locale)).banking.expense;
   const path = "/banking/expenses";
   const chips = [
@@ -96,28 +97,15 @@ export default async function ExpensesPage({
       />
 
       <SummaryStrip>
-        {totals.spentThisMonth.length === 0 ? (
-          <SummaryItem label={t.spentThisMonth} value="—" tone="muted" />
-        ) : (
-          totals.spentThisMonth.map((r) => (
-            <SummaryItem
-              key={`spent-${r.currency}`}
-              label={t.spentThisMonth}
-              value={formatMoney(r.total, r.currency, locale)}
-            />
-          ))
-        )}
-        {totals.toPay.length === 0 ? (
+        <SummaryItem
+          label={t.spentThisMonth}
+          value={<MainTotal {...totals.spentThisMonth} ctx={ctx} />}
+          tone={totals.spentThisMonth.lines.length === 0 ? "muted" : "default"}
+        />
+        {totals.toPay.lines.length === 0 ? (
           <SummaryItem label={t.toPay} value={t.nothingToPay} tone="success" />
         ) : (
-          totals.toPay.map((r) => (
-            <SummaryItem
-              key={`pay-${r.currency}`}
-              label={t.toPay}
-              value={formatMoney(r.total, r.currency, locale)}
-              tone="warning"
-            />
-          ))
+          <SummaryItem label={t.toPay} value={<MainTotal {...totals.toPay} ctx={ctx} />} tone="warning" />
         )}
       </SummaryStrip>
       <ViewChips chips={chips} />

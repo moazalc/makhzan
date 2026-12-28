@@ -41,12 +41,12 @@ import { makeValidatedInvoice, setupSale } from "./invoice-flow";
 const dec = (value: string) => new Prisma.Decimal(value);
 
 /** One purchase (PO → vendor invoice → receive → pay) and one sale (→ deliver → pay). */
-export async function fullFlow() {
-  const setup = await setupSale({ openingBalance: 10000 });
+export async function fullFlow(currency: "LYD" | "USD" = "LYD") {
+  const setup = await setupSale({ openingBalance: 10000, currency });
 
   const po = await createPurchaseOrder({
     customerId: setup.customerId,
-    currency: "LYD",
+    currency,
     discountPct: "0",
     lines: [
       { productId: setup.productId, description: "Part", quantity: "10", unitPrice: "50", discountPct: "0", taxRate: "0" },
@@ -65,7 +65,7 @@ export async function fullFlow() {
     allocations: [{ invoiceId: bill.id, amount: "500" }],
   });
 
-  const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 4, unitPrice: 80 }]);
+  const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 4, unitPrice: 80 }], currency);
   await deliverInvoice({
     invoiceId: invoice.id,
     lines: [{ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "4" }],
@@ -82,12 +82,16 @@ export async function fullFlow() {
  * `fullFlow` plus one of everything else that freezes a USD value: a late
  * discount, a credit note refund, a landed cost and its payment, an expense
  * paid across currencies, a payslip and its payment, and a cross-currency
- * party settlement.
+ * party settlement. `only` runs it all in one currency.
  */
-export async function usdFlow(options: { partyOpenings?: boolean } = {}) {
-  const setup = await fullFlow();
+export async function usdFlow(options: { partyOpenings?: boolean; typedRates?: boolean; only?: "USD" } = {}) {
+  // Rates agreed on the payment itself, which no rate list can reproduce later.
+  const typed = options.typedRates ?? true;
+  const cur = options.only ?? "LYD";
+  const third = options.only ?? "AED";
+  const setup = await fullFlow(cur);
 
-  const { invoice: returned } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }]);
+  const { invoice: returned } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }], cur);
   await registerPayment({
     customerId: setup.customerId,
     accountId: setup.accountId,
@@ -102,13 +106,13 @@ export async function usdFlow(options: { partyOpenings?: boolean } = {}) {
   await validateCreditNote(note.id, { returnToStock: false });
   await refundCreditNote({ creditNoteId: note.id, accountId: setup.accountId, amount: "400" });
 
-  const { invoice: discounted } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 500 }]);
+  const { invoice: discounted } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 500 }], cur);
   await giveDiscount({ invoiceId: discounted.id, amount: "50" });
 
   // A second purchase, not received, so its landed costs stay writable.
   const po = await createPurchaseOrder({
     customerId: setup.customerId,
-    currency: "LYD",
+    currency: cur,
     discountPct: "0",
     lines: [
       { productId: setup.productId, description: "Part", quantity: "5", unitPrice: "50", discountPct: "0", taxRate: "0" },
@@ -121,8 +125,8 @@ export async function usdFlow(options: { partyOpenings?: boolean } = {}) {
   const landed = await createLandedCost({
     invoiceId: bill.id,
     lines: [
-      { label: "Customs", categoryId: category.id, amount: "1500", currency: "LYD", exchangeRate: "1" },
-      { label: "Freight", categoryId: category.id, amount: "200", currency: "USD", exchangeRate: "11" },
+      { label: "Customs", categoryId: category.id, amount: "1500", currency: cur, ...(cur === "LYD" && { perUsd: "5" }) },
+      { label: "Freight", categoryId: category.id, amount: "200", currency: "USD" },
     ],
   });
   const landedLines = await prisma.landedCostLine.findMany({ where: { landedCostId: landed.id } });
@@ -133,14 +137,16 @@ export async function usdFlow(options: { partyOpenings?: boolean } = {}) {
       amount: l.amount.toString(),
       method: "CASH" as const,
       accountId: setup.accountId,
+      // The dollar freight, paid in dinars, at a rate of its own.
+      ...(l.currency !== cur && { rate: typed ? "10.5" : "5" }),
     })),
   });
 
   const usdAccount = await createAccount({ name: "USD", type: "CURRENT", currency: "USD", isDefault: false });
   const expense = await createExpense({ categoryId: category.id, accountId: usdAccount.id, amount: "100" });
-  await payExpense(expense.id, { amount: "100", accountId: setup.accountId, rate: "11" });
+  await payExpense(expense.id, { amount: "100", accountId: setup.accountId, ...(!options.only && { rate: typed ? "11" : "5" }) });
 
-  const employee = await createEmployee({ name: "موظف", baseSalary: "2000", currency: "LYD", status: "ACTIVE" });
+  const employee = await createEmployee({ name: "موظف", baseSalary: "2000", currency: cur, status: "ACTIVE" });
   const payslip = await createPayslip({ employeeId: employee.id, period: "2026-11" });
   await paySalary(payslip.id, { amount: "1500", accountId: setup.accountId });
 
@@ -150,7 +156,7 @@ export async function usdFlow(options: { partyOpenings?: boolean } = {}) {
   // source of their own), instead of raw rows no business action writes.
   if (options.partyOpenings) {
     await postPartyOpeningBalance({ counterpartyId: a.id, currency: "USD", direction: "RECEIVABLE", amount: "1000" });
-    await postPartyOpeningBalance({ counterpartyId: b.id, currency: "AED", direction: "PAYABLE", amount: "5000" });
+    await postPartyOpeningBalance({ counterpartyId: b.id, currency: third, direction: "PAYABLE", amount: "5000" });
   } else await prisma.$transaction(async (tx) => {
     await postCreditEntry(tx, {
       counterpartyId: a.id,
@@ -161,7 +167,7 @@ export async function usdFlow(options: { partyOpenings?: boolean } = {}) {
     });
     await postCreditEntry(tx, {
       counterpartyId: b.id,
-      currency: "AED",
+      currency: third,
       direction: "PAYABLE",
       type: "ACCRUED",
       amountDelta: dec("5000"),
@@ -173,9 +179,9 @@ export async function usdFlow(options: { partyOpenings?: boolean } = {}) {
     fromDirection: "RECEIVABLE",
     fromAmount: "1000",
     toPartyId: b.id,
-    toCurrency: "AED",
+    toCurrency: third,
     toDirection: "PAYABLE",
-    rate: "3.6",
+    ...(!options.only && { rate: "3.6" }),
   });
 
   return { ...setup, discountedId: discounted.id, expenseId: expense.id };

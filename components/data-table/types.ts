@@ -1,3 +1,4 @@
+import type { CurrencyCode } from "@/lib/currencies";
 import type { ReactNode } from "react";
 import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
@@ -10,7 +11,17 @@ import type { Calendar } from "@/lib/calendar/config";
  * exactly the churn this context exists to prevent. It governs DISPLAY only —
  * `exportValue` still hands back a real `Date` (see below), so a spreadsheet
  * gets a date Excel can sum whatever the viewer prefers to read. */
-export type CellContext = { locale: Locale; calendar: Calendar };
+export type CellContext = {
+  locale: Locale;
+  calendar: Calendar;
+  /** The currency every total and value is stated in. */
+  mainCurrency: CurrencyCode;
+  /** Today's rates, "1 main = N of the code": for a balance, never for a document. */
+  perMain: Record<string, string | null>;
+};
+
+/** Enough of it to render a date. */
+export type DateContext = Pick<CellContext, "locale" | "calendar">;
 
 /**
  * A single column in the generic table. `id` doubles as the sort key, so a
@@ -35,7 +46,7 @@ export type Column<Row> = {
    */
   exportValue?: (
     row: Row,
-    ctx: CellContext,
+    ctx: DateContext,
   ) => string | number | boolean | Date | null;
   /** How the XLSX writer should format the cell. Defaults to "text". */
   exportFormat?: ExportCellFormat;

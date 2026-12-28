@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Search } from "lucide-react";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useMainCurrency } from "@/components/providers/i18n-provider";
 import { toast } from "@/components/ui/toast";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import {
@@ -52,6 +52,7 @@ export function ReceiveStockDialog({
   locale: Locale;
 }) {
   const dict = useDict();
+  const mainCurrency = useMainCurrency();
   const t = dict.warehouses;
   const pc = dict.products.columns; // shared product-column labels
   const [open, setOpen] = useState(false);
@@ -209,7 +210,7 @@ export function ReceiveStockDialog({
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="receive-unitCost">{t.receive.unitCost}</Label>
+              <Label htmlFor="receive-unitCost">{t.receive.unitCost} ({mainCurrency})</Label>
               <Input
                 id="receive-unitCost"
                 name="unitCost"

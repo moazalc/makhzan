@@ -1,8 +1,8 @@
+import { worthInMain } from "@/lib/main-money";
+import { getCellContext } from "@/components/data-table/context";
+import { MoneyPair } from "@/components/ui/money-pair";
 import { notFound } from "next/navigation";
-import { getLocale } from "@/lib/i18n/locale";
-import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney } from "@/lib/format";
 import {
   getLoanById,
   getAccountOptions,
@@ -36,16 +36,13 @@ export default async function LoanDetailPage({
   const user = await getCurrentUser();
   const canManage = can(user, "loans:manage");
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
 
-  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.banking.loan;
 
-  // Repayment cash leg must match the loan's currency.
-  const accounts = canManage
-    ? (await getAccountOptions()).filter((a) => a.currency === loan.currency)
-    : [];
+  const accounts = canManage ? await getAccountOptions() : [];
 
   const ledger = await getSourceTransactions("LOAN", loan.id);
 
@@ -73,7 +70,7 @@ export default async function LoanDetailPage({
         actions={
           canManage && loan.status === "OPEN" ? (
             <>
-              <LoanRepayDialog loanId={loan.id} accounts={accounts} />
+              <LoanRepayDialog loanId={loan.id} currency={loan.currency} accounts={accounts} />
               {canReverse && <LoanReverseButton loanId={loan.id} />}
             </>
           ) : undefined
@@ -85,11 +82,18 @@ export default async function LoanDetailPage({
       <SummaryStrip>
         <SummaryItem
           label={t.principal}
-          value={formatMoney(loan.principal, loan.currency, locale)}
+          value={<MoneyPair amount={loan.principal} currency={loan.currency} main={loan.principalUsd} ctx={ctx} />}
         />
         <SummaryItem
           label={t.outstanding}
-          value={formatMoney(loan.outstanding, loan.currency, locale)}
+          value={
+            <MoneyPair
+              amount={loan.outstanding}
+              currency={loan.currency}
+              main={worthInMain(loan.outstanding, ctx.perMain[loan.currency])}
+              ctx={ctx}
+            />
+          }
           tone={loan.status === "OPEN" ? "warning" : "muted"}
         />
         {loan.account && (
@@ -99,7 +103,7 @@ export default async function LoanDetailPage({
 
       {loan.note && <p className="text-sm text-muted-foreground">{loan.note}</p>}
 
-      <LedgerHistory rows={ledger} locale={locale} calendar={calendar} />
+      <LedgerHistory rows={ledger} ctx={ctx} />
     </Page>
   );
 }

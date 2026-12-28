@@ -62,7 +62,7 @@ async function setup() {
 type Setup = Awaited<ReturnType<typeof setup>>;
 
 const freight = (s: Setup, amount: string) => [
-  { label: "Freight", categoryId: s.categoryId, amount, currency: "USD" as const, exchangeRate: "10" },
+  { label: "Freight", categoryId: s.categoryId, amount, currency: "USD" as const },
 ];
 
 const receive = (s: Setup, quantity: string) =>

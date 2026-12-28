@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowLeftRight } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { Page, PageHeader } from "@/components/layout/page";
@@ -28,11 +27,6 @@ export default async function ReportsPage() {
   const reports = visibleReports(can);
 
   const sections = groupBySection(reports, locale);
-  // The one-off before/after page for the switch to dollars. Not a registry
-  // report (no dimension, filter or export), so it is listed by hand, under the
-  // permissions its sales run enforces.
-  const beforeAfter = can("reports:sales") && can("invoices:read");
-
   return (
     <Page width="full">
       <PageHeader title={dict.reports.title} subtitle={dict.reports.subtitle} />
@@ -72,26 +66,6 @@ export default async function ReportsPage() {
         </section>
       ))}
 
-      {beforeAfter && (
-        <section className="space-y-3">
-          <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {dict.reports.beforeAfter.section}
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Card className="relative transition-shadow hover:ring-primary/40">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-base">
-                  <ArrowLeftRight className="size-4 shrink-0 text-muted-foreground" />
-                  <Link href="/reports/before-after" className="after:absolute after:inset-0 hover:underline">
-                    {dict.reports.beforeAfter.title}
-                  </Link>
-                </CardTitle>
-                <CardDescription>{dict.reports.beforeAfter.description}</CardDescription>
-              </CardHeader>
-            </Card>
-          </div>
-        </section>
-      )}
     </Page>
   );
 }

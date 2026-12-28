@@ -3,7 +3,7 @@
 import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
-import { useDict, useI18n } from "@/components/providers/i18n-provider";
+import { useCurrencies, useDict, useI18n } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FormActions, FormError, FormGrid } from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
@@ -17,7 +17,6 @@ import { postManualEntryAction, ratesForDateAction, type BooksFormState } from "
 export type AccountChoice = { id: string; code: string; name: string; nameEn: string | null };
 
 type Currency = ManualLine["currency"];
-const CURRENCIES: Currency[] = ["USD", "LYD", "AED"];
 
 /** `rateEdited`: the user typed this rate, so a date change leaves it alone. */
 type Row = ManualLine & { key: number; rateEdited: boolean };
@@ -36,12 +35,14 @@ export function ManualEntryForm({
   rates: Partial<Record<Currency, string | null>>;
 }) {
   const dict = useDict();
-  const { locale } = useI18n();
+  const { locale, mainCurrency: main } = useI18n();
+  const currencies: Currency[] = useCurrencies();
+  const manyCurrencies = currencies.length > 1;
   const t = dict.books.manual;
   const today = new Date().toISOString().slice(0, 10);
   const [state, formAction, pending] = useActionState<BooksFormState, FormData>(postManualEntryAction, {});
 
-  const blank = (key: number, side: ManualLine["side"]): Row => ({ key, accountId: "", side, amount: "", currency: "USD", rate: "", rateEdited: false });
+  const blank = (key: number, side: ManualLine["side"]): Row => ({ key, accountId: "", side, amount: "", currency: main, rate: "", rateEdited: false });
   const [rows, setRows] = useState<Row[]>(() => [blank(1, "DEBIT"), blank(2, "CREDIT")]);
   const [nextKey, setNextKey] = useState(3);
   // Controlled only to survive the form reset React 19 runs after a failed submit.
@@ -58,7 +59,7 @@ export function ManualEntryForm({
       if (mine !== request.current) return;
       setRates(next);
       setRows((all) =>
-        all.map((r) => (r.currency === "USD" || r.rateEdited ? r : { ...r, rate: next[r.currency] ?? "" })),
+        all.map((r) => (r.currency === main || r.rateEdited ? r : { ...r, rate: next[r.currency] ?? "" })),
       );
     });
   };
@@ -66,13 +67,13 @@ export function ManualEntryForm({
   const update = (key: number, patch: Partial<Row>) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const setCurrency = (key: number, currency: Currency) =>
-    update(key, { currency, rate: currency === "USD" ? "" : (rates[currency] ?? ""), rateEdited: false });
+    update(key, { currency, rate: currency === main ? "" : (rates[currency] ?? ""), rateEdited: false });
   const addLine = () => {
     setRows((all) => [...all, blank(nextKey, "DEBIT")]);
     setNextKey(nextKey + 1);
   };
 
-  const totals = entryTotals(rows);
+  const totals = entryTotals(rows, main);
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
     return code ? ((dict.books.errors as Record<string, string>)[code] ?? code) : undefined;
@@ -81,7 +82,7 @@ export function ManualEntryForm({
   const fixed = (d: { toFixed: (n: number) => string }) => d.toFixed(2);
 
   const payload = JSON.stringify(
-    rows.map(({ accountId, side, amount, currency, rate }) => ({ accountId, side, amount, currency, rate: currency === "USD" ? "1" : rate })),
+    rows.map(({ accountId, side, amount, currency, rate }) => ({ accountId, side, amount, currency, rate: currency === main ? "1" : rate })),
   );
 
   return (
@@ -113,15 +114,19 @@ export function ManualEntryForm({
                 <th>{t.account}</th>
                 <th>{t.side}</th>
                 <th>{t.amount}</th>
-                <th>{t.currency}</th>
-                <th>{t.rate}</th>
+                {manyCurrencies && (
+                  <>
+                    <th>{t.currency}</th>
+                    <th>{t.rate}</th>
+                  </>
+                )}
                 <th className="text-end">{t.usd}</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {rows.map((r, i) => {
-                const usd = lineUsd(r);
+                const usd = lineUsd(r, main);
                 return (
                   <tr key={r.key}>
                     <td className="min-w-48">
@@ -163,35 +168,39 @@ export function ManualEntryForm({
                         onChange={(e) => update(r.key, { amount: e.target.value })}
                       />
                     </td>
-                    <td>
-                      <Select
-                        name="line-currency"
-                        aria-label={t.currency}
-                        value={r.currency}
-                        onChange={(e) => setCurrency(r.key, e.target.value as Currency)}
-                      >
-                        {CURRENCIES.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </Select>
-                    </td>
-                    <td>
-                      {r.currency !== "USD" && (
-                        <Input
-                          name="line-rate"
-                          aria-label={t.rate}
-                          type="text"
-                          inputMode="decimal"
-                          dir="ltr"
-                          autoComplete="off"
-                          className="text-end tabular-nums"
-                          value={r.rate}
-                          onChange={(e) => update(r.key, { rate: e.target.value, rateEdited: true })}
-                        />
-                      )}
-                    </td>
+                    {manyCurrencies && (
+                      <>
+                        <td>
+                          <Select
+                            name="line-currency"
+                            aria-label={t.currency}
+                            value={r.currency}
+                            onChange={(e) => setCurrency(r.key, e.target.value as Currency)}
+                          >
+                            {currencies.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                          </Select>
+                        </td>
+                        <td>
+                          {r.currency !== main && (
+                            <Input
+                              name="line-rate"
+                              aria-label={t.rate}
+                              type="text"
+                              inputMode="decimal"
+                              dir="ltr"
+                              autoComplete="off"
+                              className="text-end tabular-nums"
+                              value={r.rate}
+                              onChange={(e) => update(r.key, { rate: e.target.value, rateEdited: true })}
+                            />
+                          )}
+                        </td>
+                      </>
+                    )}
                     <td className="text-end tabular-nums" data-testid={`line-usd-${i}`}>
                       {usd ? fixed(usd) : ""}
                     </td>

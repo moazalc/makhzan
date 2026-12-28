@@ -1,7 +1,10 @@
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { worthInMain } from "@/lib/main-money";
+import { getCellContext } from "@/components/data-table/context";
+import { MoneyPair } from "@/components/ui/money-pair";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeftRight, Pencil } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
@@ -92,7 +95,8 @@ export default async function AccountDetailPage({
   const canManualEntry = can(user, "banking:manual-entry");
   const canAdjust = can(user, "banking:adjust");
   const canTransfer = can(user, "banking:transfer");
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.banking;
@@ -120,6 +124,15 @@ export default async function AccountDetailPage({
   const lowBalance =
     record.minThreshold != null && record.balance.lessThan(record.minThreshold);
   const archived = record.status === "ARCHIVED";
+
+  const foreign = record.currency !== ctx.mainCurrency;
+  const worthNow = worthInMain(record.balance, ctx.perMain[record.currency]);
+  const ifExchanged = record.bookWorthMain && worthNow ? worthNow.minus(record.bookWorthMain) : null;
+
+  // The account's own money first, with what it was worth when it moved.
+  const own = (v: Prisma.Decimal | string | number, main: Prisma.Decimal | string | null, sign?: string) => (
+    <MoneyPair amount={v} currency={record.currency} main={main} ctx={ctx} lead="own" sign={sign} />
+  );
 
   return (
     <Page>
@@ -181,6 +194,7 @@ export default async function AccountDetailPage({
             {(canManualEntry || canAdjust) && (
               <ManualTxnDialog
                 accountId={record.id}
+                currency={record.currency}
                 canManualEntry={canManualEntry}
                 canAdjust={canAdjust}
               />
@@ -220,7 +234,15 @@ export default async function AccountDetailPage({
       <SummaryStrip>
         <SummaryItem
           label={t.columns.balance}
-          value={formatMoney(record.balance, record.currency, locale)}
+          value={
+            <MoneyPair
+              amount={record.balance}
+              currency={record.currency}
+              main={worthNow}
+              ctx={ctx}
+              lead="own"
+            />
+          }
           tone={lowBalance ? "danger" : "default"}
           hint={
             record.minThreshold != null
@@ -228,14 +250,28 @@ export default async function AccountDetailPage({
               : undefined
           }
         />
+        {/* What the money cost when it came in, and what exchanging it now would gain or lose. */}
+        {foreign && record.bookWorthMain && (
+          <SummaryItem
+            label={o.cost}
+            value={formatMoney(record.bookWorthMain, ctx.mainCurrency, locale)}
+            hint={
+              ifExchanged && !ifExchanged.isZero()
+                ? fill(ifExchanged.isPositive() ? o.gainNow : o.lossNow, {
+                    amount: formatMoney(ifExchanged.abs(), ctx.mainCurrency, locale),
+                  })
+                : undefined
+            }
+          />
+        )}
         {/* This account's own flow, so transfers count: money leaving the
             safe for the till did leave the safe. */}
         <SummaryItem
           label={o.inThisMonth}
-          value={formatMoney(flow?.inflow ?? 0, record.currency, locale)}
+          value={own(flow?.inflow ?? 0, flow ? flow.inflowMain : "0")}
           tone="success"
         />
-        <SummaryItem label={o.outThisMonth} value={formatMoney(flow?.outflow ?? 0, record.currency, locale)} />
+        <SummaryItem label={o.outThisMonth} value={own(flow?.outflow ?? 0, flow ? flow.outflowMain : "0")} />
         <SummaryItem
           label={o.lastMovement}
           value={flow?.lastAt ? formatDate(flow.lastAt, { locale, calendar }) : o.never}
@@ -313,6 +349,7 @@ export default async function AccountDetailPage({
           <DataTable
             columns={transactionColumns({
               showAccount: false,
+              showGain: foreign,
               canReverse: canManualEntry || canAdjust,
             })}
             rows={(ledger?.rows ?? []) as LedgerRow[]}
@@ -326,12 +363,8 @@ export default async function AccountDetailPage({
                 ? {
                     amount: (
                       <span className="flex flex-col items-end gap-0.5 tabular-nums">
-                        <span className="text-success">
-                          +{formatMoney(txnTotals.in, record.currency, locale)}
-                        </span>
-                        <span className="text-destructive">
-                          −{formatMoney(txnTotals.out, record.currency, locale)}
-                        </span>
+                        <span className="text-success">{own(txnTotals.in, txnTotals.inMain, "+")}</span>
+                        <span className="text-destructive">{own(txnTotals.out, txnTotals.outMain, "−")}</span>
                       </span>
                     ),
                   }

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/enums";
-import type { Column, CellContext } from "@/components/data-table/types";
+import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { formatMoney, formatNumber, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -56,34 +56,30 @@ const unitOf = (row: ProductInvoiceLineRow) => {
   return qty ? num(row.lineSubtotal) / qty : 0;
 };
 
-function dateCell(d: Date, ctx: CellContext) {
+function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
 }
 
 /**
  * One product's trading history, costed the way the vendor invoice costs it.
  *
- * Money is stated either in each document's OWN currency or, with the toggle
- * on, restated in base at the rate frozen on that document — never at today's.
- * The view is per ROW here rather than per page: this table mixes documents,
- * and each one carries its own currency and its own frozen rate.
+ * Every figure is in the main currency, at the rate frozen on its own document
+ * — never at today's — so the rows compare. Only a document with no known main
+ * value stays in its own currency.
  *
  * `landedRates` carries the landed-cost multiplier per invoice (absent = 1).
- * It is dimensionless — computed base-on-base — so it applies unchanged in
- * either view. On a sale, and on a purchase with no costs entered, the landed
+ * It is dimensionless, so it applies in any currency. On a sale, and on a purchase with no costs entered, the landed
  * pair reads exactly as the plain pair.
  */
 export function productInvoiceColumns({
-  baseCurrency,
-  showBase,
+  mainCurrency,
   landedRates,
 }: {
-  baseCurrency: Currency;
-  showBase: boolean;
+  mainCurrency: Currency;
   landedRates: Map<string, Prisma.Decimal>;
 }): Column<ProductInvoiceLineRow>[] {
   const viewOf = (row: ProductInvoiceLineRow) =>
-    invoiceMoneyView(row.invoice, baseCurrency, showBase);
+    invoiceMoneyView(row.invoice, mainCurrency, true);
 
   const rateOf = (row: ProductInvoiceLineRow) => {
     const rate = landedRates.get(row.invoice.id);
@@ -203,7 +199,7 @@ export function productInvoiceColumns({
     },
     {
       // The same cost carrying the shipment's landed-cost multiplier — the
-      // figure that actually reached `Product.costPriceBase` at receipt.
+      // figure that actually reached the product's cost at receipt.
       id: "landedUnit",
       header: costHeader("costMult"),
       align: "end",
@@ -224,21 +220,19 @@ export function productInvoiceColumns({
       // The whole document, repeated on each of its lines — the figure that
       // says whether this was a small order or one line of a big one.
       //
-      // `totalBase` is read as STORED rather than restated through the view:
-      // the rule in money-view.ts is that a figure with a base twin uses it,
-      // because the twin is the historical answer and a recomputation can only
-      // drift from it.
+      // `totalUsd` is read as STORED rather than restated through the view (see
+      // money-view.ts): a recomputation can only drift from it.
       id: "invoiceTotal",
       header: header("invoiceTotal"),
       align: "end",
       cell: (row, { locale }) => {
         const inv = row.invoice;
-        const amount = showBase ? inv.totalBase : inv.total;
+        const known = inv.totalUsd !== null;
         return (
           <span className="whitespace-nowrap tabular-nums text-muted-foreground">
             {formatMoney(
-              amount.mul(sign(row)),
-              showBase ? baseCurrency : inv.currency,
+              (inv.totalUsd ?? inv.total).mul(sign(row)),
+              known ? mainCurrency : inv.currency,
               locale,
             )}
           </span>
@@ -246,7 +240,7 @@ export function productInvoiceColumns({
       },
       exportValue: (row) =>
         decimalToNumber(
-          (showBase ? row.invoice.totalBase : row.invoice.total).mul(sign(row)),
+          (row.invoice.totalUsd ?? row.invoice.total).mul(sign(row)),
         ),
       exportFormat: "money",
     },

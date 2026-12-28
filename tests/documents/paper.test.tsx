@@ -295,8 +295,8 @@ describe("the statement of account", () => {
             debit: dec("250"),
             credit: null,
             balance: dec("250"),
-            exchangeRate: dec("1"),
-            amountBase: dec("250"),
+            perMain: dec("5"),
+            amountMain: dec("50"),
             settledVia: null,
             documentCount: 0,
             direction: "RECEIVABLE" as const,
@@ -306,12 +306,12 @@ describe("the statement of account", () => {
       },
     ],
     summary: {
-      baseCurrency: "LYD" as const,
+      mainCurrency: "USD" as const,
       asOf: new Date("2026-08-18T00:00:00Z"),
-      receivable: [{ currency: "LYD" as const, balance: dec("250"), rate: dec("1"), base: dec("250") }],
+      receivable: [{ currency: "LYD" as const, balance: dec("250"), rate: dec("5"), main: dec("50") }],
       payable: [],
-      receivableBase: dec("250"),
-      payableBase: dec("0"),
+      receivableMain: dec("50"),
+      payableMain: dec("0"),
       missingRates: [],
     },
   };
@@ -410,7 +410,7 @@ describe("the remaining five", () => {
           description: "دفعة على فاتورة INV-0001",
           account: { ref: "A0001", name: "الصندوق الرئيسي" },
           counterparty: { code: "C0001", name: "مؤسسة النور 2000" },
-          base: null,
+          main: null,
           settles: [{ id: "s1", kind: "INVOICE", ref: "INV-0001", amount: "250" }],
         }}
         org={org}
@@ -452,7 +452,7 @@ describe("the remaining five", () => {
           description: null,
           account: { ref: "A0002", name: "حساب الدولار" },
           counterparty: { code: "C0001", name: "مؤسسة النور 2000" },
-          base: { amount: "31950", currency: "LYD", rate: "9" },
+          main: { amount: "3550", currency: "USD", rate: "1 USD = 9 LYD" },
           settles: [],
         }}
         org={org}
@@ -482,7 +482,7 @@ describe("the remaining five", () => {
           description: "Customs clearance",
           account: { ref: "A0001", name: "Main cash box" },
           counterparty: null,
-          base: null,
+          main: null,
           settles: [],
         }}
         org={org}

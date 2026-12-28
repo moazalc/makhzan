@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, ListFilter, X } from "lucide-react";
-import { useI18n } from "@/components/providers/i18n-provider";
+import { useCurrencies, useI18n } from "@/components/providers/i18n-provider";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -21,7 +21,20 @@ import type { FilterDef, FilterOption } from "./filter-types";
 // same write-path as search/sort. Reads its current state from the URL, so it
 // stays in sync with back/forward and shared links with no local state.
 
-export function DataTableFilters({ defs }: { defs: FilterDef[] }) {
+/**
+ * A currency filter offers what the company uses, and with one currency there is
+ * nothing to filter. Here, so no list page can forget it.
+ */
+function useOffered(defs: FilterDef[]): FilterDef[] {
+  const codes: string[] = useCurrencies();
+  return defs.flatMap((def) => {
+    if (def.id !== "currency" || !("options" in def)) return [def];
+    return codes.length < 2 ? [] : [{ ...def, options: def.options.filter((o) => codes.includes(o.value)) }];
+  });
+}
+
+export function DataTableFilters({ defs: all }: { defs: FilterDef[] }) {
+  const defs = useOffered(all);
   const { locale, dict } = useI18n();
   const t = dict.dataTable.filters;
   const searchParams = useSearchParams();

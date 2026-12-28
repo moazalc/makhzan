@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { writeAudit } from "@/lib/audit";
 import { reserveRefs } from "@/lib/sequence";
 import { toData } from "@/modules/products/service";
+import { MEASURE_CURRENCY, perUsdRates, rateRowOn, toBase } from "@/lib/fx";
 import { recordHandCosts } from "@/modules/products/cost-change";
 import { normalizeName } from "./coerce";
 import type { ImportResource } from "./fields";
@@ -100,10 +101,12 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
     );
 
     // 5. The products themselves.
+    const perMain = await perUsdRates(tx);
+    const mainRate = (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null;
     await tx.product.createMany({
       data: ready.map((row) => ({
         ref: row.input.ref!,
-        ...toData(row.input),
+        ...toData(row.input, perMain[row.input.currency] ? new Prisma.Decimal(perMain[row.input.currency]!) : null),
         // The plan may have resolved this to an id already (an override the
         // user set on the review screen); otherwise it is by name.
         manufacturerId:
@@ -123,14 +126,14 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
     });
     const idByRef = new Map(created.map((row) => [row.ref, row.id]));
 
-    // 6b. Typed costs: one ProductCostChange each, converted at the cash rate.
+    // 6b. Typed costs: one ProductCostChange each, in the main currency.
     await recordHandCosts(
       tx,
       ready.flatMap((row) => {
         const productId = idByRef.get(row.input.ref!);
-        if (!productId || row.input.costPriceBase == null) return [];
+        if (!productId || row.input.costPriceUsd == null) return [];
         return [
-          { productId, costBase: new Prisma.Decimal(row.input.costPriceBase).toDecimalPlaces(2) },
+          { productId, costUsd: new Prisma.Decimal(row.input.costPriceUsd).toDecimalPlaces(6) },
         ];
       }),
       "IMPORT",
@@ -165,7 +168,7 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
           {
             productId,
             quantity: new Prisma.Decimal(row.quantity!),
-            unitCost: row.unitCost ? new Prisma.Decimal(row.unitCost) : null,
+            unitCostUsd: row.unitCost ? new Prisma.Decimal(row.unitCost).toDecimalPlaces(6) : null,
           },
         ];
       });
@@ -185,7 +188,8 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
           type: "INITIAL" as const,
           qtyDelta: entry.quantity,
           qtyAfter: entry.quantity,
-          unitCost: entry.unitCost,
+          unitCost: entry.unitCostUsd && mainRate ? toBase(entry.unitCostUsd, mainRate) : null,
+          unitCostUsd: entry.unitCostUsd,
           userId: user?.id ?? null,
         })),
       });

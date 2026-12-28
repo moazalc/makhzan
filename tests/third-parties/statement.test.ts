@@ -245,7 +245,7 @@ describe("getPartyStatement", () => {
     // base figure is withheld, and the summary says which currency it dropped.
     expect(statement.blocks).toHaveLength(2);
     expect(statement.summary.missingRates).toContain("AED");
-    expect(statement.summary.receivableBase.equals(dec(400))).toBe(true);
+    expect(statement.summary.receivableMain.equals(dec(80))).toBe(true);
   });
 });
 
@@ -294,7 +294,7 @@ describe("getPartyPositions", () => {
     const summary = await getPartyPositions(party.id, "SPLIT");
 
     expect(summary.receivable).toHaveLength(0);
-    expect(summary.receivableBase.isZero()).toBe(true);
+    expect(summary.receivableMain.isZero()).toBe(true);
     expect(summary.payable.map((p) => p.balance.toString())).toEqual(["900"]);
   });
 
@@ -319,6 +319,6 @@ describe("getPartyPositions", () => {
 
     expect(summary.receivable).toHaveLength(2);
     expect(summary.missingRates).toContain("AED");
-    expect(summary.receivableBase.equals(dec(400))).toBe(true);
+    expect(summary.receivableMain.equals(dec(80))).toBe(true);
   });
 });

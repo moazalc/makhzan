@@ -6,7 +6,7 @@ import { Languages, Moon, Plus, Sun } from "lucide-react";
 import { useRegisterActions, type Action } from "kbar";
 import { visibleModules } from "@/lib/navigation";
 import { accessChecker, type AccessSnapshot } from "@/lib/rbac/access";
-import { useI18n } from "@/components/providers/i18n-provider";
+import { useCurrencies, useI18n } from "@/components/providers/i18n-provider";
 import { setLocale } from "@/lib/i18n/actions";
 import { setTheme } from "@/lib/theme/actions";
 import { locales, localeLabels, type Locale } from "@/lib/i18n/config";
@@ -31,9 +31,10 @@ export function useAppActions(access: AccessSnapshot, theme: Theme): void {
   const router = useRouter();
   const { locale, dict } = useI18n();
   const t = dict.palette;
+  const manyCurrencies = useCurrencies().length > 1;
 
   const actions = useMemo(() => {
-    const modules = visibleModules(accessChecker(access));
+    const modules = visibleModules(accessChecker(access), manyCurrencies);
 
     const navigation = modules.flatMap((module) => {
       const moduleName = module.label[locale];

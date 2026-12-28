@@ -18,9 +18,8 @@ import {
 } from "@/modules/banking/service";
 import { createLandedCost, giveDiscount, updateLandedCost } from "@/modules/invoices/service";
 import { usdFlow } from "../helpers/reconcile-flow";
-import { correctExchangeRate } from "@/modules/money/service";
 
-// Books 3c, Decisions 6 and 7. An undo, a rate correction or a late discount
+// Books 3c, Decisions 6 and 7. An undo or a late discount
 // whose own date falls in a closed month lands on the first open day instead;
 // a new document dated in a closed month is still refused.
 
@@ -64,26 +63,6 @@ describe("dates out of closed months", () => {
     }
     expect(isPeriodClosed(caught)).toBe(true);
     expect(await prisma.expense.count()).toBe(before);
-  });
-
-  it("a rate correction reposts on the first open day", async () => {
-    const setup = await setupSale();
-    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 500 }]);
-    const inv = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
-    const before = await activeFor("INVOICE", inv.id);
-    const closed = periodOf(inv.date, TZ);
-    await close(closed);
-    const openDay = firstDayDate(nextPeriod(closed), TZ).getTime();
-
-    await correctExchangeRate({ id: inv.usdRateId!, rateToBase: "4", note: "typo" });
-
-    const after = await activeFor("INVOICE", inv.id);
-    expect(after).not.toBe(before);
-    const reposted = await prisma.journalEntry.findUniqueOrThrow({ where: { id: after } });
-    const reversal = await prisma.journalEntry.findFirstOrThrow({ where: { reversesId: before } });
-    expect(reposted.date.getTime()).toBe(openDay);
-    expect(reversal.date.getTime()).toBe(openDay);
-    expect(await openFailures()).toEqual([]);
   });
 
   it("a late discount posts in the first open month", async () => {
@@ -175,7 +154,7 @@ describe("editing a date into a closed month", () => {
     await usdFlow();
     const bill = await prisma.invoice.findFirstOrThrow({ where: { direction: "PURCHASE", status: "VALIDATED", vendorRef: "V-2" } });
     const cat = await prisma.expenseCategory.findFirstOrThrow();
-    const lines = [{ label: "Storage", categoryId: cat.id, amount: "500", currency: "LYD" as const, exchangeRate: "1" }];
+    const lines = [{ label: "Storage", categoryId: cat.id, amount: "500", currency: "LYD" as const, perUsd: "5" }];
     const lc = await createLandedCost({ invoiceId: bill.id, lines });
     await close(prevPeriod(periodOf(now(), TZ)));
     const entries = await prisma.journalEntry.count();

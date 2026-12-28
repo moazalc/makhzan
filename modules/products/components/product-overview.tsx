@@ -1,3 +1,5 @@
+import { MoneyPair } from "@/components/ui/money-pair";
+import { worthAtDocument } from "@/lib/main-money";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, ImagePlus, Lock, Repeat } from "lucide-react";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -52,9 +54,9 @@ export type PriceMargin =
  * reading as the pricing policy (see ../pricing.ts), so the two sit side by
  * side without a conversion in the reader's head.
  *
- * Cost is base; a price listed in dollars is restated at TODAY's rate first.
- * With no rate on file the margin is unknown, not "the price in dollars over
- * the cost in dinars".
+ * Both are in dollars; a price still listed in another currency is restated at
+ * TODAY's rate first. With no rate on file the margin is unknown, not "the price
+ * in dinars over the cost in dollars".
  */
 export function priceMargin({
   price,
@@ -62,7 +64,7 @@ export function priceMargin({
   cost,
 }: {
   price: Prisma.Decimal | null;
-  /** 1 base = this price's currency × rate; null when no rate is on file. */
+  /** 1 of this price's currency = `rate` dollars; null when no rate is on file. */
   rate: Prisma.Decimal | null;
   cost: Prisma.Decimal | null;
 }): PriceMargin {
@@ -300,7 +302,7 @@ export function SoldTile({
 export function LastBoughtTile({
   purchase,
   costNow,
-  baseCurrency,
+  costCurrency,
   href,
   now,
   locale,
@@ -309,7 +311,7 @@ export function LastBoughtTile({
 }: {
   purchase: LastProductPurchase;
   costNow: Prisma.Decimal | null;
-  baseCurrency: string;
+  costCurrency: string;
   href: string | null;
   now: Date;
   locale: Locale;
@@ -321,7 +323,14 @@ export function LastBoughtTile({
       {purchase ? (
         <>
           <div className="flex items-baseline gap-2">
-            <span className={big}>{formatMoney(purchase.unitPrice, purchase.currency, locale)}</span>
+            <span className={big}>
+              <MoneyPair
+                amount={purchase.unitPrice}
+                currency={purchase.currency}
+                main={worthAtDocument(purchase.unitPrice, purchase)}
+                ctx={{ locale, mainCurrency: costCurrency }}
+              />
+            </span>
             <span className={small}>{t.perUnit}</span>
           </div>
           <p className="truncate text-sm">
@@ -335,7 +344,7 @@ export function LastBoughtTile({
       {/* The moving average the margin is measured against — which is not the
           last price paid once more than one delivery is on the shelf. */}
       {costNow !== null && (
-        <p className={small}>{fill(t.costNow, { amount: formatMoney(costNow, baseCurrency, locale) })}</p>
+        <p className={small}>{fill(t.costNow, { amount: formatMoney(costNow, costCurrency, locale) })}</p>
       )}
     </Tile>
   );

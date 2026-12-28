@@ -1,4 +1,5 @@
-import { getLocale } from "@/lib/i18n/locale";
+import { getCellContext } from "@/components/data-table/context";
+import { MainTotal } from "@/components/ui/money-pair";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import {
@@ -21,8 +22,7 @@ import {
   saleInvoiceExtraParams,
 } from "@/modules/invoices/filters";
 import { getAccountOptions } from "@/modules/banking/queries";
-import { formatMoney } from "@/lib/format";
-import type { InvoiceStatus, Prisma } from "@/lib/generated/prisma/client";
+import { Prisma, type InvoiceStatus } from "@/lib/generated/prisma/client";
 import { INVOICE_SORTABLE, SALE_INVOICE_VIEWS, type InvoiceView } from "@/modules/invoices/service";
 import { invoiceColumns } from "@/modules/invoices/invoice-columns";
 import { dueState } from "@/modules/invoices/party-aging";
@@ -80,7 +80,8 @@ export default async function InvoicesPage({
         : undefined,
   }));
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
   const t = (await getDictionary(locale)).invoices.list;
   const chips = [
     { key: "all", label: t.views.all, href: viewHref("/invoices", raw, null), active: view === null },
@@ -93,6 +94,11 @@ export default async function InvoicesPage({
       alert: v === "late",
     })),
   ];
+
+  const mainTotal = totals.reduce<Prisma.Decimal | null>(
+    (sum, r) => (sum && r.totalMain ? sum.plus(r.totalMain) : null),
+    new Prisma.Decimal(0),
+  );
 
   return (
     <Page>
@@ -111,29 +117,10 @@ export default async function InvoicesPage({
         filters={filterDefs}
         export={{ resource: "invoices" }}
         totals={{
-          total: <CurrencyTotals totals={totals} pick="total" locale={locale} />,
-          remaining: <CurrencyTotals totals={totals} pick="remaining" locale={locale} />,
+          total: <MainTotal lines={totals} main={mainTotal} ctx={ctx} />,
+          remaining: <MainTotal lines={totals.map((r) => ({ currency: r.currency, total: r.remaining }))} ctx={ctx} />,
         }}
       />
     </Page>
-  );
-}
-
-/** One line per currency: a dinar total and a dollar total are not one number. */
-function CurrencyTotals({
-  totals,
-  pick,
-  locale,
-}: {
-  totals: { currency: string; total: Prisma.Decimal; remaining: Prisma.Decimal }[];
-  pick: "total" | "remaining";
-  locale: "en" | "ar";
-}) {
-  return (
-    <span className="flex flex-col items-end gap-0.5 tabular-nums">
-      {totals.map((t) => (
-        <span key={t.currency}>{formatMoney(t[pick], t.currency, locale)}</span>
-      ))}
-    </span>
   );
 }

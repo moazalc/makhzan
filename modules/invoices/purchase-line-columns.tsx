@@ -22,13 +22,12 @@ const unitCost = (l: InvoiceDetailLine) => {
 // The purchase invoice's own cost table: product identity so a part is
 // recognisable without opening it, then the cost maths — the plain vendor cost
 // and, beside it, that same cost carrying the landed-cost multiplier (`rate`),
-// which is exactly what lands in Product.costPrice at receipt. When there are no
+// which is exactly what lands in the product's cost at receipt. When there are no
 // landed costs `rate` is 1 and the two pairs read the same.
 //
-// `view` decides the currency these costs are stated in — the vendor's or base.
-// In base view the multiplied pair becomes exactly the unit cost the goods
-// receipt shows (`unitCost × exchangeRate × landedRate`), which is the whole
-// point of the toggle: the two pages finally reconcile by eye.
+// `view` decides the currency these costs are stated in — the main one, or the
+// vendor's on a bill in another currency. In the main currency the multiplied
+// pair is exactly the unit cost the goods receipt shows.
 export function purchaseLineColumns(
   view: MoneyView,
   rate: number,

@@ -11,6 +11,17 @@
 // reported so the reader knows the figure is partial.
 // ---------------------------------------------------------------------------
 
+/**
+ * A main-currency cost restated in a document's currency, unrounded. `perMain`
+ * is the document's rate, "1 main = N" (1 for a main-currency document). Null
+ * when the cost or the rate is missing.
+ */
+export function mainCostIn(costMain: string, perMain: number | null): number | null {
+  const cost = Number(costMain);
+  if (!costMain || !Number.isFinite(cost)) return null;
+  return perMain !== null && perMain > 0 ? cost * perMain : null;
+}
+
 export type ProfitLine = { quantity: string; unitPrice: string; discountPct: string };
 
 export type OrderProfit = {

@@ -34,7 +34,7 @@ export async function lateLandedCost() {
   const landed = await createLandedCost({
     invoiceId: invoice.id,
     date: new Date().toISOString(),
-    lines: [{ label: "Freight", categoryId: category.id, amount: "100", currency: "USD", exchangeRate: "10" }],
+    lines: [{ label: "Freight", categoryId: category.id, amount: "100", currency: "USD" }],
   });
   return { invoiceId: invoice.id, productId: product.id, landedCostId: landed.id };
 }
@@ -64,7 +64,7 @@ export async function lateOrder(qty = "10") {
   const invoice = await createInvoiceFromPO(order.id);
   await validateVendorInvoice(invoice.id, "V-1");
   const freight = (amount: string) => [
-    { label: "Freight", categoryId: category.id, amount, currency: "USD" as const, exchangeRate: "10" },
+    { label: "Freight", categoryId: category.id, amount, currency: "USD" as const },
   ];
   return {
     orderId: order.id,

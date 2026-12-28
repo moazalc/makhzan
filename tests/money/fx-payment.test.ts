@@ -53,9 +53,8 @@ describe("cross-currency payment", () => {
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      // Cash at today's cash rate — 1 USD buys 9 LYD. The method decides the
-      // rate on this pair (Phase 1c); a typed one is ignored.
-      rateType: "CASH",
+      // 1 USD buys 9 LYD.
+      rate: "9",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 
@@ -78,7 +77,7 @@ describe("cross-currency payment", () => {
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      rateType: "CASH",
+      rate: "9",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 
@@ -102,7 +101,7 @@ describe("cross-currency payment", () => {
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      rateType: "CASH",
+      rate: "9.5",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 
@@ -130,7 +129,7 @@ describe("cross-currency payment", () => {
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      rateType: "CASH",
+      rate: "8.5",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { saleCurrencyAllowed } from "./service/orders";
+import { FxError } from "@/lib/fx";
 import { ForbiddenError, enforce } from "@/lib/rbac/enforce";
 import { isPeriodClosed } from "@/lib/ledger/shadow";
 import { StockError } from "@/modules/warehouses/service";
@@ -136,6 +137,7 @@ export async function createOrderAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
@@ -174,6 +176,7 @@ async function runDraftUpdate(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
@@ -367,6 +370,7 @@ export async function deliverInvoiceAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (error instanceof StockError) return { errors: { _form: [error.code] } };
     throw error;
@@ -395,17 +399,13 @@ export async function sellAtCounterAction(
 
   const parsed = counterSaleSchema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
-  // A counter sale is an LYD document (Phase 1c, Decisions 7 and 9): a dollar
-  // one could not be refunded from the dinar drawer. Enforced here rather than
-  // in the service, which stays general for the documents already written.
-  if (parsed.data.currency !== "LYD") return { errors: { _form: ["COUNTER_MUST_BE_LYD"] } };
-
   let sold: Awaited<ReturnType<typeof sellAtCounter>>;
   try {
     sold = await sellAtCounter(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     // The shelf was empty. Shown as a form error rather than thrown, because
     // it is a thing the counter can fix (pick another warehouse, sell what is
@@ -439,11 +439,6 @@ export async function registerPaymentAction(
     // Empty unless the paying account is in another currency — RateField only
     // renders (and only submits) on a cross-currency pair.
     rate: formData.get("rate") ?? "",
-    // Cash or transfer — sent only when a USD debt is paid in dinars; the
-    // server then reads that type's rate and ignores `rate`.
-    rateType: formData.get("rateType") || undefined,
-    // The bank rate the dialog showed, sent only on a transfer.
-    shownRate: formData.get("shownRate") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     externalRef: formData.get("externalRef") ?? "",
@@ -463,6 +458,7 @@ export async function registerPaymentAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -496,6 +492,7 @@ export async function giveDiscountAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return invoiceErrorState(error);
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
@@ -552,6 +549,7 @@ export async function createReturnAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return invoiceErrorState(error);
     if (error instanceof StockError) return { errors: { _form: [error.code] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
@@ -609,6 +607,7 @@ export async function validateCreditNoteAction(
     // Validating can refund in the same breath, so this path raises the dated
     // refund error too — and it has no date field of its own to blame, which is
     // exactly why the message has to carry the day it wanted.
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return invoiceErrorState(error);
     if (error instanceof StockError) return { errors: { _form: [error.code] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
@@ -636,6 +635,7 @@ export async function discardCreditNoteAction(id: string) {
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return invoiceErrorState(error);
     throw error;
   }
@@ -657,6 +657,7 @@ export async function refundCreditNoteAction(
     creditNoteId,
     accountId: formData.get("accountId") ?? "",
     amount: formData.get("amount") ?? "",
+    rate: formData.get("rate") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     externalRef: formData.get("externalRef") ?? "",
@@ -669,6 +670,7 @@ export async function refundCreditNoteAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return invoiceErrorState(error);
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
@@ -727,6 +729,7 @@ export async function registerBulkPaymentAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
@@ -769,6 +772,7 @@ export async function createPurchaseOrderAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
@@ -821,6 +825,7 @@ export async function receivePurchaseOrderAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (error instanceof StockError) return { errors: { _form: [error.code] } };
     throw error;
@@ -864,6 +869,7 @@ export async function validateVendorInvoiceAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -906,6 +912,7 @@ export async function payVendorAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
@@ -941,6 +948,7 @@ async function runLandedCostSave(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
@@ -974,6 +982,7 @@ export async function deleteLandedCostAction(id: string, invoiceId: string) {
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -1014,6 +1023,7 @@ export async function payLandedCostAction(
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof FxError) return { errors: { _form: [error.code] } };
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;

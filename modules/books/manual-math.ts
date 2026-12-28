@@ -37,11 +37,11 @@ function positive(value: string): Decimal | null {
  * Null when the amount, or the rate of a non-USD line, is not a positive number,
  * or when the value rounds to 0.00.
  */
-export function lineUsd(l: Pick<ManualLine, "amount" | "currency" | "rate">): Decimal | null {
+export function lineUsd(l: Pick<ManualLine, "amount" | "currency" | "rate">, main: string): Decimal | null {
   const amount = positive(l.amount);
   if (!amount) return null;
   let usd = amount;
-  if (l.currency !== "USD") {
+  if (l.currency !== main) {
     const rate = positive(l.rate);
     if (!rate) return null;
     usd = amount.div(rate);
@@ -51,7 +51,7 @@ export function lineUsd(l: Pick<ManualLine, "amount" | "currency" | "rate">): De
   return usd.gt(0) ? usd : null;
 }
 
-export function entryTotals(lines: ManualLine[]): {
+export function entryTotals(lines: ManualLine[], main: string): {
   debit: Decimal;
   credit: Decimal;
   gap: Decimal;
@@ -61,7 +61,7 @@ export function entryTotals(lines: ManualLine[]): {
   let credit = new Prisma.Decimal(0);
   let valid = true;
   for (const l of lines) {
-    const usd = lineUsd(l);
+    const usd = lineUsd(l, main);
     if (!usd) {
       valid = false;
       continue;

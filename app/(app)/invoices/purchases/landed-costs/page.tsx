@@ -12,7 +12,7 @@ import { getLandedCostList, getLandedCostVendors } from "@/modules/invoices/quer
 import { landedCostFilters } from "@/modules/invoices/filters";
 import { LANDED_COST_SORTABLE } from "@/modules/invoices/service";
 import { landedCostColumns } from "@/modules/invoices/landed-cost-columns";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
 import { guardPage } from "@/lib/rbac/guard";
 
 // Every landed cost across every shipment (spec §3.5.8) — the page that did not
@@ -39,7 +39,7 @@ export default async function LandedCostsPage({
   const filters = parseFilters(raw, defs);
   const { from, to } = dateBounds(filters.date);
 
-  const [{ rows, total }, baseCurrency] = await Promise.all([
+  const [{ rows, total }, mainCurrency] = await Promise.all([
     getLandedCostList({
       ...params,
       status: selectedValues<"UNPAID" | "PARTIAL" | "PAID">(filters.status),
@@ -47,7 +47,7 @@ export default async function LandedCostsPage({
       dateFrom: from,
       dateTo: to,
     }),
-    getBaseCurrency(),
+    getMainCurrency(),
   ]);
 
   const locale = await getLocale();
@@ -61,7 +61,7 @@ export default async function LandedCostsPage({
       />
 
       <DataTable
-        columns={landedCostColumns(baseCurrency)}
+        columns={landedCostColumns(mainCurrency)}
         rows={rows}
         total={total}
         page={params.page}

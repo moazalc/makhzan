@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { formatMoney } from "@/lib/format";
+import { worthInMain } from "@/lib/main-money";
+import { MoneyPair } from "@/components/ui/money-pair";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { EmployeeRow } from "./service";
@@ -56,21 +57,30 @@ export const employeeColumns: Column<EmployeeRow>[] = [
     header: header("baseSalary"),
     sortable: true,
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="tabular-nums">{formatMoney(row.baseSalary, row.currency, locale)}</span>
+    cell: (row, ctx) => (
+      <MoneyPair
+        amount={row.baseSalary}
+        currency={row.currency}
+        main={worthInMain(row.baseSalary, ctx.perMain[row.currency])}
+        ctx={ctx}
+      />
     ),
   },
   {
     id: "advance",
     header: header("advance"),
     align: "end",
-    cell: (row, { locale }) =>
+    cell: (row, ctx) =>
       row.advanceOutstanding.isZero() ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        <span className="tabular-nums font-medium">
-          {formatMoney(row.advanceOutstanding, row.currency, locale)}
-        </span>
+        <MoneyPair
+          amount={row.advanceOutstanding}
+          currency={row.currency}
+          main={worthInMain(row.advanceOutstanding, ctx.perMain[row.currency])}
+          ctx={ctx}
+          className="font-medium"
+        />
       ),
   },
   {

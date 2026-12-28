@@ -1,7 +1,9 @@
+import { getCellContext } from "@/components/data-table/context";
+import { MoneyPair } from "@/components/ui/money-pair";
+import { worthInMain } from "@/lib/main-money";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
@@ -13,7 +15,7 @@ import { Page, PageHeader, PageRef } from "@/components/layout/page";
 import { SectionCard, SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { StaticTable } from "@/components/data-table/static-table";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
 
 export default async function SettlementDetailPage({
   params,
@@ -25,12 +27,13 @@ export default async function SettlementDetailPage({
   const settlement = await getPartySettlementById(id);
   if (!settlement) notFound();
 
-  const [entries, baseCurrency] = await Promise.all([
+  const [entries, mainCurrency] = await Promise.all([
     getPartySettlementEntries(id),
-    getBaseCurrency(),
+    getMainCurrency(),
   ]);
 
-  const locale = await getLocale();
+  const ctx = await getCellContext();
+  const { locale } = ctx;
 
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
@@ -64,12 +67,12 @@ export default async function SettlementDetailPage({
         <SummaryItem
           label={`${td.gives} — ${fromName}`}
           tone="danger"
-          value={formatMoney(settlement.fromAmount, settlement.fromCurrency, locale)}
+          value={<MoneyPair amount={settlement.fromAmount} currency={settlement.fromCurrency} main={settlement.fromMain} ctx={ctx} />}
         />
         <SummaryItem
           label={`${td.receives} — ${toName}`}
           tone="success"
-          value={formatMoney(settlement.toAmount, settlement.toCurrency, locale)}
+          value={<MoneyPair amount={settlement.toAmount} currency={settlement.toCurrency} main={settlement.toMain} ctx={ctx} />}
         />
         {crossCurrency && (
           <SummaryItem
@@ -83,10 +86,10 @@ export default async function SettlementDetailPage({
 
       {/* Only shown when there is one. A same-currency settlement has no gap by
           construction, and a row reading "0.00" would invite the question. */}
-      {crossCurrency && !settlement.fxDifferenceBase.isZero() && (
+      {crossCurrency && settlement.fxDifferenceUsd && !settlement.fxDifferenceUsd.isZero() && (
         <SectionCard title={td.fxDifference}>
           <p className="text-lg font-semibold tabular-nums">
-            {formatMoney(settlement.fxDifferenceBase, baseCurrency, locale)}
+            {formatMoney(settlement.fxDifferenceUsd, mainCurrency, locale)}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">{td.fxDifferenceNote}</p>
         </SectionCard>
@@ -128,20 +131,21 @@ export default async function SettlementDetailPage({
               id: "amountDelta",
               header: { en: "Change", ar: "الحركة" },
               align: "end",
-              cell: (row) => (
-                <span className="tabular-nums">
-                  {formatMoney(row.amountDelta, row.currency, locale)}
-                </span>
+              cell: (row, ctx) => (
+                <MoneyPair amount={row.amountDelta} currency={row.currency} main={row.amountDeltaUsd} ctx={ctx} />
               ),
             },
             {
               id: "balanceAfter",
               header: { en: balanceLabel, ar: balanceLabel },
               align: "end",
-              cell: (row) => (
-                <span className="tabular-nums">
-                  {formatMoney(row.balanceAfter, row.currency, locale)}
-                </span>
+              cell: (row, ctx) => (
+                <MoneyPair
+                  amount={row.balanceAfter}
+                  currency={row.currency}
+                  main={worthInMain(row.balanceAfter, ctx.perMain[row.currency])}
+                  ctx={ctx}
+                />
               ),
             },
           ]}

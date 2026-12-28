@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Info } from "lucide-react";
-import { useDict, useCalendar } from "@/components/providers/i18n-provider";
+import { useCurrencies, useDict, useCalendar } from "@/components/providers/i18n-provider";
 import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -29,6 +29,7 @@ import {
   getPriceHistoryAction,
   type FormState,
 } from "../actions";
+import { mainCostIn } from "../order-profit";
 import type { EditTarget } from "./order-builder";
 import { PriceHistoryTooltip, type PriceHistoryEntry } from "./price-history-tooltip";
 import {
@@ -58,7 +59,7 @@ export type VendorOption = { id: string; code: string; name: string; currency: s
 
 // Row shape flows from the server action's return type (kept in lockstep with the
 // service without importing the server-only module). Same shape as the sale
-// picker, so the fields line up — we just read `costPriceBase` instead of sell price.
+// picker, so the fields line up — we just read `costPriceUsd` instead of sell price.
 type PurchaseProduct = Awaited<
   ReturnType<typeof searchPurchasableProductsAction>
 >["rows"][number];
@@ -90,8 +91,8 @@ export function PurchaseOrderBuilder({
   initialTotal,
   pageSize,
   locale,
-  baseCurrency,
-  dailyRates,
+  mainCurrency,
+  perMain: ratesPerMain,
   edit,
   extraProducts = [],
   initialVendorId,
@@ -104,11 +105,10 @@ export function PurchaseOrderBuilder({
   initialTotal: number;
   pageSize: number;
   locale: Locale;
-  /** The books' currency — `costPriceBase` is denominated in it, and the rate
-   *  below converts the document INTO it. */
-  baseCurrency: string;
-  /** Today's rate per currency code, for prefilling. Null where none is on file. */
-  dailyRates: Record<string, string | null>;
+  /** What costs, prices and new documents are in. */
+  mainCurrency: string;
+  /** Today's rates, "1 main = N of the code". Null where none is on file. */
+  perMain: Record<string, string | null>;
   edit?: EditTarget;
   extraProducts?: PurchaseProduct[]; // products already on the draft — see OrderBuilder
   /** Preselected vendor for a new PO — "New purchase order" from a party's page. */
@@ -119,6 +119,7 @@ export function PurchaseOrderBuilder({
 }) {
   const calendar = useCalendar();
   const dict = useDict();
+  const manyCurrencies = useCurrencies().length > 1;
   const t = dict.purchases.form;
   const pc = dict.products.columns; // shared product-column labels
   const errors = dict.invoices.errors as Record<string, string>;
@@ -141,7 +142,7 @@ export function PurchaseOrderBuilder({
   const [currencyOverride, setCurrencyOverride] = useState<string | null>(
     edit?.currency ?? null,
   );
-  const [exchangeRate, setExchangeRate] = useState(edit?.exchangeRate ?? "");
+  const [typedRate, setTypedRate] = useState(edit?.perMain ?? "");
   // The line most recently added, so the order pane can scroll it into view and
   // tint it — with the panes side by side the new line lands off-screen as soon
   // as the order is longer than the pane.
@@ -233,38 +234,29 @@ export function PurchaseOrderBuilder({
   };
 
   // The vendor's currency is a SUGGESTION, not a lock — see OrderBuilder.
-  const suggested = vendors.find((v) => v.id === vendorId)?.currency ?? baseCurrency;
+  const suggested = vendors.find((v) => v.id === vendorId)?.currency ?? mainCurrency;
   const currency = currencyOverride ?? suggested;
-  const dailyRate = dailyRates[currency] ?? null;
+  const dailyRate = ratesPerMain[currency] ?? null;
   // The rate THIS DOCUMENT converts at: the one typed into the rate chip, else
   // the day's. It lives up here rather than beside its field because the
   // catalogue costs below are now quoted through it.
-  const effectiveRate = exchangeRate || dailyRate || "";
+  const effectiveRate = typedRate || dailyRate || "";
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
 
-  /** `costPriceBase` restated in the document's currency.
-   *
-   *  One hop, not the sales side's two: the figure is always denominated in
-   *  base, so `doc = base / rate(doc)` — `rateToBase` being "1 unit of doc = N
-   *  base". Null when no rate is on file, because a silent 1 is exactly how a
-   *  140-dinar part becomes a $140 line. The builder used to sidestep this by
-   *  prefilling 0 on any FX order; that was the right guard before there was a
-   *  conversion to make, and the wrong one once OrderBuilder grew one. */
-  const costInDocCurrency = (base: string): string | null => {
-    const n = Number(base);
-    if (!base || !Number.isFinite(n)) return null;
-    if (currency === baseCurrency) return base; // already there — don't round a stored figure
-    const rate = Number(effectiveRate);
-    if (!effectiveRate || !Number.isFinite(rate) || rate <= 0) return null;
-    return (n / rate).toFixed(2);
+  /** The product's dollar cost in the document's currency. Null when the cost
+   *  or a rate is missing: a silent 1 is exactly how a 140-dinar part becomes a
+   *  $140 line. */
+  const costInDocCurrency = (costUsd: string): string | null => {
+    const n = currency === mainCurrency ? 1 : Number(effectiveRate);
+    return mainCostIn(costUsd, n > 0 ? n : null)?.toFixed(2) ?? null;
   };
 
   // The catalogue quotes in the DOCUMENT's currency, because the figure on the
   // button is the figure the click puts on the line. An em-dash means "no rate
   // on file" — a prompt to fill the rate chip in, not a cost of nothing.
   const costLabel = (p: PurchaseProduct) => {
-    const converted = costInDocCurrency(p.costPriceBase);
+    const converted = costInDocCurrency(p.costPriceUsd);
     return converted == null ? "—" : formatMoney(converted, currency, locale);
   };
 
@@ -274,7 +266,7 @@ export function PurchaseOrderBuilder({
     if (!p || !qty || Number(qty) <= 0) return;
     // No rate on file → the part still goes on the order, priced 0, for the
     // buyer to fill in. An empty cost is a visible gap; a wrong one is not.
-    const price = costInDocCurrency(p.costPriceBase) ?? "0";
+    const price = costInDocCurrency(p.costPriceUsd) ?? "0";
     setLines((prev) => {
       const i = prev.findIndex((l) => l.productId === productId);
       const line: Line = {
@@ -335,7 +327,7 @@ export function PurchaseOrderBuilder({
       JSON.stringify({
         customerId: vendorId, // the counterparty column is shared (holds the vendor)
         currency,
-        exchangeRate: (exchangeRate || dailyRate || "").trim() || undefined,
+        perMain: currency === mainCurrency ? undefined : effectiveRate.trim() || undefined,
         note: note.trim() || undefined,
         date: date.trim() || undefined,
         discountPct: discountPct.trim() || "0",
@@ -348,7 +340,7 @@ export function PurchaseOrderBuilder({
           taxRate: l.taxRate || "0",
         })),
       }),
-    [vendorId, currency, exchangeRate, dailyRate, note, date, discountPct, lines],
+    [vendorId, currency, mainCurrency, effectiveRate, note, date, discountPct, lines],
   );
 
   return (
@@ -368,6 +360,9 @@ export function PurchaseOrderBuilder({
                 <span className="font-medium text-foreground">
                   {formatMoney(grandTotal, currency, locale)}
                 </span>
+                {currency !== mainCurrency && Number(effectiveRate) > 0 && (
+                  <> ≈ {formatMoney(grandTotal / Number(effectiveRate), mainCurrency, locale)}</>
+                )}
               </p>
             ) : (
               heading.meta
@@ -408,27 +403,28 @@ export function PurchaseOrderBuilder({
             />
           </DocField>
 
-          <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
-            <CurrencySelect
-              id="currency"
-              value={currency}
-              onChange={(e) => {
-                setCurrencyOverride(e.target.value);
-                setExchangeRate("");
-              }}
-            />
-          </DocField>
+          {manyCurrencies && (
+            <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
+              <CurrencySelect
+                id="currency"
+                value={currency}
+                onChange={(e) => {
+                  setCurrencyOverride(e.target.value);
+                  setTypedRate("");
+                }}
+              />
+            </DocField>
+          )}
 
-          {/* RateField renders nothing when the document is already in base
-              currency, so the chip only appears when there is a rate to set. */}
-          {currency !== baseCurrency && (
+          {/* A main-currency document converts nothing, so it has no rate. */}
+          {currency !== mainCurrency && (
             <DocPopover
               label={dict.money.rates.fields.rateToBase}
               summary={
                 effectiveRate
                     ? // The leading 1 goes through formatNumber too, so the chip
                       // isn't half Arabic-Indic and half Latin digits.
-                      `${formatNumber(1, locale)} ${currency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${baseCurrency}`
+                      `${formatNumber(1, locale)} ${mainCurrency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${currency}`
                     : undefined
               }
               filled={Boolean(effectiveRate)}
@@ -436,13 +432,13 @@ export function PurchaseOrderBuilder({
               <RateField
                 id="exchangeRate"
                 name="exchangeRateDisplay"
-                from={currency}
-                to={baseCurrency}
-                amount={String(grandTotal)}
+                from={mainCurrency}
+                to={currency}
+                amount={Number(effectiveRate) > 0 ? (grandTotal / Number(effectiveRate)).toFixed(2) : ""}
                 dailyRate={dailyRate}
                 value={effectiveRate}
-                onValueChange={setExchangeRate}
-                error={err("exchangeRate")}
+                onValueChange={setTypedRate}
+                error={err("perMain") ?? err("exchangeRate")}
               />
             </DocPopover>
           )}

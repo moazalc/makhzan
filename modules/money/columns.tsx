@@ -31,12 +31,6 @@ export function exchangeRateColumns(
       cell: (row) => row.currency,
     },
     {
-      id: "type",
-      header: { en: "Type", ar: "النوع" },
-      cell: (row, { locale }) =>
-        row.type === "BANK" ? dict[locale].rates.typeBank : dict[locale].rates.typeCash,
-    },
-    {
       id: "rateToBase",
       header: { en: "Rate", ar: "السعر" },
       align: "end",
@@ -52,6 +46,10 @@ export function exchangeRateColumns(
             <span className={row.correctedTo ? "text-muted-foreground line-through" : undefined}>
               1 {row.currency} = {rate(row.rateToBase)} {baseCurrency}
             </span>
+            {/* From when the dollar also had a bank rate. Nothing uses it now. */}
+            {row.type === "BANK" && (
+              <span className="text-xs text-muted-foreground">{t.typeBank}</span>
+            )}
             {row.correctedTo && (
               <span className="text-xs text-muted-foreground">
                 {t.correctedTo.replace("{rate}", rate(row.correctedTo))}
@@ -96,7 +94,7 @@ export function exchangeRateColumns(
       align: "end",
       // A corrected row is history; its correction carries the button.
       cell: (row) =>
-        row.correctedTo ? null : <CorrectRateDialog rateId={row.id} entered={row.rateToBase} />,
+        row.correctedTo || row.type === "BANK" ? null : <CorrectRateDialog rateId={row.id} entered={row.rateToBase} />,
     },
   ];
 }

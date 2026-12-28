@@ -1,3 +1,5 @@
+import { MoneyPair, moneyText, type MoneyContext } from "@/components/ui/money-pair";
+import { worthInMain } from "@/lib/main-money";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Lock, Mail, MapPin, Phone, Globe, Smartphone } from "lucide-react";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -44,19 +46,20 @@ export function BalanceCard({
   lastPayment,
   isVendorOnly,
   now,
-  locale,
+  ctx,
   t,
 }: {
   summary: StatementSummary;
   aging: PartyAging[];
-  lastPayment: { amount: Prisma.Decimal; currency: string; date: Date } | null;
+  lastPayment: { amount: Prisma.Decimal; main: Prisma.Decimal | null; currency: string; date: Date } | null;
   isVendorOnly: boolean;
   now: Date;
-  locale: Locale;
+  ctx: MoneyContext;
   t: T;
 }) {
+  const { locale } = ctx;
   const o = t.overview;
-  const money = (v: Prisma.Decimal | string, c: string) => formatMoney(v, c, locale);
+  const money = (v: Prisma.Decimal | string, c: string) => moneyText(v, c, ctx);
   const sides = [
     { key: "RECEIVABLE" as const, positions: summary.receivable },
     { key: "PAYABLE" as const, positions: summary.payable },
@@ -82,15 +85,17 @@ export function BalanceCard({
               </p>
               <div className="flex flex-wrap gap-x-6 gap-y-1">
                 {side.positions.map((p) => (
-                  <span
+                  <MoneyPair
                     key={p.currency}
+                    amount={p.balance}
+                    currency={p.currency}
+                    main={worthInMain(p.balance, ctx.perMain[p.currency])}
+                    ctx={ctx}
                     className={cn(
-                      "text-2xl font-semibold tabular-nums",
+                      "text-2xl font-semibold",
                       side.key === "RECEIVABLE" ? "text-success" : "text-destructive",
                     )}
-                  >
-                    {money(p.balance, p.currency)}
-                  </span>
+                  />
                 ))}
               </div>
             </div>
@@ -127,7 +132,7 @@ export function BalanceCard({
         <p className="border-t pt-3 text-sm text-muted-foreground">
           {lastPayment
             ? fill(isVendorOnly ? o.lastPaid : o.lastPayment, {
-                amount: money(lastPayment.amount, lastPayment.currency),
+                amount: moneyText(lastPayment.amount, lastPayment.currency, ctx, lastPayment.main),
                 when: ago(lastPayment.date, now, o.ago, locale),
               })
             : o.noPayments}
@@ -149,7 +154,7 @@ export function UnpaidCard({
   viewAllHref,
   graceDays,
   now,
-  locale,
+  ctx,
   calendar,
   t,
 }: {
@@ -159,10 +164,11 @@ export function UnpaidCard({
   viewAllHref: string;
   graceDays: number;
   now: Date;
-  locale: Locale;
+  ctx: MoneyContext;
   calendar: Calendar;
   t: T["overview"];
 }) {
+  const { locale } = ctx;
   const count = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 0 });
   const shown = rows.slice(0, UNPAID_ON_OVERVIEW);
   return (
@@ -211,9 +217,13 @@ export function UnpaidCard({
                     </div>
                   </div>
                   <div className="text-end">
-                    <div className={cn("font-semibold tabular-nums", severe && "text-destructive")}>
-                      {formatMoney(inv.remaining, inv.currency, locale)}
-                    </div>
+                    <MoneyPair
+                      amount={inv.remaining}
+                      currency={inv.currency}
+                      main={inv.remainingMain}
+                      ctx={ctx}
+                      className={cn("font-semibold", severe && "text-destructive")}
+                    />
                     <div
                       className={cn(
                         "text-sm",
@@ -322,6 +332,8 @@ export type RecentItem = {
   /** Money in (to us) or out — the arrow. Null for an order, which moved nothing. */
   flow: "in" | "out" | null;
   amount: string | null;
+  /** What it was worth in the main currency on its day; null when unknown. */
+  main: string | null;
   currency: string;
   date: Date;
   status?: { tone: StatusTone; label: string; strike?: boolean };
@@ -329,15 +341,16 @@ export type RecentItem = {
 
 export function RecentCard({
   items,
-  locale,
+  ctx,
   calendar,
   t,
 }: {
   items: RecentItem[];
-  locale: Locale;
+  ctx: MoneyContext;
   calendar: Calendar;
   t: T["overview"];
 }) {
+  const { locale } = ctx;
   return (
     <SectionCard title={t.recent}>
       {items.length === 0 ? (
@@ -371,9 +384,13 @@ export function RecentCard({
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   {item.amount && (
-                    <span className="font-semibold tabular-nums">
-                      {formatMoney(item.amount, item.currency, locale)}
-                    </span>
+                    <MoneyPair
+                      amount={item.amount}
+                      currency={item.currency}
+                      main={item.main}
+                      ctx={ctx}
+                      className="items-end font-semibold"
+                    />
                   )}
                   {item.status && <StatusBadge {...item.status} />}
                 </div>

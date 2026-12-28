@@ -61,7 +61,7 @@ describe("cash ledger", () => {
     expect(str(out.amountDeltaUsd)).toBe("-100.00");
   });
 
-  it("a reversal is measured at its own moment", async () => {
+  it("a reversal is measured at its original's rate, so the two cancel", async () => {
     const acc = await createAccount(account());
     const party = await makeThirdParty();
     await prisma.creditBalance.create({
@@ -78,7 +78,7 @@ describe("cash ledger", () => {
 
     const first = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: original.id } });
     expect(str(first.amountDeltaUsd)).toBe("120.00");
-    expect(str(reversal.amountDeltaUsd)).toBe("-100.00");
+    expect(str(reversal.amountDeltaUsd)).toBe("-120.00");
   });
 
   it("with no USD rate on file, LYD money still moves and USD stays empty", async () => {

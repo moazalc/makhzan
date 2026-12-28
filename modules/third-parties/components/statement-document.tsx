@@ -276,8 +276,8 @@ function SummarySection({
   t: Dictionary["thirdParties"]["statement"];
 }) {
   const sides = [
-    { key: "RECEIVABLE" as const, positions: summary.receivable, base: summary.receivableBase },
-    { key: "PAYABLE" as const, positions: summary.payable, base: summary.payableBase },
+    { key: "RECEIVABLE" as const, positions: summary.receivable, main: summary.receivableMain },
+    { key: "PAYABLE" as const, positions: summary.payable, main: summary.payableMain },
   ].filter((side) => side.positions.length > 0);
 
   if (sides.length === 0) return null;
@@ -300,7 +300,7 @@ function SummarySection({
                 ))}
               </td>
               <td className="doc-num w-[38mm] py-1 text-neutral-600">
-                ≈ {formatMoney(side.base, summary.baseCurrency, locale)}
+                ≈ {formatMoney(side.main, summary.mainCurrency, locale)}
               </td>
             </tr>
           ))}

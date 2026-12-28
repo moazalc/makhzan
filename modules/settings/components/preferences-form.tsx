@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { useInitial } from "@/lib/use-initial";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/field";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CALENDARS, LOCALES, PAPER_SIZES, STATEMENT_LAYOUTS, THEMES, TIMEZONES } from "../schema";
+import { CURRENCY_CODES, getCurrency } from "@/lib/currencies";
 import type { SettingsFormState } from "../actions";
 import type { AppSettingsView } from "../service";
 
@@ -34,7 +35,11 @@ export function PreferencesForm({
   // Saving revalidates this page, so the persisted settings arrive back as new
   // props while the form is still mounted. Seed once.
   const initial = useInitial(initialProp);
-  const dict = useDict();
+  const { dict, locale, mainCurrency } = useI18n();
+  const currencyName = (code: string) => {
+    const c = getCurrency(code);
+    return `${c.code} — ${locale === "ar" ? c.nameAr : c.nameEn}`;
+  };
   const t = dict.settings.preferences;
   const [state, formAction, pending] = useActionState<
     SettingsFormState,
@@ -56,6 +61,36 @@ export function PreferencesForm({
           {t.saved}
         </p>
       )}
+
+      {/* --- Currencies --- */}
+      <fieldset className="space-y-3">
+        <legend className="mb-2 text-sm font-medium">{t.sections.currencies}</legend>
+        <input type="hidden" name="currenciesShown" value="1" />
+        <p className="text-sm">
+          {t.fields.mainCurrency}: <span className="font-medium">{currencyName(mainCurrency)}</span>
+        </p>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">{t.fields.otherCurrencies}</p>
+          <div className="flex flex-wrap gap-x-6 gap-y-2">
+            {CURRENCY_CODES.filter((c) => c !== mainCurrency).map((c) => (
+              <Label key={c} className="flex items-center gap-2 font-normal">
+                <Checkbox
+                  name="otherCurrencies"
+                  value={c}
+                  defaultChecked={initial.otherCurrencies.includes(c)}
+                  disabled={!canManage}
+                />
+                {currencyName(c)}
+              </Label>
+            ))}
+          </div>
+          {err("otherCurrencies") ? (
+            <p className="text-sm font-medium text-destructive">{err("otherCurrencies")}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t.hints.otherCurrencies}</p>
+          )}
+        </div>
+      </fieldset>
 
       {/* --- Documents --- */}
       <fieldset className="grid gap-4 sm:grid-cols-2">
