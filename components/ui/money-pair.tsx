@@ -1,5 +1,6 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { Locale } from "@/lib/i18n/config";
+import { quoteRate } from "@/lib/cross-rate";
 import { formatMoney } from "@/lib/format";
 import { totalInMain, worthInMain } from "@/lib/main-money";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ export function MoneyPair({
   ctx,
   lead = "main",
   sign = "",
+  rate,
   className,
 }: {
   amount: Prisma.Decimal | string | number;
@@ -32,6 +34,8 @@ export function MoneyPair({
   ctx: { locale: Locale; mainCurrency: string };
   lead?: "main" | "own";
   sign?: string;
+  /** The rate between the two, said under them. */
+  rate?: string | null;
   className?: string;
 }) {
   const own = sign + formatMoney(amount, currency, ctx.locale);
@@ -44,6 +48,28 @@ export function MoneyPair({
     <span data-money="pair" className={cn("inline-flex flex-col whitespace-nowrap tabular-nums", className)}>
       <span>{first}</span>
       <span className="text-xs font-normal text-muted-foreground">{second}</span>
+      {rate && <span className="text-xs font-normal text-muted-foreground">{rate}</span>}
+    </span>
+  );
+}
+
+/** "≈ 1,400.00 LYD" and the rate it was looked at with, under a purchase's total. */
+export function ShownIn({
+  amount,
+  doc,
+  ctx,
+}: {
+  amount: Prisma.Decimal | string | number;
+  doc: { currency: string; shownCurrency: string | null; shownRate: Prisma.Decimal | null };
+  ctx: { locale: Locale };
+}) {
+  if (!doc.shownCurrency || !doc.shownRate) return null;
+  return (
+    <span data-money="own" className="block text-xs font-normal text-muted-foreground tabular-nums">
+      <span className="whitespace-nowrap">
+        ≈ {formatMoney(new Decimal(amount).times(doc.shownRate), doc.shownCurrency, ctx.locale)}
+      </span>{" "}
+      · <bdi dir="ltr" className="whitespace-nowrap">{quoteRate(doc.currency, doc.shownCurrency, doc.shownRate.toNumber(), ctx.locale)}</bdi>
     </span>
   );
 }

@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { CURRENCIES } from "@/lib/currencies";
-import type { Currency } from "@/lib/generated/prisma/enums";
+import type { Currency, RateType } from "@/lib/generated/prisma/enums";
 import type { MoneyFormState } from "../actions";
 import { RateInput } from "./rate-input";
 
@@ -29,13 +29,14 @@ export function ExchangeRateForm({
   currencies: Currency[];
   mainCurrency: Currency;
   /** The rate in force per currency, into the main one: which way round to ask. */
-  known: Record<string, string | null>;
+  known: Record<string, Record<RateType, string | null>>;
   /** "YYYY-MM-DD" computed on the server, so the default isn't the browser's day. */
   today: string;
 }) {
   const dict = useDict();
   const t = dict.money.rates;
   const [currency, setCurrency] = useState<Currency>(currencies[0]);
+  const [type, setType] = useState<RateType>("CASH");
   const [state, formAction, pending] = useActionState<MoneyFormState, FormData>(action, {});
 
   const err = (field: string) => {
@@ -56,7 +57,7 @@ export function ExchangeRateForm({
         <p className="rounded-md border bg-muted px-3 py-2 text-sm text-success">{t.saved}</p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Field id="currency" label={t.fields.currency} error={err("currency")}>
           <Select
             id="currency"
@@ -70,6 +71,13 @@ export function ExchangeRateForm({
                 {c.code}
               </option>
             ))}
+          </Select>
+        </Field>
+
+        <Field id="type" label={t.fields.type} hint={t.typeHint} error={err("type")}>
+          <Select id="type" name="type" value={type} onChange={(e) => setType(e.target.value as RateType)}>
+            <option value="CASH">{t.typeCash}</option>
+            <option value="BANK">{t.typeBank}</option>
           </Select>
         </Field>
 
@@ -93,7 +101,7 @@ export function ExchangeRateForm({
           label={t.fields.rate}
           currency={currency}
           mainCurrency={mainCurrency}
-          known={known[currency] ?? null}
+          known={known[currency]?.[type] ?? known[currency]?.CASH ?? null}
           error={err("rate")}
         />
 

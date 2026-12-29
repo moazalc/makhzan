@@ -6,6 +6,7 @@ import { mainValue } from "@/lib/measure";
 import { RuleError } from "../rules/types";
 import type { Fill, LoadCtx, Loader, SourceType } from "../source";
 import { before, measured } from "./fill";
+import { moveOf, partySelect } from "./money";
 import { loadVendorInvoice, stockCostMain } from "./buying";
 
 // ---------------------------------------------------------------------------
@@ -67,6 +68,7 @@ const loadPayment: Loader = async (tx, id, ctx) => {
     include: {
       account: { select: { currency: true } },
       invoiceAllocations: { include: { invoice: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+      creditSettlements: { include: partySelect, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
     },
   });
   const allocs = t.invoiceAllocations;
@@ -97,6 +99,9 @@ const loadPayment: Loader = async (tx, id, ctx) => {
       cashTxnId: t.id, date: t.valueDate, direction: first.direction, counterpartyId: first.customerId,
       bankAccountId: t.accountId, accountCurrency: t.account.currency, cashAmount: t.amountDelta,
       cashRateToMain: cm.rateToMain, allocations,
+      kept: t.creditSettlements
+        .filter((e) => e.direction === (first.direction === "SALE" ? "PAYABLE" : "RECEIVABLE") && e.amountDelta.isPositive())
+        .map((e) => ({ move: moveOf(e), amountMain: e.amountDeltaMain, currency: e.currency, rateToMain: e.rateToMain })),
     }),
   };
 };

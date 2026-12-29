@@ -11,7 +11,7 @@ import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getMainCurrency, perMainRates } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
 import { perMainOf } from "@/modules/invoices/money-view";
 
 export default async function EditVendorInvoicePage({
@@ -43,6 +43,13 @@ export default async function EditVendorInvoicePage({
     ),
   ]);
 
+  // A draft from before purchases were kept in the main currency opens in its own
+  // and is converted when it is saved.
+  const inMain = invoice.currency === mainCurrency;
+  const shownIn = inMain
+    ? { currency: invoice.shownCurrency ?? mainCurrency, perMain: invoice.shownRate?.toString() ?? "" }
+    : { currency: invoice.currency, perMain: perMainOf(invoice) };
+
   const locale = await getLocale();
   const t = (await getDictionary(locale)).purchases.form;
 
@@ -54,7 +61,6 @@ export default async function EditVendorInvoicePage({
           id: v.id,
           code: v.code,
           name: v.name,
-          currency: v.currency ?? mainCurrency,
         }))}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}
@@ -62,7 +68,6 @@ export default async function EditVendorInvoicePage({
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
         mainCurrency={mainCurrency}
-        perMain={await perMainRates()}
         edit={{
           id: invoice.id,
           kind: "invoice",
@@ -70,14 +75,15 @@ export default async function EditVendorInvoicePage({
           note: invoice.note ?? "",
           date: invoice.date.toISOString().slice(0, 10),
           discountPct: invoice.discountPct.toString(),
-          currency: invoice.currency,
-          perMain: perMainOf(invoice),
+          ...shownIn,
           backHref: `/invoices/purchases/${invoice.id}`,
           lines: lines.map((l) => ({
             productId: l.productId as string,
             description: l.description,
             quantity: l.quantity.toString(),
             unitPrice: l.unitPrice.toString(),
+            // Saved in the main currency, whatever it is looked at in.
+            mainPrice: inMain && shownIn.currency !== mainCurrency ? l.unitPrice.toString() : undefined,
             discountPct: l.discountPct.toString(),
             taxRate: l.taxRate.toString(),
           })),

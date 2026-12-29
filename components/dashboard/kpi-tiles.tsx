@@ -25,6 +25,8 @@ type Money = { currency: string; total: Prisma.Decimal };
 
 export type KpiData = {
   sales: SalesPulse | null;
+  /** This month's exchange gain or loss: beside the margin, never in it. Null when not kept or not theirs to see. */
+  exchange?: string | null;
   cash: Money[] | null;
   cashFlow: { currency: string; inflow: string; outflow: string } | null;
   credit: { receivable: Money[]; payable: Money[] } | null;
@@ -39,7 +41,7 @@ type Props = KpiData & {
   d: Dictionary["dashboard"];
 };
 
-export function KpiTiles({ sales, cash, cashFlow, credit, aging, month, ctx, d }: Props) {
+export function KpiTiles({ sales, exchange, cash, cashFlow, credit, aging, month, ctx, d }: Props) {
   const { locale } = ctx;
   const money = (v: Prisma.Decimal | string | number, currency: string) =>
     formatMoney(v, currency, locale);
@@ -100,6 +102,14 @@ export function KpiTiles({ sales, cash, cashFlow, credit, aging, month, ctx, d }
                 n: formatNumber(sales.month.uncostedLines, locale, { maximumFractionDigits: 0 }),
               })}
             </p>
+          )}
+          {exchange != null && Number(exchange) !== 0 && (
+            <div className="mt-3 border-t pt-2 text-xs text-muted-foreground">
+              {k.exchange}{" "}
+              <span className={cn("tabular-nums", Number(exchange) > 0 ? "text-success" : "text-destructive")}>
+                {money(exchange, sales.currency)}
+              </span>
+            </div>
           )}
         </Tile>
       )}

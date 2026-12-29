@@ -177,6 +177,8 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
         discountPct: docDiscountPct,
         // Re-frozen on every draft edit, same reasoning as replaceOrder.
         ...frozen,
+        shownCurrency: input.shown?.currency ?? null,
+        shownRate: input.shown ? dec(input.shown.rate) : null,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         subtotal: money(subtotal),
@@ -750,7 +752,7 @@ async function registerPaymentTx(
   });
 
   for (const alloc of input.allocations) {
-    const amount = money(dec(alloc.amount));
+    let amount = money(dec(alloc.amount));
     await lockInvoice(tx, alloc.invoiceId);
     const invoice = await tx.invoice.findUnique({
       where: { id: alloc.invoiceId },
@@ -774,7 +776,15 @@ async function registerPaymentTx(
 
     // Credit notes reduce what's collectable, so they cap the payment too.
     const remaining = invoiceRemaining(invoice);
-    if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
+    // More than is owed: refused until they say to keep the rest, then the one
+    // receipt pays the invoice and leaves the customer the rest as credit.
+    const over = amount.minus(remaining);
+    if (over.greaterThan(0)) {
+      if (!input.keepRest || input.allocations.length > 1 || remaining.lessThanOrEqualTo(0)) {
+        throw new InvoiceError("OVER_PAYMENT");
+      }
+      amount = remaining;
+    }
 
     const settled = paymentFx({
       amount,
@@ -807,12 +817,29 @@ async function registerPaymentTx(
       type: "SETTLEMENT",
       amountDelta: amount.negated(),
       cashTxnId: cashTxn.id,
+      // The day the money moved, as on the account.
+      valueDate: cashTxn.valueDate,
       sourceType: "INVOICE",
       sourceId: alloc.invoiceId,
       description: `Payment for ${invoice.number ?? alloc.invoiceId}`,
       userId,
       rateToMain: invoice.rateToMain,
     });
+
+    if (over.greaterThan(0)) {
+      await postCreditEntry(tx, {
+        counterpartyId: invoice.customerId,
+        currency: invoice.currency,
+        direction: "PAYABLE",
+        type: "SETTLEMENT",
+        amountDelta: over,
+        cashTxnId: cashTxn.id,
+        valueDate: cashTxn.valueDate,
+        sourceType: "MANUAL",
+        userId,
+        rateToMain: settled.rateToMain,
+      });
+    }
 
     const paidAmount = money(invoice.paidAmount.plus(amount));
     await tx.invoice.update({

@@ -30,10 +30,13 @@ export function AccountForm({
   action,
   initial,
   nextRef,
+  currencyLocked = false,
 }: {
   action: Action;
   initial?: AccountFormValues;
   nextRef?: string;
+  /** Money has moved in it, so its currency is fixed. */
+  currencyLocked?: boolean;
 }) {
   const dict = useDict();
   const mainCurrency = useMainCurrency();
@@ -87,11 +90,15 @@ export function AccountForm({
           </Field>
           <CurrencyField
             id="currency"
-            name="currency"
+            // A disabled box posts nothing, so a locked one leaves that to the hidden input.
+            name={currencyLocked ? undefined : "currency"}
+            disabled={currencyLocked}
             label={t.fields.currency}
+            hint={currencyLocked ? t.fields.currencyLockedHint : undefined}
             error={err("currency")}
             defaultValue={initial?.currency ?? mainCurrency}
           />
+          {currencyLocked && <input type="hidden" name="currency" value={initial?.currency} />}
         </FormGrid>
         <Field id="color" label={t.fields.color} hint={t.fields.colorHint}>
           <AccountColorPicker defaultValue={initial?.color} />

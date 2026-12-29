@@ -170,6 +170,7 @@ export function RefundCreditNoteDialog({
             amount={amount}
             dailyRate={daily?.rate ?? null}
             since={daily?.since}
+            bankRate={daily?.bank}
             value={rate || daily?.rate || ""}
             onValueChange={setRate}
             error={err("rate")}

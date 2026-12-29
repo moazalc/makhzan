@@ -25,6 +25,8 @@ const isoDate = z
 
 export const exchangeRateInputSchema = z.object({
   currency: z.enum(CURRENCY_CODES, { message: "REQUIRED" }),
+  /** Cash when it is not said. */
+  type: z.enum(["CASH", "BANK"]).optional(),
   // Optional: today (or none) means "from now". An earlier day backfills a
   // missed day from its start.
   effectiveFrom: isoDate.optional(),
@@ -56,6 +58,7 @@ export function exchangeRateFormToRaw(formData: FormData) {
   const str = (key: string) => (formData.get(key) as string | null) ?? "";
   return {
     currency: str("currency"),
+    type: str("type") || undefined,
     effectiveFrom: str("effectiveFrom") || undefined,
     rate: str("rate"),
     per: str("per"),

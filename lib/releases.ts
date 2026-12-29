@@ -35,6 +35,73 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29-two-rates",
+    version: "1.0.7",
+    date: "2026-12-29",
+    title: { en: "Cash and bank rates", ar: "سعر الكاش وسعر المصرف" },
+    items: [
+      {
+        kind: "new",
+        text: {
+          en: "The cash rate and the bank rate are back. Every rate box shows both: tap one, or type your own. Each payment remembers which one it used.",
+          ar: "عاد سعر الكاش وسعر المصرف. كل خانة سعر تعرض الاثنين: اختر أحدهما أو اكتب سعرك. وكل دفعة تحفظ السعر الذي استُخدم فيها.",
+        },
+        href: "/settings/exchange-rates",
+        permission: "settings:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Purchases and what you owe suppliers are saved in your main currency. You can still enter a rate and see the amount in dinars.",
+          ar: "المشتريات وما عليك للموردين تُحفظ بعملتك الرئيسية. وما زال بإمكانك إدخال سعر ورؤية المبلغ بالدينار.",
+        },
+        href: "/invoices/purchases/orders",
+        permission: "invoices:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "A customer paid more than the invoice? Tick the box and the extra stays as credit on their account.",
+          ar: "دفع الزبون أكثر من قيمة الفاتورة؟ فعّل الخيار ويبقى الزائد رصيدًا له في حسابه.",
+        },
+        permission: "banking:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Exchange gain or loss now shows before you save an exchange, on the exchange itself and on the dashboard.",
+          ar: "ربح أو خسارة الصرف يظهر الآن قبل حفظ عملية الصرف، وفي صفحة العملية نفسها، وفي لوحة التحكم.",
+        },
+        permission: "banking:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "Setting off what a customer owes you against what you owe them now closes the invoices it covers.",
+          ar: "المقاصة بين ما لك على الزبون وما له عليك تُقفل الآن الفواتير التي تغطيها.",
+        },
+        permission: "banking:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "An account that has been used keeps its currency, and one that still holds money cannot be archived.",
+          ar: "الحساب الذي سُجّلت عليه حركات يحتفظ بعملته، والحساب الذي ما زال فيه رصيد لا يمكن أرشفته.",
+        },
+        href: "/banking",
+        permission: "banking:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "A sale made just after midnight now gets the right date, and an invoice printed after a return shows what is really left to pay.",
+          ar: "البيع بعد منتصف الليل مباشرة يأخذ الآن التاريخ الصحيح، والفاتورة المطبوعة بعد المرتجع تعرض المتبقي الفعلي.",
+        },
+        permission: "invoices:read",
+      },
+    ],
+  },
+  {
     id: "2026-12-29-main-currency",
     version: "1.0.6",
     date: "2026-12-29",

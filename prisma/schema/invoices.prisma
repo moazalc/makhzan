@@ -94,6 +94,11 @@ model Order {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Purchases only: the other currency it was looked at in, and its rate then ("1
+  // main = N"). For showing beside the document; what is owed is in `currency`.
+  shownCurrency Currency?
+  shownRate     Decimal?  @db.Decimal(18, 6)
+
   // From before the main currency, in dinars. Read by nothing but the move
   // scripts; dropped once every client has moved.
   exchangeRate Decimal? @ignore @db.Decimal(18, 6)
@@ -273,6 +278,11 @@ model Invoice {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // Purchases only: the other currency it was looked at in, and its rate then ("1
+  // main = N"). For showing beside the document; what is owed is in `currency`.
+  shownCurrency Currency?
+  shownRate     Decimal?  @db.Decimal(18, 6)
 
   // From before the main currency, in dinars. Read by nothing but the move
   // scripts; dropped once every client has moved.
@@ -519,8 +529,12 @@ model PaymentAllocation {
   invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
 
   // the cash leg (money that actually arrived) — lives on the banking ledger
-  cashTxnId String
-  cashTxn   AccountTransaction @relation("InvoicePayment", fields: [cashTxnId], references: [id], onDelete: Restrict)
+  cashTxnId String?
+  cashTxn   AccountTransaction? @relation("InvoicePayment", fields: [cashTxnId], references: [id], onDelete: Restrict)
+
+  // Or no cash: a settlement (تسوية) set this debt off against another.
+  settlementId String?
+  settlement   PartySettlement? @relation(fields: [settlementId], references: [id], onDelete: Restrict)
 
   amount Decimal @db.Decimal(16, 2)
 
@@ -552,6 +566,7 @@ model PaymentAllocation {
 
   @@index([invoiceId])
   @@index([cashTxnId])
+  @@index([settlementId])
 }
 
 // --- Landed costs (تكاليف الاستيراد) -----------------------------------------

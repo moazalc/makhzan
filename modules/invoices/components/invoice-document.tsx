@@ -75,6 +75,9 @@ type Invoice = {
   lateDiscount?: unknown;
   /** The part of it that is the counter rounding its cash: + off, − on. */
   rounding?: unknown;
+  /** Goods returned on this invoice, and the cash handed back for them. */
+  returned?: unknown;
+  refundedBack?: unknown;
   note: string | null;
   // Present on a counter sale: who the shop wrote down, when the party on the
   // document is the shared "cash customer".
@@ -128,7 +131,15 @@ export function InvoiceDocument({
   const lateDiscount = n(invoice.lateDiscount ?? 0) - rounding;
   const isReturn = invoice.type === "CREDIT_NOTE";
   const laterOff = !isReturn && lateDiscount > 0;
-  const balance = n(invoice.total) - n(invoice.paidAmount) - (laterOff ? lateDiscount : 0) - rounding;
+  const returned = n(invoice.returned ?? 0);
+  const refundedBack = n(invoice.refundedBack ?? 0);
+  // Never below zero: a customer in credit has nothing due on this paper.
+  const balance = Math.max(
+    0,
+    Math.round(
+      (n(invoice.total) - n(invoice.paidAmount) - (laterOff ? lateDiscount : 0) - rounding - returned + refundedBack) * 100,
+    ) / 100,
+  );
   // A tax column is noise on the many invoices that carry no tax at all.
   const anyTax = invoice.lines.some((l) => n(l.taxRate) > 0) && view.col("tax");
   const anyDiscount = invoice.lines.some((l) => n(l.discountPct) > 0) && view.col("discount");
@@ -289,7 +300,9 @@ export function InvoiceDocument({
           rounding !== 0 && { label: t.rounding, value: money(-rounding) },
           n(invoice.paidAmount) > 0 && { label: t.paid, value: money(invoice.paidAmount) },
           laterOff && { label: t.lateDiscount, value: `−${money(lateDiscount)}` },
-          (n(invoice.paidAmount) > 0 || laterOff) && {
+          returned > 0 && { label: t.returned, value: `−${money(returned)}` },
+          refundedBack > 0 && { label: t.refundedBack, value: money(refundedBack) },
+          (n(invoice.paidAmount) > 0 || laterOff || returned > 0) && {
             label: t.balanceDue,
             value: money(balance),
             strong: true,

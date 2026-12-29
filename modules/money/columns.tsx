@@ -1,3 +1,4 @@
+import { isolateLtr } from "@/lib/bidi";
 import type { Column } from "@/components/data-table/types";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import type { Locale } from "@/lib/i18n/config";
@@ -31,6 +32,11 @@ export function exchangeRateColumns(
       cell: (row) => row.currency,
     },
     {
+      id: "type",
+      header: { en: en.money.rates.fields.type, ar: ar.money.rates.fields.type },
+      cell: (row, { locale }) => dict[locale].rates[row.type === "BANK" ? "typeBank" : "typeCash"],
+    },
+    {
       id: "rate",
       header: { en: "Rate", ar: "السعر" },
       align: "end",
@@ -48,7 +54,7 @@ export function exchangeRateColumns(
             </span>
             {row.correctedTo && (
               <span className="text-xs text-muted-foreground">
-                {t.correctedTo.replace("{rate}", rate(row.correctedTo))}
+                {t.correctedTo.replace("{rate}", isolateLtr(rate(row.correctedTo)))}
               </span>
             )}
             {row.corrects && (

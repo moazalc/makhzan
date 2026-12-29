@@ -25,6 +25,8 @@ const allocation = (over: Partial<SettlementAllocation> = {}): SettlementAllocat
     ref: "RV-00142",
     externalRef: "chq 88123",
     valueDate: new Date("2026-03-12T00:00:00Z"),
+    amountDelta: "16500.00",
+    _count: { invoiceAllocations: 1 },
     rateToMain: "0.181818181818182",
     account,
   },
@@ -51,7 +53,8 @@ const refund = (over: Partial<SettlementRefund> = {}): SettlementRefund => ({
   valueDate: new Date("2026-04-20T00:00:00Z"),
   amountDelta: "-450.00",
   amountDeltaMain: "-430.00",
-  account,
+  account: { ...account, currency: "USD" },
+  creditSettlements: [{ amountDelta: "450.00" }],
   ...over,
 });
 
@@ -135,6 +138,26 @@ describe("settlementRows — sign and tone", () => {
       refunds: [refund({ amountDelta: "450.00", amountDeltaMain: "430.00" })],
     });
     expect(into).toMatchObject({ sign: "+", tone: "success", amount: "450.00" });
+  });
+
+  it("shows dinars handed back in the note's own currency, with the dinars beside it", () => {
+    const [row] = rowsOf({
+      direction: "SALE",
+      refunds: [refund({ account, amountDelta: "-840.00", amountDeltaMain: "-115.07", creditSettlements: [{ amountDelta: "120.00" }] })],
+    });
+    expect(row).toMatchObject({ amount: "120.00", cashLeg: { amount: "840.00", currency: "LYD", rate: "7" } });
+  });
+
+  it("shows the money itself when it paid one invoice, not a figure worked back from its rounded value", () => {
+    const cash = { ...allocation().cashTxn!, rateToMain: "0.142857142857143", amountDelta: "520.00" };
+    const [one] = rowsOf({ direction: "SALE", allocations: [allocation({ amount: "74.29", amountMain: "74.29", cashTxn: cash })] });
+    expect(one!.cashLeg!.amount).toBe("520.00");
+    // Spread over two invoices, each one's share can only be worked out.
+    const [shared] = rowsOf({
+      direction: "SALE",
+      allocations: [allocation({ amount: "74.29", amountMain: "74.29", cashTxn: { ...cash, _count: { invoiceAllocations: 2 } } })],
+    });
+    expect(shared!.cashLeg!.amount).toBe("520.03");
   });
 
   it("strips the ledger's sign from the displayed figure", () => {

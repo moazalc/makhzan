@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin, asUser } from "../helpers/auth";
 import { setupSale } from "../helpers/invoice-flow";
-import { confirmOrder, createInvoiceFromOrder, createOrder } from "@/modules/invoices/service";
+import { confirmOrder, createInvoiceFromOrder, createInvoiceFromPO, createOrder } from "@/modules/invoices/service";
 
 // Phase 1c, Decision 9: named customers buy in dollars. The rule lives in the
 // two sale-order actions; the service stays general so the LYD documents already
@@ -98,12 +98,22 @@ describe("sale order currency", () => {
     expect(state.errors?._form?.[0]).toBe("FORBIDDEN");
   });
 
-  it("purchase orders are unaffected", async () => {
+  it("a purchase order is saved in the main currency, whatever it was looked at in", async () => {
     const setup = await setupSale();
-    await expect(
-      createPurchaseOrderAction({}, form(payload(setup, "LYD"))),
-    ).rejects.toThrow("NEXT_REDIRECT");
-    expect(await prisma.order.count()).toBe(1);
+    const refused = await createPurchaseOrderAction({}, form(payload(setup, "LYD")));
+    expect(refused.errors?._form?.[0]).toBe("PURCHASE_NOT_MAIN");
+
+    const shown = { currency: "LYD", rate: "7" };
+    await expect(createPurchaseOrderAction({}, form({ ...payload(setup, "USD"), shown }))).rejects.toThrow("NEXT_REDIRECT");
+    const order = await prisma.order.findFirstOrThrow({ include: { lines: true } });
+    expect(order).toMatchObject({ currency: "USD", shownCurrency: "LYD" });
+    expect([order.lines[0]!.unitPrice.toString(), order.shownRate?.toString()]).toEqual(["100", "7"]);
+
+    // The bill made from it keeps both, and owes dollars.
+    await confirmOrder(order.id);
+    const bill = await createInvoiceFromPO(order.id);
+    expect(bill).toMatchObject({ currency: "USD", shownCurrency: "LYD" });
+    expect(bill.shownRate?.toString()).toBe("7");
   });
 });
 

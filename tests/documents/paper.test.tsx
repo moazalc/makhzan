@@ -452,7 +452,7 @@ describe("the remaining five", () => {
           description: null,
           account: { ref: "A0002", name: "حساب الدولار" },
           counterparty: { code: "C0001", name: "مؤسسة النور 2000" },
-          main: { amount: "3550", currency: "USD", rate: "1 USD = 9 LYD" },
+          main: { amount: "3550", rateType: null, currency: "USD", rate: "1 USD = 9 LYD" },
           settles: [],
         }}
         org={org}

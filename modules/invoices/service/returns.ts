@@ -940,7 +940,9 @@ export async function listCreditNoteRefunds(noteId: string) {
       valueDate: true,
       amountDelta: true,
       amountDeltaMain: true,
-      account: { select: { id: true, name: true, nameEn: true } },
+      account: { select: { id: true, name: true, nameEn: true, currency: true } },
+      // What it paid back in the note's own currency.
+      creditSettlements: { select: { amountDelta: true } },
     },
     orderBy: { valueDate: "asc" },
   });
@@ -1155,6 +1157,7 @@ async function postRefund(
     type: "SETTLEMENT",
     amountDelta: amount.negated(),
     cashTxnId: cashTxn.id,
+    valueDate: cashTxn.valueDate,
     sourceType: "CREDIT_NOTE_REFUND",
     sourceId: noteId,
     description: label,

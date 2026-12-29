@@ -657,10 +657,6 @@ export type LandedCostPaymentUncheckedUpdateManyWithoutLandedCostLineNestedInput
   deleteMany?: Prisma.LandedCostPaymentScalarWhereInput | Prisma.LandedCostPaymentScalarWhereInput[]
 }
 
-export type NullableEnumCurrencyFieldUpdateOperationsInput = {
-  set?: $Enums.Currency | null
-}
-
 export type LandedCostPaymentCreateWithoutCashTxnInput = {
   id?: string
   lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string

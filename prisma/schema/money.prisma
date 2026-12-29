@@ -53,6 +53,9 @@ enum RateType {
 model CurrencyRate {
   id            String   @id @default(cuid())
   currency      Currency
+  // Two named rates to choose from in a rate box: cash, and bank (مصرف). Neither
+  // belongs to an account. Whatever needs one rate for "worth today" reads CASH.
+  type          RateType @default(CASH)
   effectiveFrom DateTime // the moment it takes effect
   rateToMain    Decimal  @db.Decimal(30, 15) // 1 unit of `currency` = N of the main one
   note          String? // the reason, on a correction
@@ -67,7 +70,7 @@ model CurrencyRate {
   orders   Order[]   @relation("OrderRate")
   invoices Invoice[] @relation("InvoiceRate")
 
-  @@index([currency, effectiveFrom])
+  @@index([currency, type, effectiveFrom])
 }
 
 // The dinar rates `CurrencyRate` was made from, kept read-only until every client

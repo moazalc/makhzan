@@ -1,3 +1,4 @@
+import { isolate } from "@/lib/bidi";
 import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -69,7 +70,7 @@ export function purchaseSteps({
     steps.push({
       key: "invoice",
       label: invoice.status === "CANCELLED" ? t.cancelled : draft ? t.billDraft : t.billed,
-      detail: draft ? invoice.label : `${invoice.label} · ${date(invoice.validatedAt ?? invoice.date)}`,
+      detail: draft ? invoice.label : `${isolate(invoice.label)} · ${isolate(date(invoice.validatedAt ?? invoice.date))}`,
       href: `/invoices/purchases/${invoice.id}`,
       state: invoice.status === "CANCELLED" ? "cancelled" : draft ? "current" : "done",
     });

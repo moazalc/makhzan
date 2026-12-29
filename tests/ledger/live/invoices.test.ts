@@ -45,7 +45,7 @@ describe("live posting: invoices and stock", () => {
     }
     for (const d of await prisma.delivery.findMany()) await activeFor("DELIVERY", d.id);
     for (const r of await prisma.receipt.findMany()) await activeFor("RECEIPT", r.id);
-    for (const a of await prisma.paymentAllocation.findMany()) await activeFor("PAYMENT", a.cashTxnId);
+    for (const a of await prisma.paymentAllocation.findMany()) await activeFor("PAYMENT", a.cashTxnId!);
     for (const d of await prisma.invoiceDiscount.findMany()) await activeFor("INVOICE_DISCOUNT", d.id);
     for (const t of await prisma.accountTransaction.findMany({ where: { sourceType: "CREDIT_NOTE_REFUND" } })) {
       await activeFor("CREDIT_NOTE_REFUND", t.id);

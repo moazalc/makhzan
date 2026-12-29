@@ -172,6 +172,7 @@ export function SettlementForm({
             amount={fromAmount}
             dailyRate={daily?.rate ?? null}
             since={daily?.since}
+            bankRate={daily?.bank}
             value={rate || daily?.rate || ""}
             onValueChange={setRate}
             error={err("rate")}

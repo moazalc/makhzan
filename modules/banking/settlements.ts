@@ -10,8 +10,9 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { nextRef } from "@/lib/sequence";
+import { invoiceRemaining, settledStatus } from "@/lib/invoice-remaining";
 import { rateOn } from "@/lib/fx";
-import { mainValue } from "@/lib/measure";
+import { mainValue, plusMain } from "@/lib/measure";
 import { contains, searchWhere } from "@/lib/search";
 import { BankError, postCreditEntry } from "./service";
 import type { PartySettlementInput } from "./schema";
@@ -201,6 +202,72 @@ export async function getSettlementEntries(settlementId: string) {
 
 export type SettlementEntryRow = Awaited<ReturnType<typeof getSettlementEntries>>[number];
 
+/**
+ * What a settlement took off a party's debt comes off their invoices too, or the
+ * aging would go on asking for it. Debt with no invoice behind it (an opening
+ * balance) goes first, as for money taken by hand; then the oldest invoices.
+ *
+ * No cash moved, so the debt leaves at what it was booked at and the invoice
+ * itself gains or loses nothing on exchange.
+ */
+async function closeInvoices(
+  tx: Prisma.TransactionClient,
+  settlementId: string,
+  leg: { counterpartyId: string; currency: Currency; direction: CreditDirection; amountDelta: Prisma.Decimal },
+) {
+  const { counterpartyId, currency, direction } = leg;
+  const side = direction === "RECEIVABLE" ? "SALE" : "PURCHASE";
+  // Locked before they are read, as every payment does.
+  await tx.$queryRaw`
+    SELECT 1 FROM "Invoice"
+    WHERE "customerId" = ${counterpartyId} AND "currency" = ${currency}::"Currency"
+      AND "direction" = ${side}::"InvoiceDirection" AND "status" IN ('VALIDATED', 'PARTIALLY_PAID')
+    ORDER BY "id" FOR UPDATE`;
+  const [open, balance] = [
+    await tx.invoice.findMany({
+      where: { customerId: counterpartyId, currency, type: "INVOICE", direction: side, status: { in: ["VALIDATED", "PARTIALLY_PAID"] } },
+      select: {
+        id: true, total: true, paidAmount: true, paidAmountMain: true, lateDiscount: true, rateToMain: true,
+        creditNotes: { select: { status: true, total: true, refundedAmount: true } },
+      },
+      orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+    }),
+    await tx.creditBalance.findUnique({
+      where: { counterpartyId_currency_direction: { counterpartyId, currency, direction } },
+      select: { balance: true },
+    }),
+  ];
+  const owing = open.filter((i) => invoiceRemaining(i).greaterThan(0));
+  const onInvoices = owing.reduce((sum, i) => sum.plus(invoiceRemaining(i)), dec(0));
+  // The invoices may not ask for more than is still owed.
+  let left = Prisma.Decimal.min(leg.amountDelta.abs(), onInvoices.minus(balance?.balance ?? 0));
+  for (const invoice of owing) {
+    if (left.lessThanOrEqualTo(0)) break;
+    const amount = Prisma.Decimal.min(left, invoiceRemaining(invoice));
+    left = left.minus(amount);
+    const amountMain = mainValue(amount, invoice.rateToMain);
+    await tx.paymentAllocation.create({
+      data: {
+        invoiceId: invoice.id,
+        settlementId,
+        amount,
+        rateToMain: invoice.rateToMain,
+        amountMain,
+        fxGainLossMain: amountMain && dec(0),
+      },
+    });
+    const paidAmount = invoice.paidAmount.plus(amount);
+    await tx.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        paidAmount,
+        paidAmountMain: plusMain(invoice.paidAmountMain, amountMain),
+        status: settledStatus({ ...invoice, paidAmount }),
+      },
+    });
+  }
+}
+
 export async function createPartySettlement(input: PartySettlementInput) {
   await enforce("banking:settle");
   const user = await getCurrentUser();
@@ -340,6 +407,7 @@ export async function createPartySettlement(input: PartySettlementInput) {
         description: input.note ?? null,
         userId: user?.id ?? null,
       });
+      if (leg.amountDelta.isNegative()) await closeInvoices(tx, settlement.id, leg);
     }
 
     await postSource(tx, "PARTY_SETTLEMENT", settlement.id, { createdById: user?.id ?? null });

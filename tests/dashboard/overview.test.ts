@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { dec, makeThirdParty } from "../helpers/fixtures";
+import { dec, makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
 import {
   getOpenInvoiceSummary,
   getOpenOrderSummary,
@@ -164,6 +164,33 @@ describe("the chase list", () => {
   });
 });
 
+describe("what an open invoice still owes", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("takes late discounts and returns off, and drops one with nothing left", async () => {
+    const invoice = await anInvoice({ dueDate: daysAgo(30), total: "100", paid: "10" });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { lateDiscount: dec("15") } });
+    const settled = await anInvoice({ dueDate: daysAgo(30), total: "50" });
+    const returned = (of: { id: string; customerId: string }, total: string) =>
+      prisma.invoice.create({
+        data: {
+          ref: `CN-${rand()}`, direction: "SALE", type: "CREDIT_NOTE", status: "VALIDATED", customerId: of.customerId,
+          currency: "LYD", subtotal: dec(total), total: dec(total), creditsInvoiceId: of.id,
+        },
+      });
+    await returned(invoice, "25");
+    await returned(settled, "50");
+
+    const { sale } = await getOpenInvoiceSummary();
+    expect(sale).toHaveLength(1);
+    expect([sale[0].count, String(sale[0].outstanding)]).toEqual([1, "50"]);
+    expect((await listOverdueInvoices("SALE", 5)).find((r) => r.id === invoice.id)?.balance).toBe("50");
+  });
+});
+
 describe("orders awaiting movement", () => {
   beforeEach(async () => {
     await resetDb();
@@ -172,6 +199,7 @@ describe("orders awaiting movement", () => {
 
   it("counts only CONFIRMED orders — a draft commits nothing", async () => {
     const party = await makeThirdParty();
+    const product = await makeProduct();
     const order = (status: "DRAFT" | "CONFIRMED" | "DELIVERED", direction: "SALE" | "PURCHASE") =>
       prisma.order.create({
         data: {
@@ -180,6 +208,7 @@ describe("orders awaiting movement", () => {
           status,
           customerId: party.id,
           currency: "LYD",
+          lines: { create: [{ productId: product.id, description: "part", quantity: dec("2"), unitPrice: dec("5") }] },
         },
       });
 
@@ -188,6 +217,17 @@ describe("orders awaiting movement", () => {
     await order("DELIVERED", "SALE");
     await order("CONFIRMED", "PURCHASE");
     await order("CONFIRMED", "PURCHASE");
+    // Everything on this one has arrived: it stays CONFIRMED, but nothing waits.
+    const arrived = await order("CONFIRMED", "PURCHASE");
+    const warehouse = await makeWarehouse();
+    await prisma.receipt.create({
+      data: {
+        ref: `R-${rand()}`,
+        status: "VALIDATED",
+        orderId: arrived.id,
+        lines: { create: [{ productId: product.id, warehouseId: warehouse.id, quantity: dec("2") }] },
+      },
+    });
 
     const summary = await getOpenOrderSummary();
     expect(summary.sale.count).toBe(1);

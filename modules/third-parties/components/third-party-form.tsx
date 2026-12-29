@@ -19,7 +19,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { CurrencyField } from "@/components/ui/currency-select";
 import { CountrySelect } from "@/components/ui/country-select";
 import { cn } from "@/lib/utils";
 import type { ThirdPartyFormState } from "../actions";
@@ -130,13 +129,6 @@ export function ThirdPartyForm({
               defaultValue={initial?.displayName ?? ""}
             />
           </Field>
-          <CurrencyField
-            id="currency"
-            name="currency"
-            label={t.fields.currency}
-            allowEmpty
-            defaultValue={initial?.currency ?? ""}
-          />
           <Field
             id="paymentTermsDays"
             label={t.fields.paymentTermsDays}

@@ -26,7 +26,7 @@ import { chartDataFor } from "@/modules/reports/chart-data";
 import { listSavedViews } from "@/modules/reports/saved-views";
 import { runExpenseSummary } from "@/modules/banking/reports";
 import { getCurrencies } from "@/lib/fx";
-import { runExchangeTotal } from "@/modules/books/exchange-report";
+import { booksAreOn, runExchangeTotal } from "@/modules/books/exchange-report";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import type { CellContext, Column } from "@/components/data-table/types";
@@ -202,6 +202,12 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         exchange={exchange}
         ctx={ctx}
       />
+
+      {report.key === "exchange-gain-loss" && !(await booksAreOn()) && (
+        <p role="note" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
+          {dict.reports.exchange.booksOff}
+        </p>
+      )}
 
       <CoverageNote coverage={result.meta.coverage} locale={locale} />
 

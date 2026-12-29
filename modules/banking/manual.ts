@@ -1,5 +1,6 @@
 import "server-only";
 import { dealRates } from "@/lib/deal-rate";
+import { getMainCurrency } from "@/lib/fx";
 import { postSource } from "@/lib/ledger/shadow";
 import {
   Prisma,
@@ -244,7 +245,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
         sourceType: "MANUAL",
         valueDate,
         externalRef: input.externalRef ?? null,
-        description: input.note ?? "Opening balance",
+        description: input.note ?? null,
         userId,
         // A starting balance may state any position, including a negative one.
         allowNegative: true,
@@ -349,7 +350,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
       await postCreditEntry(tx, {
         counterpartyId: input.counterpartyId,
         currency: debtCurrency,
-        rateToMain: deal.record,
+        rateToMain: (await carriedRate(tx, input.counterpartyId, debtCurrency, direction)) ?? deal.record,
         direction,
         type: "SETTLEMENT",
         amountDelta: settles.negated(),
@@ -382,6 +383,29 @@ export async function postManualTransaction(input: ManualTxnInput) {
 }
 
 // --- §4.5 Third-party opening balances --------------------------------------
+
+/**
+ * What one unit of a debt was booked at: the main value its rows add up to over
+ * the balance still open. Null in the main currency, or when that is not known.
+ * An old dinar debt leaves the books at this, not at the day's rate; the
+ * difference is exchange gain or loss.
+ */
+async function carriedRate(
+  tx: Prisma.TransactionClient,
+  counterpartyId: string,
+  currency: Currency,
+  direction: CreditDirection,
+): Promise<Prisma.Decimal | null> {
+  if (currency === (await getMainCurrency())) return null;
+  const where = { counterpartyId, currency, direction };
+  const [sum, unknown] = await Promise.all([
+    tx.creditEntry.aggregate({ where, _sum: { amountDelta: true, amountDeltaMain: true } }),
+    tx.creditEntry.count({ where: { ...where, amountDeltaMain: null } }),
+  ]);
+  const { amountDelta: open, amountDeltaMain: worth } = sum._sum;
+  if (unknown > 0 || !open?.greaterThan(0) || !worth?.greaterThan(0)) return null;
+  return worth.dividedBy(open);
+}
 
 /**
  * A party's starting position, as one OPENING CreditEntry.
@@ -442,7 +466,7 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
       amountDelta: new Prisma.Decimal(input.amount),
       sourceType: "MANUAL",
       valueDate,
-      description: input.note ?? "Opening balance",
+      description: input.note ?? null,
       userId: user?.id ?? null,
     });
     await postSource(tx, "PARTY_ENTRY", entry.id, { createdById: user?.id ?? null });

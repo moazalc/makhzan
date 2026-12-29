@@ -40,7 +40,7 @@ export type LineLabels = {
 };
 
 /**
- * The selected lines. A table from `sm` up, where the four numeric inputs line
+ * The selected lines. A table once the PANE is wide enough, where the four numeric inputs line
  * up into columns you can scan down; stacked blocks below it, where a table
  * would only mean sideways scrolling.
  *
@@ -93,8 +93,9 @@ export function LineList({
 
   return (
     <div ref={scroller}>
-      {/* Table from sm up */}
-      <table className="hidden w-full text-sm sm:table">
+      {/* A table in a wide pane, whatever the window: beside the catalogue on a
+          small laptop its boxes would be one digit wide. */}
+      <table className="hidden w-full text-sm @[27rem]/pane:table">
         {/* Opaque, not translucent: rows scroll under it. */}
         <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground [&_th]:border-b [&_th]:border-foreground/10">
           <tr>
@@ -169,7 +170,7 @@ export function LineList({
       </table>
 
       {/* Stacked below sm */}
-      <ul className="divide-y divide-foreground/5 sm:hidden">
+      <ul className="divide-y divide-foreground/5 @[27rem]/pane:hidden">
         {lines.map((line) => {
           const id = lookup(line);
           const warn = warningFor?.(line);

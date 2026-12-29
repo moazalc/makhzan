@@ -55,7 +55,6 @@ async function main() {
         firstName: "Refund",
         lastName: "Demo",
         isCustomer: true,
-        currency: "LYD",
       },
     });
 

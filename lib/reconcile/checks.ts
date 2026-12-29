@@ -280,7 +280,7 @@ function measureSql(): string {
  */
 const rateWasInForce = (currency: string, date: string) => `EXISTS (
   SELECT 1 FROM "CurrencyRate" r
-  WHERE r."currency" = ${currency}
+  WHERE r."currency" = ${currency} AND r."type" = 'CASH'
     AND NOT EXISTS (SELECT 1 FROM "CurrencyRate" c WHERE c."correctsId" = r."id")
     AND r."effectiveFrom" <= LEAST(
       t."createdAt",

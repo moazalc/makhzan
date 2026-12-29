@@ -4,6 +4,7 @@ import type { Column, DateContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { MoneyPair } from "@/components/ui/money-pair";
 import { formatMoney, decimalToNumber } from "@/lib/format";
+import { quoteRate } from "@/lib/cross-rate";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { TxnReverseButton } from "./components/txn-reverse-button";
@@ -21,6 +22,16 @@ const typeLabel = (v: LedgerRow["type"], locale: "en" | "ar") =>
 
 function dateCell(d: Date, ctx: DateContext) {
   return <DateText value={d} ctx={ctx} />;
+}
+
+/** "Bank 1 USD = 7.5 LYD": the rate this movement was at, and which one, if it was one on file. */
+function usedRate(row: LedgerRow, { locale, mainCurrency }: { locale: "en" | "ar"; mainCurrency: string }) {
+  if (!row.rateToMain || row.account.currency === mainCurrency) return null;
+  const t = (locale === "ar" ? ar : en).money.rates;
+  const name = row.rateType && t[row.rateType === "BANK" ? "typeBank" : "typeCash"];
+  // Isolated, so Arabic around it does not turn the equation round.
+  const said = `\u2066${quoteRate(row.account.currency, mainCurrency, Number(row.rateToMain), locale)}\u2069`;
+  return name ? `${name} ${said}` : said;
 }
 
 // What the money gained or lost between arriving and leaving on this movement.
@@ -178,6 +189,7 @@ export function transactionColumns({
             ctx={ctx}
             lead="own"
             sign={positive ? "+" : "−"}
+            rate={usedRate(row, ctx)}
             className={cn("font-medium", positive ? "text-success" : "text-destructive")}
           />
         );

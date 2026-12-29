@@ -27,7 +27,7 @@ export function OrderActions({
   const t = dict.invoices.orderDetail;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {/* Quiet and first: cancelling is final, and it used to be a red button
           the same size as Confirm, right beside it. */}
       {(status === "DRAFT" || status === "CONFIRMED") && (

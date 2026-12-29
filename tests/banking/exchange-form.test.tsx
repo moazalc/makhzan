@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { I18nProvider } from "@/components/providers/i18n-provider";
 import { RatesProvider } from "@/components/providers/rates-provider";
+import type { ShownRates } from "@/lib/cross-rate";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 
 // What the money forms ask for: two amounts for an exchange, one rate for a
@@ -43,12 +44,15 @@ afterEach(() => {
   container.remove();
 });
 
-async function show(node: React.ReactNode) {
+async function show(
+  node: React.ReactNode,
+  rates: ShownRates = { LYD: { rate: "1", since: null }, USD: { rate: "7.3", since: null } },
+) {
   const dict = await getDictionary("en");
   await act(async () =>
     root.render(
       <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian", mainCurrency: "USD" }}>
-        <RatesProvider rates={{ LYD: { rate: "1", since: null }, USD: { rate: "7.3", since: null } }}>{node}</RatesProvider>
+        <RatesProvider rates={rates}>{node}</RatesProvider>
       </I18nProvider>,
     ),
   );
@@ -76,6 +80,34 @@ it("an exchange asks for both amounts, suggests the second and shows the rate th
   expect(container.textContent).toContain(dict.banking.transfer.farOff);
   await act(async () => container.querySelector("form")!.requestSubmit());
   expect([submitted[0]!.get("fromAmount"), submitted[0]!.get("toAmount")]).toEqual(["1070", "100"]);
+});
+
+it("offers both rates, and says what the exchange gains or loses before it is saved", async () => {
+  // 7,300 dinars that cost $1,000.
+  await show(<TransferForm accounts={ACCOUNTS} worth={{ "acc-0": { balance: "7300", worth: "1000" } }} />, {
+    LYD: { rate: "1", since: null },
+    USD: { rate: "7.3", since: null, bank: { rate: "8", since: null } },
+  });
+  await type(input("fromAmount")!, "730");
+  const button = (name: string) => [...container.querySelectorAll("button")].find((b) => b.textContent!.startsWith(name))!;
+  expect(input("toAmount")!.value).toBe("100.00");
+  expect(container.textContent).not.toMatch(/exchange (gain|loss):/);
+  await act(async () => button("Bank").click());
+  expect(input("toAmount")!.value).toBe("91.25");
+  expect(container.textContent).toContain("8.75 exchange loss");
+  await type(input("toAmount")!, "104");
+  expect(container.textContent).toContain("4.00 exchange gain");
+});
+
+it("a rate box starts on cash and takes the bank rate in one tap", async () => {
+  await show(<DealRateField id="r" currency="LYD" accountCurrency="LYD" amount="730" />, {
+    LYD: { rate: "1", since: null },
+    USD: { rate: "7.3", since: null, bank: { rate: "8", since: null } },
+  });
+  const box = () => container.querySelector<HTMLInputElement>("#r")!;
+  expect(box().value).toBe("7.3");
+  await act(async () => [...container.querySelectorAll("button")].find((b) => b.textContent!.startsWith("Bank"))!.click());
+  expect(box().value).toBe("8");
 });
 
 it("two accounts in the same currency stay a plain transfer", async () => {

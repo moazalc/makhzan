@@ -2,7 +2,9 @@ import "server-only";
 import {
   listAccounts,
   getAccount,
+  isAccountCurrencyLocked,
   listAccountOptions,
+  listForeignWorth,
   listCounterpartyOptions,
   listTransactions,
   listAccountCounterparties,
@@ -65,8 +67,16 @@ export function getAccountById(id: string) {
   return getAccount(id);
 }
 
+export function getAccountCurrencyLocked(id: string) {
+  return isAccountCurrencyLocked(id);
+}
+
 export function getAccountOptions() {
   return listAccountOptions();
+}
+
+export function getForeignWorth() {
+  return listForeignWorth();
 }
 
 export function getCounterpartyOptions() {

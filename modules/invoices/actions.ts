@@ -209,13 +209,22 @@ export async function updateOrderAction(
   );
 }
 
+/**
+ * Suppliers are owed the main currency. Here and not in the service, which stays
+ * general for the purchases in other currencies already written.
+ */
+async function inMain(input: z.infer<typeof orderInputSchema>) {
+  if (input.currency !== (await getMainCurrency())) throw new InvoiceError("PURCHASE_NOT_MAIN");
+  return input;
+}
+
 export async function updatePurchaseOrderAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
   return runDraftUpdate(
     formData,
-    updatePurchaseOrder,
+    async (id, input) => updatePurchaseOrder(id, await inMain(input)),
     (id) => `/invoices/purchases/orders/${id}`,
   );
 }
@@ -247,7 +256,7 @@ export async function updateVendorInvoiceAction(
 ): Promise<FormState> {
   return runDraftUpdate(
     formData,
-    updateVendorInvoice,
+    async (id, input) => updateVendorInvoice(id, await inMain(input)),
     (id) => `/invoices/purchases/${id}`,
   );
 }
@@ -442,6 +451,7 @@ export async function registerPaymentAction(
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     externalRef: formData.get("externalRef") ?? "",
+    keepRest: formData.get("keepRest") === "on",
     allocations: [
       {
         invoiceId,
@@ -768,7 +778,7 @@ export async function createPurchaseOrderAction(
 
   let created: Awaited<ReturnType<typeof createPurchaseOrder>>;
   try {
-    created = await createPurchaseOrder(parsed.data);
+    created = await createPurchaseOrder(await inMain(parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };

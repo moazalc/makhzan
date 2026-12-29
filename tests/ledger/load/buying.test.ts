@@ -53,7 +53,7 @@ describe("selling loaders", () => {
     const delivery = await prisma.delivery.findFirstOrThrow();
     expect(summary((await load("DELIVERY", delivery.id)).entry)).toEqual(["debit cogs 40.00", "credit stock 40.00"]);
     const pay = await prisma.paymentAllocation.findFirstOrThrow({ where: { invoiceId: sale.id } });
-    const paid = await load("PAYMENT", pay.cashTxnId);
+    const paid = await load("PAYMENT", pay.cashTxnId!);
     expect(summary(paid.entry)).toEqual(["debit cash 64.00", "credit receivables 64.00"]);
   });
 

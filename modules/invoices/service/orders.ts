@@ -97,7 +97,7 @@ export type PurchaseOrderView = (typeof PURCHASE_ORDER_VIEWS)[number];
  * more ordered than validated receipts have brought. The same definition as
  * `receivableOf`, in SQL, so the chip can filter and count in the database.
  */
-async function ordersToReceive(customerId?: string): Promise<string[]> {
+export async function ordersToReceive(customerId?: string): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ id: string }[]>`
     SELECT o.id
     FROM "Order" o
@@ -353,6 +353,8 @@ async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "
         // must change the rate with it, or the draft would carry a rate for a
         // currency it is no longer denominated in.
         ...frozen,
+        shownCurrency: input.shown?.currency ?? null,
+        shownRate: input.shown ? dec(input.shown.rate) : null,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,

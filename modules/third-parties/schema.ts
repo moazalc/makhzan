@@ -27,9 +27,6 @@ export const thirdPartyInputSchema = z
     state: text.optional(),
     postalCode: text.optional(),
     country: text.optional(),
-    // A default suggestion for new documents, never a lock — validated against
-    // the enum so a typo can't reach the column (it was bare text before 3.5).
-    currency: text.optional().pipe(z.enum(CURRENCY_CODES).optional()),
     // Days to pay. Empty means "the app default", which is not the same as 0
     // ("due the day it is issued"), so the blank survives as undefined.
     paymentTermsDays: z
@@ -88,7 +85,6 @@ export function thirdPartyFormToRaw(formData: FormData) {
     state: str("state"),
     postalCode: str("postalCode"),
     country: str("country"),
-    currency: str("currency"),
     paymentTermsDays: str("paymentTermsDays"),
     notePublic: str("notePublic"),
     notePrivate: str("notePrivate"),

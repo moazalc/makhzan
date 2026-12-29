@@ -516,7 +516,7 @@ export default async function InvoiceDetailPage({
             )}
           </p>
           <PageRef>
-            {invoice.ref} · {dateFmt(invoice.date)}
+            <bdi>{invoice.ref}</bdi> · <bdi>{dateFmt(invoice.date)}</bdi>
             {/* On a credit note, the document it reverses is the thing you
                 actually want to click through to. */}
             {invoice.credits && (

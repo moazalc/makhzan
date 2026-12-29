@@ -120,6 +120,18 @@ export async function sampleCompany(only?: CurrencyCode) {
   billId = landed.invoiceId!;
   savedViewer = viewer;
 }
+/** Opens the pages on another company than the sample one: its viewer and its rows. */
+export function visitCompany(company: {
+  viewer: Awaited<ReturnType<typeof asSuperAdmin>>;
+  ids: Record<string, string[]>;
+  costId: string;
+  billId: string;
+}) {
+  savedViewer = company.viewer;
+  for (const key of Object.keys(ids)) delete ids[key];
+  Object.assign(ids, company.ids);
+  ({ costId, billId } = company);
+}
 let costId = "";
 let billId = "";
 let savedViewer: Awaited<ReturnType<typeof asSuperAdmin>>;

@@ -55,6 +55,9 @@ export const orderInputSchema = z.object({
   // the rate on file for its date; present means the deal was struck at another
   // one, which is normal for an import business. Ignored on a main-currency document.
   perMain: text.optional(),
+  // Purchases: the other currency it was looked at in, and "1 main = N" of it.
+  // Kept to show beside the document; it decides nothing.
+  shown: z.object({ currency, rate: positive }).optional(),
   date: text.optional(),
   note: text.optional(),
   // Whole-document discount, applied on top of each line's own discount.
@@ -278,6 +281,8 @@ export const paymentInputSchema = z.object({
   note: text.optional(),
   /** The bank's reference (or SWIFT) for this movement — what we RECORD, not issue. */
   externalRef: text.optional(),
+  /** More than one invoice owes: what is over stays as the customer's credit. */
+  keepRest: z.boolean().optional(),
   allocations: z
     .array(
       z.object({

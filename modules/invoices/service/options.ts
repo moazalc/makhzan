@@ -50,7 +50,7 @@ export async function listCustomerOptions() {
     // are raised on their own screen, which needs no party picker.
     where: { isCustomer: true, status: "ACTIVE", isWalkIn: false },
     orderBy: { name: "asc" },
-    select: { id: true, code: true, name: true, currency: true },
+    select: { id: true, code: true, name: true },
   });
 }
 

@@ -54,6 +54,7 @@ export function DealRateField({
       amount={amount}
       dailyRate={daily?.rate ?? null}
       since={daily?.since}
+      bankRate={daily?.bank}
       value={value}
       onValueChange={(rate) => setTyped({ pair, rate })}
       error={error}

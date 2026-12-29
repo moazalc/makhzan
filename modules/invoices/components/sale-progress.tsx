@@ -1,3 +1,4 @@
+import { isolate } from "@/lib/bidi";
 import Link from "next/link";
 import { Check, CircleDashed, CircleDot, X } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
@@ -6,6 +7,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatDate, formatMoney } from "@/lib/format";
 import { fill } from "@/components/dashboard/format";
 import { cn } from "@/lib/utils";
+
 
 // ---------------------------------------------------------------------------
 // Where a sale has got to: order → invoice → delivered → paid (2026-09-22
@@ -78,7 +80,7 @@ export function saleSteps({ order, invoice, hasGoods, locale, calendar, t }: Sal
     steps.push({
       key: "invoice",
       label: invoice.status === "CANCELLED" ? t.cancelled : draft ? t.invoiceDraft : t.invoiced,
-      detail: draft ? invoice.label : `${invoice.label} · ${date(invoice.validatedAt ?? invoice.date)}`,
+      detail: draft ? invoice.label : `${isolate(invoice.label)} · ${isolate(date(invoice.validatedAt ?? invoice.date))}`,
       href: `/invoices/${invoice.id}`,
       state: invoice.status === "CANCELLED" ? "cancelled" : draft ? "current" : "done",
     });

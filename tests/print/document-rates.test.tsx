@@ -37,7 +37,7 @@ describe("rates on the invoice document", () => {
     const html = await render({
       dinarPayments: [{ amount: "7500.00", currency: "LYD", rateType: "BANK", rate: "7.5" }],
     });
-    expect(html).toContain("Bank (مصرف) 7.50");
+    expect(html).toContain("Bank 7.50");
     expect(html).toContain("Paid");
     expect(html).not.toContain("Cash 7");
   });
@@ -45,7 +45,7 @@ describe("rates on the invoice document", () => {
   it("prints nothing about dinars when there are none", async () => {
     const html = await render({ dinarPayments: [] });
     expect(html).not.toContain("LYD");
-    expect(html).not.toContain("Bank (مصرف)");
+    expect(html).not.toContain("Bank");
   });
 
   it("a counter receipt prints its rate once", async () => {
@@ -54,7 +54,7 @@ describe("rates on the invoice document", () => {
       priceRate: "7.5",
       dinarPayments: [{ amount: "7500.00", currency: "LYD", rateType: "BANK", rate: "7.5" }],
     });
-    expect(html.match(/Bank \(مصرف\) 7\.50/g)).toHaveLength(1);
+    expect(html.match(/Bank 7\.50/g)).toHaveLength(1);
   });
 
 });

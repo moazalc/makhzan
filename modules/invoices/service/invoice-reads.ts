@@ -3,7 +3,9 @@ import { Prisma, type Currency, type RateType } from "@/lib/generated/prisma/cli
 import { prisma } from "@/lib/prisma";
 import { landedRateMain } from "@/lib/cost-usd";
 import { offset, type ListParams } from "@/lib/list-params";
+import { creditedTotal, refundedTotal } from "@/lib/invoice-remaining";
 import { enforce } from "@/lib/rbac/enforce";
+import { isAllOf } from "../settlements";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
 import { getMainCurrency } from "@/lib/fx";
 import { getSettings } from "@/modules/settings/service";
@@ -514,13 +516,23 @@ export async function getInvoiceForPrint(id: string) {
         delivery: { select: { ref: true, deliveredAt: true } },
         // Cash rounded at the counter, named as such on the receipt.
         discounts: { where: { rounding: true, cancelledAt: null }, select: { amount: true } },
+        // Returns come off what is due, as on the invoice's page.
+        creditNotes: { select: { status: true, total: true, refundedAmount: true } },
         // The rate each dinar payment was computed at (Decision 11).
         allocations: {
           select: {
             amountMain: true,
             rateToMain: true,
             rateType: true,
-            cashTxn: { select: { rateToMain: true, account: { select: { currency: true } } } },
+            cashTxn: {
+              select: {
+                rateToMain: true,
+                rateType: true,
+                amountDelta: true,
+                account: { select: { currency: true } },
+                _count: { select: { invoiceAllocations: true } },
+              },
+            },
           },
           orderBy: { createdAt: "asc" },
         },
@@ -549,10 +561,12 @@ export async function getInvoiceForPrint(id: string) {
     invoice.lines.map((l) => l.productId).filter((v): v is string => Boolean(v)),
     [],
   );
-  const { allocations, discounts, ...rest } = invoice;
+  const { allocations, discounts, creditNotes, ...rest } = invoice;
   return {
     invoice: {
       ...rest,
+      returned: creditedTotal(creditNotes),
+      refundedBack: refundedTotal(creditNotes),
       rounding: discounts.reduce((sum, d) => sum.plus(d.amount), new Prisma.Decimal(0)),
       dinarPayments: dinarPayments(invoice.currency, await getMainCurrency(), allocations),
       lines: invoice.lines.map((l) => {
@@ -588,7 +602,13 @@ export function dinarPayments(
     amountMain: Prisma.Decimal | null;
     rateToMain: Prisma.Decimal | null;
     rateType: RateType | null;
-    cashTxn: { rateToMain: Prisma.Decimal | null; account: { currency: Currency } } | null;
+    cashTxn: {
+      rateToMain: Prisma.Decimal | null;
+      rateType: RateType | null;
+      amountDelta: Prisma.Decimal;
+      account: { currency: Currency };
+      _count: { invoiceAllocations: number };
+    } | null;
   }[],
 ): DinarPayment[] {
   const out: DinarPayment[] = [];
@@ -597,9 +617,14 @@ export function dinarPayments(
     if (!a.cashTxn || a.cashTxn.account.currency === mainCurrency) continue;
     if (!a.amountMain || !a.rateToMain || !a.cashTxn.rateToMain) continue;
     out.push({
-      amount: a.amountMain.dividedBy(a.cashTxn.rateToMain).toFixed(2),
+      // Money that paid one invoice is the money itself, not a figure worked
+      // back from a rounded main value.
+      amount: (a.cashTxn._count.invoiceAllocations === 1 && isAllOf(a.cashTxn, a.amountMain)
+        ? a.cashTxn.amountDelta.abs()
+        : a.amountMain.dividedBy(a.cashTxn.rateToMain)
+      ).toFixed(2),
       currency: a.cashTxn.account.currency,
-      rateType: a.rateType,
+      rateType: a.rateType ?? a.cashTxn.rateType,
       rate: a.rateToMain.dividedBy(a.cashTxn.rateToMain).toDecimalPlaces(6).toString(),
     });
   }

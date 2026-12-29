@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { getSettings } from "@/modules/settings/service";
+import { invoiceRemaining } from "@/lib/invoice-remaining";
+import { ordersToReceive } from "./orders";
 import { DAY_MS, ZERO, lineAmounts, partySelect } from "./shared";
 import { type PrintProductMarkings, productMarkings, resolveLabels } from "./stock-docs";
 
@@ -18,7 +20,7 @@ import { type PrintProductMarkings, productMarkings, resolveLabels } from "./sto
 
 /**
  * Open invoices (validated, not fully paid), split by direction and grouped by
- * currency: count, outstanding (total − paidAmount) and how many are past due.
+ * currency: count, outstanding (`invoiceRemaining`) and how many are past due.
  * Credit notes are excluded; money never crosses currency. This is a document
  * lens (which invoices to collect/pay), distinct from the الآجل ledger total.
  */
@@ -78,6 +80,7 @@ export async function getOpenInvoiceSummary() {
       paidAmount: true,
       lateDiscount: true,
       dueDate: true,
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
   });
 
@@ -86,6 +89,9 @@ export async function getOpenInvoiceSummary() {
   const purchase = new Map<Currency, OpenInvoiceBucket>();
 
   for (const r of rows) {
+    const balance = invoiceRemaining(r);
+    // Returned beyond what was owed: the party is in credit, not in debt.
+    if (balance.lessThanOrEqualTo(0)) continue;
     const map = r.direction === "SALE" ? sale : purchase;
     const b =
       map.get(r.currency) ??
@@ -98,7 +104,6 @@ export async function getOpenInvoiceSummary() {
         aging: { current: zero(), d30: zero(), d60: zero(), d90: zero() },
       };
 
-    const balance = new Prisma.Decimal(r.total).minus(r.paidAmount);
     b.count += 1;
     b.outstanding = b.outstanding.plus(balance);
 
@@ -161,6 +166,7 @@ export async function listOverdueInvoices(
       paidAmount: true,
       lateDiscount: true,
       dueDate: true,
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
       customer: { select: { id: true, name: true, displayName: true } },
     },
   });
@@ -169,7 +175,7 @@ export async function listOverdueInvoices(
     id: r.id,
     ref: r.number ?? r.ref,
     currency: r.currency,
-    balance: decimalToString(new Prisma.Decimal(r.total).minus(r.paidAmount)),
+    balance: decimalToString(invoiceRemaining(r)),
     dueDate: r.dueDate,
     daysLate: r.dueDate
       ? Math.floor((Date.now() - r.dueDate.getTime()) / DAY_MS)
@@ -184,15 +190,25 @@ export async function listOverdueInvoices(
  * whose lines are holding stock in reservation) and purchase orders whose goods
  * are still in transit.
  *
- * CONFIRMED is exactly that state — DRAFT reserves nothing and DELIVERED is
- * terminal — so this is a status count rather than a line-by-line comparison of
- * ordered against received.
+ * On a sale CONFIRMED is exactly that state: DRAFT reserves nothing and
+ * DELIVERED is terminal. A purchase order stays CONFIRMED after its goods
+ * arrive, so there it is the same comparison of ordered against received as the
+ * order list's "to receive" chip.
  */
+async function openOrderWhere(): Promise<Prisma.OrderWhereInput> {
+  return {
+    OR: [
+      { direction: "SALE", status: "CONFIRMED" },
+      { direction: "PURCHASE", id: { in: await ordersToReceive() } },
+    ],
+  };
+}
+
 export async function getOpenOrderSummary() {
   await enforce("invoices:read");
   const rows = await prisma.order.groupBy({
     by: ["direction"],
-    where: { status: "CONFIRMED" },
+    where: await openOrderWhere(),
     _count: { _all: true },
     _min: { date: true },
   });
@@ -212,13 +228,13 @@ export async function getOpenOrderSummary() {
  * The open orders themselves, oldest first — the rows behind
  * `getOpenOrderSummary`'s counts, for the dashboard's work list. Oldest first
  * because an order that has sat for three weeks is the one somebody has to
- * chase, and it is the same CONFIRMED predicate so the list and the count can
+ * chase, and it is the same predicate so the list and the count can
  * never disagree about what "open" means.
  */
 export async function listOpenOrders(take = 10) {
   await enforce("invoices:read");
   const rows = await prisma.order.findMany({
-    where: { status: "CONFIRMED" },
+    where: await openOrderWhere(),
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
     take,
     select: {
@@ -263,6 +279,8 @@ export async function listPartyDocuments(partyId: string, take = 8) {
         currency: true,
         total: true,
         totalMain: true,
+        creditOpened: true,
+        refundedAmount: true,
         date: true,
       },
     }),
@@ -303,11 +321,14 @@ export async function listRecentInvoices(take = 6) {
       id: true,
       ref: true,
       number: true,
+      type: true,
       direction: true,
       status: true,
       currency: true,
       total: true,
       totalMain: true,
+      creditOpened: true,
+      refundedAmount: true,
       date: true,
       customer: { select: { id: true, name: true, displayName: true } },
     },

@@ -40,6 +40,7 @@ export default async function ProfilePage() {
   const profile = await getMyProfile();
   const preferences = await getMyPreferences();
   const sessions = await listMySessions();
+  const calendar = await getCalendar();
 
   // The operational-default pickers only exist for someone who can see the
   // things they pick. A clerk with no banking access gets no account field —
@@ -52,7 +53,7 @@ export default async function ProfilePage() {
 
   const memberSince = formatDate(profile.createdAt, {
     locale,
-    calendar: await getCalendar(),
+    calendar,
     dateStyle: "long",
   });
 
@@ -137,7 +138,12 @@ export default async function ProfilePage() {
           <CardDescription>{t.sessions.description}</CardDescription>
         </CardHeader>
         <CardContent>
-          <SessionsCard sessions={sessions} />
+          <SessionsCard
+            sessions={sessions.map((s) => ({
+              ...s,
+              signedIn: formatDate(s.createdAt, { locale, calendar, timeStyle: "short" }),
+            }))}
+          />
         </CardContent>
       </Card>
 

@@ -51,7 +51,7 @@ export function BalanceCard({
 }: {
   summary: StatementSummary;
   aging: PartyAging[];
-  lastPayment: { amount: Prisma.Decimal; main: Prisma.Decimal | null; currency: string; date: Date } | null;
+  lastPayment: { paidOut: boolean; amount: Prisma.Decimal; main: Prisma.Decimal | null; currency: string; date: Date } | null;
   isVendorOnly: boolean;
   now: Date;
   ctx: MoneyContext;
@@ -131,7 +131,7 @@ export function BalanceCard({
 
         <p className="border-t pt-3 text-sm text-muted-foreground">
           {lastPayment
-            ? fill(isVendorOnly ? o.lastPaid : o.lastPayment, {
+            ? fill(lastPayment.paidOut ? o.lastPaid : o.lastPayment, {
                 amount: moneyText(lastPayment.amount, lastPayment.currency, ctx, lastPayment.main),
                 when: ago(lastPayment.date, now, o.ago, locale),
               })
@@ -422,7 +422,6 @@ export function RecentCard({
 type ContactRecord = {
   kind: "COMPANY" | "INDIVIDUAL";
   code: string;
-  currency: string | null;
   email: string | null;
   phone: string | null;
   mobile: string | null;
@@ -525,7 +524,6 @@ export function ContactCard({
   const details = [
     { label: t.fields.kind, value: record.kind === "COMPANY" ? t.kind.company : t.kind.individual },
     { label: t.fields.code, value: <span className="font-mono">{record.code}</span> },
-    { label: t.fields.currency, value: record.currency ?? "—" },
   ];
 
   return (

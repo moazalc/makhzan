@@ -44,7 +44,7 @@ describe("rate lines on the invoice document", () => {
           />,
         );
       });
-      expect(container.innerHTML.match(/Bank \(مصرف\) 7\.50/g)).toHaveLength(2);
+      expect(container.innerHTML.match(/Bank 7\.50/g)).toHaveLength(2);
       const keyWarnings = errors.mock.calls.filter((args) => args.join(" ").includes("same key"));
       expect(keyWarnings).toEqual([]);
     } finally {

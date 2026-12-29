@@ -46,6 +46,7 @@ export type PaymentAllocationMinAggregateOutputType = {
   id: string | null
   invoiceId: string | null
   cashTxnId: string | null
+  settlementId: string | null
   amount: runtime.Decimal | null
   rateToMain: runtime.Decimal | null
   amountMain: runtime.Decimal | null
@@ -59,6 +60,7 @@ export type PaymentAllocationMaxAggregateOutputType = {
   id: string | null
   invoiceId: string | null
   cashTxnId: string | null
+  settlementId: string | null
   amount: runtime.Decimal | null
   rateToMain: runtime.Decimal | null
   amountMain: runtime.Decimal | null
@@ -72,6 +74,7 @@ export type PaymentAllocationCountAggregateOutputType = {
   id: number
   invoiceId: number
   cashTxnId: number
+  settlementId: number
   amount: number
   rateToMain: number
   amountMain: number
@@ -103,6 +106,7 @@ export type PaymentAllocationMinAggregateInputType = {
   id?: true
   invoiceId?: true
   cashTxnId?: true
+  settlementId?: true
   amount?: true
   rateToMain?: true
   amountMain?: true
@@ -116,6 +120,7 @@ export type PaymentAllocationMaxAggregateInputType = {
   id?: true
   invoiceId?: true
   cashTxnId?: true
+  settlementId?: true
   amount?: true
   rateToMain?: true
   amountMain?: true
@@ -129,6 +134,7 @@ export type PaymentAllocationCountAggregateInputType = {
   id?: true
   invoiceId?: true
   cashTxnId?: true
+  settlementId?: true
   amount?: true
   rateToMain?: true
   amountMain?: true
@@ -228,7 +234,8 @@ export type PaymentAllocationGroupByArgs<ExtArgs extends runtime.Types.Extension
 export type PaymentAllocationGroupByOutputType = {
   id: string
   invoiceId: string
-  cashTxnId: string
+  cashTxnId: string | null
+  settlementId: string | null
   amount: runtime.Decimal
   rateToMain: runtime.Decimal | null
   amountMain: runtime.Decimal | null
@@ -264,7 +271,8 @@ export type PaymentAllocationWhereInput = {
   NOT?: Prisma.PaymentAllocationWhereInput | Prisma.PaymentAllocationWhereInput[]
   id?: Prisma.StringFilter<"PaymentAllocation"> | string
   invoiceId?: Prisma.StringFilter<"PaymentAllocation"> | string
-  cashTxnId?: Prisma.StringFilter<"PaymentAllocation"> | string
+  cashTxnId?: Prisma.StringNullableFilter<"PaymentAllocation"> | string | null
+  settlementId?: Prisma.StringNullableFilter<"PaymentAllocation"> | string | null
   amount?: Prisma.DecimalFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -273,13 +281,15 @@ export type PaymentAllocationWhereInput = {
   bankRateDiffMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"PaymentAllocation"> | Date | string
   invoice?: Prisma.XOR<Prisma.InvoiceScalarRelationFilter, Prisma.InvoiceWhereInput>
-  cashTxn?: Prisma.XOR<Prisma.AccountTransactionScalarRelationFilter, Prisma.AccountTransactionWhereInput>
+  cashTxn?: Prisma.XOR<Prisma.AccountTransactionNullableScalarRelationFilter, Prisma.AccountTransactionWhereInput> | null
+  settlement?: Prisma.XOR<Prisma.PartySettlementNullableScalarRelationFilter, Prisma.PartySettlementWhereInput> | null
 }
 
 export type PaymentAllocationOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   invoiceId?: Prisma.SortOrder
-  cashTxnId?: Prisma.SortOrder
+  cashTxnId?: Prisma.SortOrderInput | Prisma.SortOrder
+  settlementId?: Prisma.SortOrderInput | Prisma.SortOrder
   amount?: Prisma.SortOrder
   rateToMain?: Prisma.SortOrderInput | Prisma.SortOrder
   amountMain?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -289,6 +299,7 @@ export type PaymentAllocationOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   invoice?: Prisma.InvoiceOrderByWithRelationInput
   cashTxn?: Prisma.AccountTransactionOrderByWithRelationInput
+  settlement?: Prisma.PartySettlementOrderByWithRelationInput
 }
 
 export type PaymentAllocationWhereUniqueInput = Prisma.AtLeast<{
@@ -297,7 +308,8 @@ export type PaymentAllocationWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.PaymentAllocationWhereInput[]
   NOT?: Prisma.PaymentAllocationWhereInput | Prisma.PaymentAllocationWhereInput[]
   invoiceId?: Prisma.StringFilter<"PaymentAllocation"> | string
-  cashTxnId?: Prisma.StringFilter<"PaymentAllocation"> | string
+  cashTxnId?: Prisma.StringNullableFilter<"PaymentAllocation"> | string | null
+  settlementId?: Prisma.StringNullableFilter<"PaymentAllocation"> | string | null
   amount?: Prisma.DecimalFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -306,13 +318,15 @@ export type PaymentAllocationWhereUniqueInput = Prisma.AtLeast<{
   bankRateDiffMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"PaymentAllocation"> | Date | string
   invoice?: Prisma.XOR<Prisma.InvoiceScalarRelationFilter, Prisma.InvoiceWhereInput>
-  cashTxn?: Prisma.XOR<Prisma.AccountTransactionScalarRelationFilter, Prisma.AccountTransactionWhereInput>
+  cashTxn?: Prisma.XOR<Prisma.AccountTransactionNullableScalarRelationFilter, Prisma.AccountTransactionWhereInput> | null
+  settlement?: Prisma.XOR<Prisma.PartySettlementNullableScalarRelationFilter, Prisma.PartySettlementWhereInput> | null
 }, "id">
 
 export type PaymentAllocationOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   invoiceId?: Prisma.SortOrder
-  cashTxnId?: Prisma.SortOrder
+  cashTxnId?: Prisma.SortOrderInput | Prisma.SortOrder
+  settlementId?: Prisma.SortOrderInput | Prisma.SortOrder
   amount?: Prisma.SortOrder
   rateToMain?: Prisma.SortOrderInput | Prisma.SortOrder
   amountMain?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -333,7 +347,8 @@ export type PaymentAllocationScalarWhereWithAggregatesInput = {
   NOT?: Prisma.PaymentAllocationScalarWhereWithAggregatesInput | Prisma.PaymentAllocationScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"PaymentAllocation"> | string
   invoiceId?: Prisma.StringWithAggregatesFilter<"PaymentAllocation"> | string
-  cashTxnId?: Prisma.StringWithAggregatesFilter<"PaymentAllocation"> | string
+  cashTxnId?: Prisma.StringNullableWithAggregatesFilter<"PaymentAllocation"> | string | null
+  settlementId?: Prisma.StringNullableWithAggregatesFilter<"PaymentAllocation"> | string | null
   amount?: Prisma.DecimalWithAggregatesFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.DecimalNullableWithAggregatesFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.DecimalNullableWithAggregatesFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -353,13 +368,15 @@ export type PaymentAllocationCreateInput = {
   bankRateDiffMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   invoice: Prisma.InvoiceCreateNestedOneWithoutAllocationsInput
-  cashTxn: Prisma.AccountTransactionCreateNestedOneWithoutInvoiceAllocationsInput
+  cashTxn?: Prisma.AccountTransactionCreateNestedOneWithoutInvoiceAllocationsInput
+  settlement?: Prisma.PartySettlementCreateNestedOneWithoutAllocationsInput
 }
 
 export type PaymentAllocationUncheckedCreateInput = {
   id?: string
   invoiceId: string
-  cashTxnId: string
+  cashTxnId?: string | null
+  settlementId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -379,13 +396,15 @@ export type PaymentAllocationUpdateInput = {
   bankRateDiffMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoice?: Prisma.InvoiceUpdateOneRequiredWithoutAllocationsNestedInput
-  cashTxn?: Prisma.AccountTransactionUpdateOneRequiredWithoutInvoiceAllocationsNestedInput
+  cashTxn?: Prisma.AccountTransactionUpdateOneWithoutInvoiceAllocationsNestedInput
+  settlement?: Prisma.PartySettlementUpdateOneWithoutAllocationsNestedInput
 }
 
 export type PaymentAllocationUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
-  cashTxnId?: Prisma.StringFieldUpdateOperationsInput | string
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settlementId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -398,7 +417,8 @@ export type PaymentAllocationUncheckedUpdateInput = {
 export type PaymentAllocationCreateManyInput = {
   id?: string
   invoiceId: string
-  cashTxnId: string
+  cashTxnId?: string | null
+  settlementId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -422,7 +442,8 @@ export type PaymentAllocationUpdateManyMutationInput = {
 export type PaymentAllocationUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
-  cashTxnId?: Prisma.StringFieldUpdateOperationsInput | string
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settlementId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -446,6 +467,7 @@ export type PaymentAllocationCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   invoiceId?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
+  settlementId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   rateToMain?: Prisma.SortOrder
   amountMain?: Prisma.SortOrder
@@ -467,6 +489,7 @@ export type PaymentAllocationMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   invoiceId?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
+  settlementId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   rateToMain?: Prisma.SortOrder
   amountMain?: Prisma.SortOrder
@@ -480,6 +503,7 @@ export type PaymentAllocationMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   invoiceId?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
+  settlementId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   rateToMain?: Prisma.SortOrder
   amountMain?: Prisma.SortOrder
@@ -539,6 +563,48 @@ export type PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput = {
   deleteMany?: Prisma.PaymentAllocationScalarWhereInput | Prisma.PaymentAllocationScalarWhereInput[]
 }
 
+export type PaymentAllocationCreateNestedManyWithoutSettlementInput = {
+  create?: Prisma.XOR<Prisma.PaymentAllocationCreateWithoutSettlementInput, Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput> | Prisma.PaymentAllocationCreateWithoutSettlementInput[] | Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput[]
+  connectOrCreate?: Prisma.PaymentAllocationCreateOrConnectWithoutSettlementInput | Prisma.PaymentAllocationCreateOrConnectWithoutSettlementInput[]
+  createMany?: Prisma.PaymentAllocationCreateManySettlementInputEnvelope
+  connect?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+}
+
+export type PaymentAllocationUncheckedCreateNestedManyWithoutSettlementInput = {
+  create?: Prisma.XOR<Prisma.PaymentAllocationCreateWithoutSettlementInput, Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput> | Prisma.PaymentAllocationCreateWithoutSettlementInput[] | Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput[]
+  connectOrCreate?: Prisma.PaymentAllocationCreateOrConnectWithoutSettlementInput | Prisma.PaymentAllocationCreateOrConnectWithoutSettlementInput[]
+  createMany?: Prisma.PaymentAllocationCreateManySettlementInputEnvelope
+  connect?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+}
+
+export type PaymentAllocationUpdateManyWithoutSettlementNestedInput = {
+  create?: Prisma.XOR<Prisma.PaymentAllocationCreateWithoutSettlementInput, Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput> | Prisma.PaymentAllocationCreateWithoutSettlementInput[] | Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput[]
+  connectOrCreate?: Prisma.PaymentAllocationCreateOrConnectWithoutSettlementInput | Prisma.PaymentAllocationCreateOrConnectWithoutSettlementInput[]
+  upsert?: Prisma.PaymentAllocationUpsertWithWhereUniqueWithoutSettlementInput | Prisma.PaymentAllocationUpsertWithWhereUniqueWithoutSettlementInput[]
+  createMany?: Prisma.PaymentAllocationCreateManySettlementInputEnvelope
+  set?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+  disconnect?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+  delete?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+  connect?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+  update?: Prisma.PaymentAllocationUpdateWithWhereUniqueWithoutSettlementInput | Prisma.PaymentAllocationUpdateWithWhereUniqueWithoutSettlementInput[]
+  updateMany?: Prisma.PaymentAllocationUpdateManyWithWhereWithoutSettlementInput | Prisma.PaymentAllocationUpdateManyWithWhereWithoutSettlementInput[]
+  deleteMany?: Prisma.PaymentAllocationScalarWhereInput | Prisma.PaymentAllocationScalarWhereInput[]
+}
+
+export type PaymentAllocationUncheckedUpdateManyWithoutSettlementNestedInput = {
+  create?: Prisma.XOR<Prisma.PaymentAllocationCreateWithoutSettlementInput, Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput> | Prisma.PaymentAllocationCreateWithoutSettlementInput[] | Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput[]
+  connectOrCreate?: Prisma.PaymentAllocationCreateOrConnectWithoutSettlementInput | Prisma.PaymentAllocationCreateOrConnectWithoutSettlementInput[]
+  upsert?: Prisma.PaymentAllocationUpsertWithWhereUniqueWithoutSettlementInput | Prisma.PaymentAllocationUpsertWithWhereUniqueWithoutSettlementInput[]
+  createMany?: Prisma.PaymentAllocationCreateManySettlementInputEnvelope
+  set?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+  disconnect?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+  delete?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+  connect?: Prisma.PaymentAllocationWhereUniqueInput | Prisma.PaymentAllocationWhereUniqueInput[]
+  update?: Prisma.PaymentAllocationUpdateWithWhereUniqueWithoutSettlementInput | Prisma.PaymentAllocationUpdateWithWhereUniqueWithoutSettlementInput[]
+  updateMany?: Prisma.PaymentAllocationUpdateManyWithWhereWithoutSettlementInput | Prisma.PaymentAllocationUpdateManyWithWhereWithoutSettlementInput[]
+  deleteMany?: Prisma.PaymentAllocationScalarWhereInput | Prisma.PaymentAllocationScalarWhereInput[]
+}
+
 export type PaymentAllocationCreateNestedManyWithoutInvoiceInput = {
   create?: Prisma.XOR<Prisma.PaymentAllocationCreateWithoutInvoiceInput, Prisma.PaymentAllocationUncheckedCreateWithoutInvoiceInput> | Prisma.PaymentAllocationCreateWithoutInvoiceInput[] | Prisma.PaymentAllocationUncheckedCreateWithoutInvoiceInput[]
   connectOrCreate?: Prisma.PaymentAllocationCreateOrConnectWithoutInvoiceInput | Prisma.PaymentAllocationCreateOrConnectWithoutInvoiceInput[]
@@ -591,11 +657,13 @@ export type PaymentAllocationCreateWithoutCashTxnInput = {
   bankRateDiffMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   invoice: Prisma.InvoiceCreateNestedOneWithoutAllocationsInput
+  settlement?: Prisma.PartySettlementCreateNestedOneWithoutAllocationsInput
 }
 
 export type PaymentAllocationUncheckedCreateWithoutCashTxnInput = {
   id?: string
   invoiceId: string
+  settlementId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -637,7 +705,8 @@ export type PaymentAllocationScalarWhereInput = {
   NOT?: Prisma.PaymentAllocationScalarWhereInput | Prisma.PaymentAllocationScalarWhereInput[]
   id?: Prisma.StringFilter<"PaymentAllocation"> | string
   invoiceId?: Prisma.StringFilter<"PaymentAllocation"> | string
-  cashTxnId?: Prisma.StringFilter<"PaymentAllocation"> | string
+  cashTxnId?: Prisma.StringNullableFilter<"PaymentAllocation"> | string | null
+  settlementId?: Prisma.StringNullableFilter<"PaymentAllocation"> | string | null
   amount?: Prisma.DecimalFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -645,6 +714,58 @@ export type PaymentAllocationScalarWhereInput = {
   rateType?: Prisma.EnumRateTypeNullableFilter<"PaymentAllocation"> | $Enums.RateType | null
   bankRateDiffMain?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"PaymentAllocation"> | Date | string
+}
+
+export type PaymentAllocationCreateWithoutSettlementInput = {
+  id?: string
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  createdAt?: Date | string
+  invoice: Prisma.InvoiceCreateNestedOneWithoutAllocationsInput
+  cashTxn?: Prisma.AccountTransactionCreateNestedOneWithoutInvoiceAllocationsInput
+}
+
+export type PaymentAllocationUncheckedCreateWithoutSettlementInput = {
+  id?: string
+  invoiceId: string
+  cashTxnId?: string | null
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  createdAt?: Date | string
+}
+
+export type PaymentAllocationCreateOrConnectWithoutSettlementInput = {
+  where: Prisma.PaymentAllocationWhereUniqueInput
+  create: Prisma.XOR<Prisma.PaymentAllocationCreateWithoutSettlementInput, Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput>
+}
+
+export type PaymentAllocationCreateManySettlementInputEnvelope = {
+  data: Prisma.PaymentAllocationCreateManySettlementInput | Prisma.PaymentAllocationCreateManySettlementInput[]
+  skipDuplicates?: boolean
+}
+
+export type PaymentAllocationUpsertWithWhereUniqueWithoutSettlementInput = {
+  where: Prisma.PaymentAllocationWhereUniqueInput
+  update: Prisma.XOR<Prisma.PaymentAllocationUpdateWithoutSettlementInput, Prisma.PaymentAllocationUncheckedUpdateWithoutSettlementInput>
+  create: Prisma.XOR<Prisma.PaymentAllocationCreateWithoutSettlementInput, Prisma.PaymentAllocationUncheckedCreateWithoutSettlementInput>
+}
+
+export type PaymentAllocationUpdateWithWhereUniqueWithoutSettlementInput = {
+  where: Prisma.PaymentAllocationWhereUniqueInput
+  data: Prisma.XOR<Prisma.PaymentAllocationUpdateWithoutSettlementInput, Prisma.PaymentAllocationUncheckedUpdateWithoutSettlementInput>
+}
+
+export type PaymentAllocationUpdateManyWithWhereWithoutSettlementInput = {
+  where: Prisma.PaymentAllocationScalarWhereInput
+  data: Prisma.XOR<Prisma.PaymentAllocationUpdateManyMutationInput, Prisma.PaymentAllocationUncheckedUpdateManyWithoutSettlementInput>
 }
 
 export type PaymentAllocationCreateWithoutInvoiceInput = {
@@ -656,12 +777,14 @@ export type PaymentAllocationCreateWithoutInvoiceInput = {
   rateType?: $Enums.RateType | null
   bankRateDiffMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
-  cashTxn: Prisma.AccountTransactionCreateNestedOneWithoutInvoiceAllocationsInput
+  cashTxn?: Prisma.AccountTransactionCreateNestedOneWithoutInvoiceAllocationsInput
+  settlement?: Prisma.PartySettlementCreateNestedOneWithoutAllocationsInput
 }
 
 export type PaymentAllocationUncheckedCreateWithoutInvoiceInput = {
   id?: string
-  cashTxnId: string
+  cashTxnId?: string | null
+  settlementId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -700,6 +823,7 @@ export type PaymentAllocationUpdateManyWithWhereWithoutInvoiceInput = {
 export type PaymentAllocationCreateManyCashTxnInput = {
   id?: string
   invoiceId: string
+  settlementId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -719,11 +843,13 @@ export type PaymentAllocationUpdateWithoutCashTxnInput = {
   bankRateDiffMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoice?: Prisma.InvoiceUpdateOneRequiredWithoutAllocationsNestedInput
+  settlement?: Prisma.PartySettlementUpdateOneWithoutAllocationsNestedInput
 }
 
 export type PaymentAllocationUncheckedUpdateWithoutCashTxnInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
+  settlementId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -736,6 +862,59 @@ export type PaymentAllocationUncheckedUpdateWithoutCashTxnInput = {
 export type PaymentAllocationUncheckedUpdateManyWithoutCashTxnInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
+  settlementId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type PaymentAllocationCreateManySettlementInput = {
+  id?: string
+  invoiceId: string
+  cashTxnId?: string | null
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  createdAt?: Date | string
+}
+
+export type PaymentAllocationUpdateWithoutSettlementInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  invoice?: Prisma.InvoiceUpdateOneRequiredWithoutAllocationsNestedInput
+  cashTxn?: Prisma.AccountTransactionUpdateOneWithoutInvoiceAllocationsNestedInput
+}
+
+export type PaymentAllocationUncheckedUpdateWithoutSettlementInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  fxGainLossMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type PaymentAllocationUncheckedUpdateManyWithoutSettlementInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -747,7 +926,8 @@ export type PaymentAllocationUncheckedUpdateManyWithoutCashTxnInput = {
 
 export type PaymentAllocationCreateManyInvoiceInput = {
   id?: string
-  cashTxnId: string
+  cashTxnId?: string | null
+  settlementId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -766,12 +946,14 @@ export type PaymentAllocationUpdateWithoutInvoiceInput = {
   rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
   bankRateDiffMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  cashTxn?: Prisma.AccountTransactionUpdateOneRequiredWithoutInvoiceAllocationsNestedInput
+  cashTxn?: Prisma.AccountTransactionUpdateOneWithoutInvoiceAllocationsNestedInput
+  settlement?: Prisma.PartySettlementUpdateOneWithoutAllocationsNestedInput
 }
 
 export type PaymentAllocationUncheckedUpdateWithoutInvoiceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  cashTxnId?: Prisma.StringFieldUpdateOperationsInput | string
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settlementId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -783,7 +965,8 @@ export type PaymentAllocationUncheckedUpdateWithoutInvoiceInput = {
 
 export type PaymentAllocationUncheckedUpdateManyWithoutInvoiceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  cashTxnId?: Prisma.StringFieldUpdateOperationsInput | string
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  settlementId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rateToMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -799,6 +982,7 @@ export type PaymentAllocationSelect<ExtArgs extends runtime.Types.Extensions.Int
   id?: boolean
   invoiceId?: boolean
   cashTxnId?: boolean
+  settlementId?: boolean
   amount?: boolean
   rateToMain?: boolean
   amountMain?: boolean
@@ -807,13 +991,15 @@ export type PaymentAllocationSelect<ExtArgs extends runtime.Types.Extensions.Int
   bankRateDiffMain?: boolean
   createdAt?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.PaymentAllocation$cashTxnArgs<ExtArgs>
+  settlement?: boolean | Prisma.PaymentAllocation$settlementArgs<ExtArgs>
 }, ExtArgs["result"]["paymentAllocation"]>
 
 export type PaymentAllocationSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   invoiceId?: boolean
   cashTxnId?: boolean
+  settlementId?: boolean
   amount?: boolean
   rateToMain?: boolean
   amountMain?: boolean
@@ -822,13 +1008,15 @@ export type PaymentAllocationSelectCreateManyAndReturn<ExtArgs extends runtime.T
   bankRateDiffMain?: boolean
   createdAt?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.PaymentAllocation$cashTxnArgs<ExtArgs>
+  settlement?: boolean | Prisma.PaymentAllocation$settlementArgs<ExtArgs>
 }, ExtArgs["result"]["paymentAllocation"]>
 
 export type PaymentAllocationSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   invoiceId?: boolean
   cashTxnId?: boolean
+  settlementId?: boolean
   amount?: boolean
   rateToMain?: boolean
   amountMain?: boolean
@@ -837,13 +1025,15 @@ export type PaymentAllocationSelectUpdateManyAndReturn<ExtArgs extends runtime.T
   bankRateDiffMain?: boolean
   createdAt?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.PaymentAllocation$cashTxnArgs<ExtArgs>
+  settlement?: boolean | Prisma.PaymentAllocation$settlementArgs<ExtArgs>
 }, ExtArgs["result"]["paymentAllocation"]>
 
 export type PaymentAllocationSelectScalar = {
   id?: boolean
   invoiceId?: boolean
   cashTxnId?: boolean
+  settlementId?: boolean
   amount?: boolean
   rateToMain?: boolean
   amountMain?: boolean
@@ -853,30 +1043,35 @@ export type PaymentAllocationSelectScalar = {
   createdAt?: boolean
 }
 
-export type PaymentAllocationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "cashTxnId" | "amount" | "rateToMain" | "amountMain" | "fxGainLossMain" | "rateType" | "bankRateDiffMain" | "createdAt", ExtArgs["result"]["paymentAllocation"]>
+export type PaymentAllocationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "cashTxnId" | "settlementId" | "amount" | "rateToMain" | "amountMain" | "fxGainLossMain" | "rateType" | "bankRateDiffMain" | "createdAt", ExtArgs["result"]["paymentAllocation"]>
 export type PaymentAllocationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.PaymentAllocation$cashTxnArgs<ExtArgs>
+  settlement?: boolean | Prisma.PaymentAllocation$settlementArgs<ExtArgs>
 }
 export type PaymentAllocationIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.PaymentAllocation$cashTxnArgs<ExtArgs>
+  settlement?: boolean | Prisma.PaymentAllocation$settlementArgs<ExtArgs>
 }
 export type PaymentAllocationIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.PaymentAllocation$cashTxnArgs<ExtArgs>
+  settlement?: boolean | Prisma.PaymentAllocation$settlementArgs<ExtArgs>
 }
 
 export type $PaymentAllocationPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "PaymentAllocation"
   objects: {
     invoice: Prisma.$InvoicePayload<ExtArgs>
-    cashTxn: Prisma.$AccountTransactionPayload<ExtArgs>
+    cashTxn: Prisma.$AccountTransactionPayload<ExtArgs> | null
+    settlement: Prisma.$PartySettlementPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     invoiceId: string
-    cashTxnId: string
+    cashTxnId: string | null
+    settlementId: string | null
     amount: runtime.Decimal
     rateToMain: runtime.Decimal | null
     amountMain: runtime.Decimal | null
@@ -1279,7 +1474,8 @@ readonly fields: PaymentAllocationFieldRefs;
 export interface Prisma__PaymentAllocationClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   invoice<T extends Prisma.InvoiceDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.InvoiceDefaultArgs<ExtArgs>>): Prisma.Prisma__InvoiceClient<runtime.Types.Result.GetResult<Prisma.$InvoicePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
-  cashTxn<T extends Prisma.AccountTransactionDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransactionDefaultArgs<ExtArgs>>): Prisma.Prisma__AccountTransactionClient<runtime.Types.Result.GetResult<Prisma.$AccountTransactionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  cashTxn<T extends Prisma.PaymentAllocation$cashTxnArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PaymentAllocation$cashTxnArgs<ExtArgs>>): Prisma.Prisma__AccountTransactionClient<runtime.Types.Result.GetResult<Prisma.$AccountTransactionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  settlement<T extends Prisma.PaymentAllocation$settlementArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PaymentAllocation$settlementArgs<ExtArgs>>): Prisma.Prisma__PartySettlementClient<runtime.Types.Result.GetResult<Prisma.$PartySettlementPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1312,6 +1508,7 @@ export interface PaymentAllocationFieldRefs {
   readonly id: Prisma.FieldRef<"PaymentAllocation", 'String'>
   readonly invoiceId: Prisma.FieldRef<"PaymentAllocation", 'String'>
   readonly cashTxnId: Prisma.FieldRef<"PaymentAllocation", 'String'>
+  readonly settlementId: Prisma.FieldRef<"PaymentAllocation", 'String'>
   readonly amount: Prisma.FieldRef<"PaymentAllocation", 'Decimal'>
   readonly rateToMain: Prisma.FieldRef<"PaymentAllocation", 'Decimal'>
   readonly amountMain: Prisma.FieldRef<"PaymentAllocation", 'Decimal'>
@@ -1717,6 +1914,44 @@ export type PaymentAllocationDeleteManyArgs<ExtArgs extends runtime.Types.Extens
    * Limit how many PaymentAllocations to delete.
    */
   limit?: number
+}
+
+/**
+ * PaymentAllocation.cashTxn
+ */
+export type PaymentAllocation$cashTxnArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccountTransaction
+   */
+  select?: Prisma.AccountTransactionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccountTransaction
+   */
+  omit?: Prisma.AccountTransactionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccountTransactionInclude<ExtArgs> | null
+  where?: Prisma.AccountTransactionWhereInput
+}
+
+/**
+ * PaymentAllocation.settlement
+ */
+export type PaymentAllocation$settlementArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PartySettlement
+   */
+  select?: Prisma.PartySettlementSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PartySettlement
+   */
+  omit?: Prisma.PartySettlementOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PartySettlementInclude<ExtArgs> | null
+  where?: Prisma.PartySettlementWhereInput
 }
 
 /**

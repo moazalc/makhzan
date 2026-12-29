@@ -157,7 +157,8 @@ export const SEQUENCES = {
   },
   "salary-payment": {
     labelEn: "Salary payment", labelAr: "دفعة راتب",
-    prefix: "S", padding: 4, format: "{PREFIX}{SEQ}", resetPeriod: "NEVER",
+    // Not "S": that is the party settlements, and two S0001 are two documents.
+    prefix: "SP", padding: 4, format: "{PREFIX}{SEQ}", resetPeriod: "NEVER",
     source: { table: "SalaryPayment", field: "ref" },
   },
 

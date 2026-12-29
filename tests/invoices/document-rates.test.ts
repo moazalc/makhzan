@@ -108,7 +108,7 @@ describe("the voucher read", () => {
 
 describe("rateLabel", () => {
   it("names the type and the rate, at least two places and at most six", () => {
-    expect(rateLabel("BANK", "7.5", en)).toBe("Bank (مصرف) 7.50");
+    expect(rateLabel("BANK", "7.5", en)).toBe("Bank 7.50");
     expect(rateLabel(null, "7", en)).toBe("7.00");
     // The printed amount must equal amount × printed rate: no rounding to 2.
     expect(rateLabel("CASH", "4.8363", en)).toBe("Cash 4.8363");

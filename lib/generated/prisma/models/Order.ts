@@ -29,11 +29,13 @@ export type AggregateOrder = {
 export type OrderAvgAggregateOutputType = {
   rateToMain: runtime.Decimal | null
   discountPct: runtime.Decimal | null
+  shownRate: runtime.Decimal | null
 }
 
 export type OrderSumAggregateOutputType = {
   rateToMain: runtime.Decimal | null
   discountPct: runtime.Decimal | null
+  shownRate: runtime.Decimal | null
 }
 
 export type OrderMinAggregateOutputType = {
@@ -51,6 +53,8 @@ export type OrderMinAggregateOutputType = {
   userId: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  shownCurrency: $Enums.Currency | null
+  shownRate: runtime.Decimal | null
 }
 
 export type OrderMaxAggregateOutputType = {
@@ -68,6 +72,8 @@ export type OrderMaxAggregateOutputType = {
   userId: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  shownCurrency: $Enums.Currency | null
+  shownRate: runtime.Decimal | null
 }
 
 export type OrderCountAggregateOutputType = {
@@ -85,6 +91,8 @@ export type OrderCountAggregateOutputType = {
   userId: number
   createdAt: number
   updatedAt: number
+  shownCurrency: number
+  shownRate: number
   _all: number
 }
 
@@ -92,11 +100,13 @@ export type OrderCountAggregateOutputType = {
 export type OrderAvgAggregateInputType = {
   rateToMain?: true
   discountPct?: true
+  shownRate?: true
 }
 
 export type OrderSumAggregateInputType = {
   rateToMain?: true
   discountPct?: true
+  shownRate?: true
 }
 
 export type OrderMinAggregateInputType = {
@@ -114,6 +124,8 @@ export type OrderMinAggregateInputType = {
   userId?: true
   createdAt?: true
   updatedAt?: true
+  shownCurrency?: true
+  shownRate?: true
 }
 
 export type OrderMaxAggregateInputType = {
@@ -131,6 +143,8 @@ export type OrderMaxAggregateInputType = {
   userId?: true
   createdAt?: true
   updatedAt?: true
+  shownCurrency?: true
+  shownRate?: true
 }
 
 export type OrderCountAggregateInputType = {
@@ -148,6 +162,8 @@ export type OrderCountAggregateInputType = {
   userId?: true
   createdAt?: true
   updatedAt?: true
+  shownCurrency?: true
+  shownRate?: true
   _all?: true
 }
 
@@ -252,6 +268,8 @@ export type OrderGroupByOutputType = {
   userId: string | null
   createdAt: Date
   updatedAt: Date
+  shownCurrency: $Enums.Currency | null
+  shownRate: runtime.Decimal | null
   _count: OrderCountAggregateOutputType | null
   _avg: OrderAvgAggregateOutputType | null
   _sum: OrderSumAggregateOutputType | null
@@ -292,6 +310,8 @@ export type OrderWhereInput = {
   userId?: Prisma.StringNullableFilter<"Order"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Order"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
+  shownCurrency?: Prisma.EnumCurrencyNullableFilter<"Order"> | $Enums.Currency | null
+  shownRate?: Prisma.DecimalNullableFilter<"Order"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer?: Prisma.XOR<Prisma.ThirdPartyScalarRelationFilter, Prisma.ThirdPartyWhereInput>
   rate?: Prisma.XOR<Prisma.CurrencyRateNullableScalarRelationFilter, Prisma.CurrencyRateWhereInput> | null
   lines?: Prisma.OrderLineListRelationFilter
@@ -314,6 +334,8 @@ export type OrderOrderByWithRelationInput = {
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  shownCurrency?: Prisma.SortOrderInput | Prisma.SortOrder
+  shownRate?: Prisma.SortOrderInput | Prisma.SortOrder
   customer?: Prisma.ThirdPartyOrderByWithRelationInput
   rate?: Prisma.CurrencyRateOrderByWithRelationInput
   lines?: Prisma.OrderLineOrderByRelationAggregateInput
@@ -339,6 +361,8 @@ export type OrderWhereUniqueInput = Prisma.AtLeast<{
   userId?: Prisma.StringNullableFilter<"Order"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Order"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
+  shownCurrency?: Prisma.EnumCurrencyNullableFilter<"Order"> | $Enums.Currency | null
+  shownRate?: Prisma.DecimalNullableFilter<"Order"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer?: Prisma.XOR<Prisma.ThirdPartyScalarRelationFilter, Prisma.ThirdPartyWhereInput>
   rate?: Prisma.XOR<Prisma.CurrencyRateNullableScalarRelationFilter, Prisma.CurrencyRateWhereInput> | null
   lines?: Prisma.OrderLineListRelationFilter
@@ -361,6 +385,8 @@ export type OrderOrderByWithAggregationInput = {
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  shownCurrency?: Prisma.SortOrderInput | Prisma.SortOrder
+  shownRate?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.OrderCountOrderByAggregateInput
   _avg?: Prisma.OrderAvgOrderByAggregateInput
   _max?: Prisma.OrderMaxOrderByAggregateInput
@@ -386,6 +412,8 @@ export type OrderScalarWhereWithAggregatesInput = {
   userId?: Prisma.StringNullableWithAggregatesFilter<"Order"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Order"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Order"> | Date | string
+  shownCurrency?: Prisma.EnumCurrencyNullableWithAggregatesFilter<"Order"> | $Enums.Currency | null
+  shownRate?: Prisma.DecimalNullableWithAggregatesFilter<"Order"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type OrderCreateInput = {
@@ -401,6 +429,8 @@ export type OrderCreateInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer: Prisma.ThirdPartyCreateNestedOneWithoutOrdersInput
   rate?: Prisma.CurrencyRateCreateNestedOneWithoutOrdersInput
   lines?: Prisma.OrderLineCreateNestedManyWithoutOrderInput
@@ -423,6 +453,8 @@ export type OrderUncheckedCreateInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
   receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
@@ -441,6 +473,8 @@ export type OrderUpdateInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer?: Prisma.ThirdPartyUpdateOneRequiredWithoutOrdersNestedInput
   rate?: Prisma.CurrencyRateUpdateOneWithoutOrdersNestedInput
   lines?: Prisma.OrderLineUpdateManyWithoutOrderNestedInput
@@ -463,6 +497,8 @@ export type OrderUncheckedUpdateInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutOrderNestedInput
   receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
@@ -483,6 +519,8 @@ export type OrderCreateManyInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type OrderUpdateManyMutationInput = {
@@ -498,6 +536,8 @@ export type OrderUpdateManyMutationInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type OrderUncheckedUpdateManyInput = {
@@ -515,6 +555,8 @@ export type OrderUncheckedUpdateManyInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type OrderCountOrderByAggregateInput = {
@@ -532,11 +574,14 @@ export type OrderCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  shownCurrency?: Prisma.SortOrder
+  shownRate?: Prisma.SortOrder
 }
 
 export type OrderAvgOrderByAggregateInput = {
   rateToMain?: Prisma.SortOrder
   discountPct?: Prisma.SortOrder
+  shownRate?: Prisma.SortOrder
 }
 
 export type OrderMaxOrderByAggregateInput = {
@@ -554,6 +599,8 @@ export type OrderMaxOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  shownCurrency?: Prisma.SortOrder
+  shownRate?: Prisma.SortOrder
 }
 
 export type OrderMinOrderByAggregateInput = {
@@ -571,11 +618,14 @@ export type OrderMinOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  shownCurrency?: Prisma.SortOrder
+  shownRate?: Prisma.SortOrder
 }
 
 export type OrderSumOrderByAggregateInput = {
   rateToMain?: Prisma.SortOrder
   discountPct?: Prisma.SortOrder
+  shownRate?: Prisma.SortOrder
 }
 
 export type OrderScalarRelationFilter = {
@@ -604,6 +654,10 @@ export type EnumInvoiceDirectionFieldUpdateOperationsInput = {
 
 export type EnumOrderStatusFieldUpdateOperationsInput = {
   set?: $Enums.OrderStatus
+}
+
+export type NullableEnumCurrencyFieldUpdateOperationsInput = {
+  set?: $Enums.Currency | null
 }
 
 export type OrderCreateNestedOneWithoutLinesInput = {
@@ -747,6 +801,8 @@ export type OrderCreateWithoutLinesInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer: Prisma.ThirdPartyCreateNestedOneWithoutOrdersInput
   rate?: Prisma.CurrencyRateCreateNestedOneWithoutOrdersInput
   invoice?: Prisma.InvoiceCreateNestedOneWithoutOrderInput
@@ -768,6 +824,8 @@ export type OrderUncheckedCreateWithoutLinesInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
   receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
 }
@@ -801,6 +859,8 @@ export type OrderUpdateWithoutLinesInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer?: Prisma.ThirdPartyUpdateOneRequiredWithoutOrdersNestedInput
   rate?: Prisma.CurrencyRateUpdateOneWithoutOrdersNestedInput
   invoice?: Prisma.InvoiceUpdateOneWithoutOrderNestedInput
@@ -822,6 +882,8 @@ export type OrderUncheckedUpdateWithoutLinesInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutOrderNestedInput
   receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
 }
@@ -839,6 +901,8 @@ export type OrderCreateWithoutInvoiceInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer: Prisma.ThirdPartyCreateNestedOneWithoutOrdersInput
   rate?: Prisma.CurrencyRateCreateNestedOneWithoutOrdersInput
   lines?: Prisma.OrderLineCreateNestedManyWithoutOrderInput
@@ -860,6 +924,8 @@ export type OrderUncheckedCreateWithoutInvoiceInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedCreateNestedManyWithoutOrderInput
   receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
 }
@@ -893,6 +959,8 @@ export type OrderUpdateWithoutInvoiceInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer?: Prisma.ThirdPartyUpdateOneRequiredWithoutOrdersNestedInput
   rate?: Prisma.CurrencyRateUpdateOneWithoutOrdersNestedInput
   lines?: Prisma.OrderLineUpdateManyWithoutOrderNestedInput
@@ -914,6 +982,8 @@ export type OrderUncheckedUpdateWithoutInvoiceInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedUpdateManyWithoutOrderNestedInput
   receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
 }
@@ -931,6 +1001,8 @@ export type OrderCreateWithoutReceiptsInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer: Prisma.ThirdPartyCreateNestedOneWithoutOrdersInput
   rate?: Prisma.CurrencyRateCreateNestedOneWithoutOrdersInput
   lines?: Prisma.OrderLineCreateNestedManyWithoutOrderInput
@@ -952,6 +1024,8 @@ export type OrderUncheckedCreateWithoutReceiptsInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
 }
@@ -985,6 +1059,8 @@ export type OrderUpdateWithoutReceiptsInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer?: Prisma.ThirdPartyUpdateOneRequiredWithoutOrdersNestedInput
   rate?: Prisma.CurrencyRateUpdateOneWithoutOrdersNestedInput
   lines?: Prisma.OrderLineUpdateManyWithoutOrderNestedInput
@@ -1006,6 +1082,8 @@ export type OrderUncheckedUpdateWithoutReceiptsInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutOrderNestedInput
 }
@@ -1023,6 +1101,8 @@ export type OrderCreateWithoutRateInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer: Prisma.ThirdPartyCreateNestedOneWithoutOrdersInput
   lines?: Prisma.OrderLineCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceCreateNestedOneWithoutOrderInput
@@ -1043,6 +1123,8 @@ export type OrderUncheckedCreateWithoutRateInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
   receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
@@ -1092,6 +1174,8 @@ export type OrderScalarWhereInput = {
   userId?: Prisma.StringNullableFilter<"Order"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Order"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Order"> | Date | string
+  shownCurrency?: Prisma.EnumCurrencyNullableFilter<"Order"> | $Enums.Currency | null
+  shownRate?: Prisma.DecimalNullableFilter<"Order"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type OrderCreateWithoutCustomerInput = {
@@ -1107,6 +1191,8 @@ export type OrderCreateWithoutCustomerInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   rate?: Prisma.CurrencyRateCreateNestedOneWithoutOrdersInput
   lines?: Prisma.OrderLineCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceCreateNestedOneWithoutOrderInput
@@ -1127,6 +1213,8 @@ export type OrderUncheckedCreateWithoutCustomerInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
   receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
@@ -1172,6 +1260,8 @@ export type OrderCreateManyRateInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type OrderUpdateWithoutRateInput = {
@@ -1187,6 +1277,8 @@ export type OrderUpdateWithoutRateInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   customer?: Prisma.ThirdPartyUpdateOneRequiredWithoutOrdersNestedInput
   lines?: Prisma.OrderLineUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUpdateOneWithoutOrderNestedInput
@@ -1207,6 +1299,8 @@ export type OrderUncheckedUpdateWithoutRateInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutOrderNestedInput
   receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
@@ -1226,6 +1320,8 @@ export type OrderUncheckedUpdateManyWithoutRateInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type OrderCreateManyCustomerInput = {
@@ -1242,6 +1338,8 @@ export type OrderCreateManyCustomerInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  shownCurrency?: $Enums.Currency | null
+  shownRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type OrderUpdateWithoutCustomerInput = {
@@ -1257,6 +1355,8 @@ export type OrderUpdateWithoutCustomerInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   rate?: Prisma.CurrencyRateUpdateOneWithoutOrdersNestedInput
   lines?: Prisma.OrderLineUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUpdateOneWithoutOrderNestedInput
@@ -1277,6 +1377,8 @@ export type OrderUncheckedUpdateWithoutCustomerInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   lines?: Prisma.OrderLineUncheckedUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutOrderNestedInput
   receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
@@ -1296,6 +1398,8 @@ export type OrderUncheckedUpdateManyWithoutCustomerInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  shownCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  shownRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 
@@ -1353,6 +1457,8 @@ export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   userId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  shownCurrency?: boolean
+  shownRate?: boolean
   customer?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   rate?: boolean | Prisma.Order$rateArgs<ExtArgs>
   lines?: boolean | Prisma.Order$linesArgs<ExtArgs>
@@ -1376,6 +1482,8 @@ export type OrderSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   userId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  shownCurrency?: boolean
+  shownRate?: boolean
   customer?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   rate?: boolean | Prisma.Order$rateArgs<ExtArgs>
 }, ExtArgs["result"]["order"]>
@@ -1395,6 +1503,8 @@ export type OrderSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   userId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  shownCurrency?: boolean
+  shownRate?: boolean
   customer?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   rate?: boolean | Prisma.Order$rateArgs<ExtArgs>
 }, ExtArgs["result"]["order"]>
@@ -1414,9 +1524,11 @@ export type OrderSelectScalar = {
   userId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  shownCurrency?: boolean
+  shownRate?: boolean
 }
 
-export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "direction" | "status" | "customerId" | "currency" | "rateToMain" | "rateId" | "discountPct" | "date" | "note" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["order"]>
+export type OrderOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "direction" | "status" | "customerId" | "currency" | "rateToMain" | "rateId" | "discountPct" | "date" | "note" | "userId" | "createdAt" | "updatedAt" | "shownCurrency" | "shownRate", ExtArgs["result"]["order"]>
 export type OrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   customer?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   rate?: boolean | Prisma.Order$rateArgs<ExtArgs>
@@ -1458,6 +1570,8 @@ export type $OrderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     userId: string | null
     createdAt: Date
     updatedAt: Date
+    shownCurrency: $Enums.Currency | null
+    shownRate: runtime.Decimal | null
   }, ExtArgs["result"]["order"]>
   composites: {}
 }
@@ -1900,6 +2014,8 @@ export interface OrderFieldRefs {
   readonly userId: Prisma.FieldRef<"Order", 'String'>
   readonly createdAt: Prisma.FieldRef<"Order", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Order", 'DateTime'>
+  readonly shownCurrency: Prisma.FieldRef<"Order", 'Currency'>
+  readonly shownRate: Prisma.FieldRef<"Order", 'Decimal'>
 }
     
 

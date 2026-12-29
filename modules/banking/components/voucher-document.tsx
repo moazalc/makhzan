@@ -1,3 +1,4 @@
+import { isolateLtr } from "@/lib/bidi";
 import { DocumentSheet, type DocumentOrg } from "@/components/document/document-sheet";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -166,6 +167,7 @@ export function VoucherDocument({
   print?: DocumentPrint;
 }) {
   const t = dict.banking.voucher;
+  const creditTypes: Record<string, string> = dict.banking.creditEntryType;
   const isIn = voucher.direction === "IN";
   const money = (value: string, currency = voucher.currency) =>
     formatMoney(Number(value), currency, locale);
@@ -234,7 +236,9 @@ export function VoucherDocument({
           <p className="pad-fx">
             {t.padFx
               .replace("{amount}", money(voucher.main.amount, voucher.main.currency))
-              .replace("{rate}", voucher.main.rate)}
+              .replace("{rate}", isolateLtr(voucher.main.rate))}
+            {voucher.main.rateType &&
+              ` (${voucher.main.rateType === "BANK" ? dict.money.rates.typeBank : dict.money.rates.typeCash})`}
           </p>
         )}
 
@@ -287,7 +291,7 @@ export function VoucherDocument({
                 {voucher.settles.map((row) => (
                   <tr key={row.id}>
                     <td className="w-[22mm] text-neutral-600">{t.kind[row.kind]}</td>
-                    <td className="doc-code">{row.ref}</td>
+                    <td className="doc-code">{creditTypes[row.ref] ?? row.ref}</td>
                     <td className="num">{money(row.amount)}</td>
                   </tr>
                 ))}

@@ -79,9 +79,11 @@ export function PaymentDialog({
   const daily = useDailyRate(currency, accountCurrency, date);
   const [rate, setRate] = useState("");
   const [discountRest, setDiscountRest] = useState(false);
+  const [keepRest, setKeepRest] = useState(false);
   // What this payment would leave open — the most a "rest is a discount" lets off.
   const rest = Math.round((Number(remaining) - (Number(amount) || 0)) * 100) / 100;
   const offerDiscount = canDiscount && rest > 0 && Number(amount) > 0;
+  const over = -rest;
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
   const paperwork = usePaymentPaperwork();
@@ -95,6 +97,7 @@ export function PaymentDialog({
       setDate("");
       setRate("");
       setDiscountRest(false);
+      setKeepRest(false);
     }
     setOpen(next);
   };
@@ -164,6 +167,16 @@ export function PaymentDialog({
             </div>
           )}
 
+          {over > 0 && (
+            <div className="space-y-1">
+              <Label className="flex items-center gap-2.5 font-normal">
+                <Checkbox name="keepRest" value="on" checked={keepRest} onCheckedChange={setKeepRest} />
+                {fill(t.keepRest, { amount: formatMoney(over, currency, locale) })}
+              </Label>
+              {!keepRest && <p className="text-xs text-muted-foreground">{t.keepRestHint}</p>}
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="pay-account">{t.account}</Label>
             <Select
@@ -196,6 +209,7 @@ export function PaymentDialog({
             amount={amount}
             dailyRate={daily?.rate ?? null}
             since={daily?.since}
+            bankRate={daily?.bank}
             value={rate || daily?.rate || ""}
             onValueChange={setRate}
             error={err("rate")}
@@ -228,7 +242,7 @@ export function PaymentDialog({
             </DialogClose>
             <Button
               type="submit"
-              disabled={pending || paperwork.uploading}
+              disabled={pending || paperwork.uploading || (over > 0 && !keepRest)}
             >
               {t.submit}
             </Button>

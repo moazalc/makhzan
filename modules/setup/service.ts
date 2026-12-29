@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { command, type CommandCtx } from "@/lib/command";
 import { diff } from "@/lib/audit";
+import { ensureChart } from "@/lib/ledger/accounts";
 import { typedRate } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 import { changeMainCurrency } from "@/modules/settings/main-currency";
@@ -30,7 +31,13 @@ export async function refuseBeforeSetup(): Promise<NextResponse | null> {
 async function writeRates(ctx: CommandCtx, others: SetupInput["others"]) {
   const effectiveFrom = new Date();
   await ctx.tx.currencyRate.createMany({
-    data: others.map((o) => ({ currency: o.currency, effectiveFrom, rateToMain: typedRate(o), userId: ctx.user.id })),
+    data: others.flatMap((o) => {
+      const row = { currency: o.currency, effectiveFrom, userId: ctx.user.id };
+      return [
+        { ...row, type: "CASH" as const, rateToMain: typedRate(o) },
+        ...(o.bankRate ? [{ ...row, type: "BANK" as const, rateToMain: typedRate({ rate: o.bankRate, per: o.per }) }] : []),
+      ];
+    }),
   });
 }
 
@@ -61,6 +68,12 @@ const completeSetupCmd = command({
       },
     });
     await writeRates(ctx, input.others);
+    // The books are kept from the first day: without them exchange gain or loss
+    // has nowhere to be recorded.
+    if (after.journalMode === "OFF") {
+      await ensureChart(tx);
+      await tx.appSettings.update({ where: { id: "app" }, data: { journalMode: "SHADOW" } });
+    }
 
     const names = { name: input.name, nameAr: input.nameAr || null };
     await tx.organization.upsert({ where: { id: "org" }, update: names, create: { id: "org", ...names } });

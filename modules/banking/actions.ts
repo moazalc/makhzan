@@ -164,6 +164,9 @@ export async function updateAccountAction(
     await updateAccount(id, parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) {
+      return { errors: { [error.code === "CURRENCY_LOCKED" ? "currency" : "_form"]: [error.code] } };
+    }
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
   }
@@ -174,7 +177,14 @@ export async function updateAccountAction(
 }
 
 export async function archiveAccountAction(id: string): Promise<void> {
-  await archiveAccount(id);
+  try {
+    await archiveAccount(id);
+  } catch (error) {
+    if (error instanceof BankError || error instanceof ForbiddenError) {
+      redirect(`/banking/${id}?error=${errorCodeOf(error)}`);
+    }
+    throw error;
+  }
   revalidatePath("/banking");
   redirect("/banking");
 }
@@ -251,6 +261,8 @@ export async function createPartySettlementAction(
   // the third-party detail segment is revalidated wholesale.
   revalidatePath("/banking/settlements");
   revalidatePath("/banking/credit");
+  // It may have paid invoices on either side.
+  revalidatePath("/invoices", "layout");
   revalidatePath("/third-parties/[id]", "page");
   redirect(`/banking/settlements/${id}`);
 }

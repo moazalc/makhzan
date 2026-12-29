@@ -3,6 +3,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import type {
   Currency,
   InvoiceDirection,
+  RateType,
 } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
@@ -52,6 +53,8 @@ export class MoneyError extends Error {
 export type ExchangeRateRow = {
   id: string;
   currency: Currency;
+  /** Cash or bank (مصرف). */
+  type: RateType;
   effectiveFrom: Date;
   /** What one unit is worth in the main currency; screens quote it either way round. */
   rateToMain: string;
@@ -70,6 +73,8 @@ export type ExchangeRateRow = {
 export type LatestRate = {
   currency: Currency;
   rate: ExchangeRateRow | null;
+  /** The bank (مصرف) rate; null while none was ever entered. */
+  bank: ExchangeRateRow | null;
 };
 
 /** Parse a "YYYY-MM-DD" form value into UTC midnight, the start of that day. */
@@ -80,6 +85,7 @@ function parseDay(value: string): Date {
 const SELECT = {
   id: true,
   currency: true,
+  type: true,
   effectiveFrom: true,
   rateToMain: true,
   note: true,
@@ -93,6 +99,7 @@ function toRow(row: Prisma.CurrencyRateGetPayload<{ select: typeof SELECT }>): E
   return {
     id: row.id,
     currency: row.currency,
+    type: row.type,
     effectiveFrom: row.effectiveFrom,
     rateToMain: decimalToString(row.rateToMain),
     note: row.note,
@@ -130,21 +137,21 @@ export async function getLatestRates(): Promise<LatestRate[]> {
   const main = await getMainCurrency();
   const foreign = (await getCurrencies()).filter((code) => code !== main);
 
-  const rows = await Promise.all(
-    foreign.map(async (currency) => {
-      const row = await prisma.currencyRate.findFirst({
-        where: {
-          currency,
-          effectiveFrom: { lte: new Date() },
-          correctedBy: { is: null },
-        },
-        orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
-        select: SELECT,
-      });
-      return { currency, rate: row ? toRow(row) : null };
-    }),
+  const latest = async (currency: Currency, type: RateType) => {
+    const row = await prisma.currencyRate.findFirst({
+      where: { currency, type, effectiveFrom: { lte: new Date() }, correctedBy: { is: null } },
+      orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+      select: SELECT,
+    });
+    return row && toRow(row);
+  };
+  return Promise.all(
+    foreign.map(async (currency) => ({
+      currency,
+      rate: await latest(currency, "CASH"),
+      bank: await latest(currency, "BANK"),
+    })),
   );
-  return rows;
 }
 
 async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
@@ -162,6 +169,7 @@ async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
   const row = await ctx.tx.currencyRate.create({
     data: {
       currency: input.currency,
+      type: input.type ?? "CASH",
       effectiveFrom,
       rateToMain: typedRate(input),
       note: input.note ?? null,
@@ -174,6 +182,7 @@ async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
     entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
     after: {
       currency: row.currency,
+      type: row.type,
       effectiveFrom: row.effectiveFrom.toISOString(),
       rateToMain: decimalToString(row.rateToMain),
     },
@@ -230,6 +239,7 @@ async function rateOrThrow(db: Db, id: string) {
     select: {
       id: true,
       currency: true,
+      type: true,
       effectiveFrom: true,
       rateToMain: true,
       createdAt: true,
@@ -282,6 +292,8 @@ async function usageOf(db: Db, rate: Awaited<ReturnType<typeof rateOrThrow>>) {
       where: {
         createdAt: { gte: rate.createdAt },
         account: { currency: rate.currency },
+        // The other named rate may have been the same number that day.
+        OR: [{ rateType: rate.type }, { rateType: null }],
         rateToMain: { gte: rate.rateToMain.minus(slack), lte: rate.rateToMain.plus(slack) },
         reversalOf: { is: null },
         reversedBy: { is: null },
@@ -387,6 +399,7 @@ const correctExchangeRateCmd = command({
     const row = await ctx.tx.currencyRate.create({
       data: {
         currency: wrong.currency,
+        type: wrong.type,
         effectiveFrom: wrong.effectiveFrom,
         rateToMain: rate,
         note: input.note,

@@ -177,7 +177,7 @@ export async function listPartyFigures(
     access.invoices
       ? prisma.invoice.groupBy({
           by: ["customerId"],
-          where: { customerId: { in: ids }, status: { notIn: ["DRAFT", "CANCELLED"] } },
+          where: { customerId: { in: ids }, type: "INVOICE", status: { notIn: ["DRAFT", "CANCELLED"] } },
           _max: { date: true },
         })
       : [],
@@ -585,9 +585,6 @@ function toData(input: ThirdPartyInput) {
     state: input.state ?? null,
     postalCode: input.postalCode ?? null,
     country: input.country?.toUpperCase() ?? null,
-    // Already narrowed to the Currency enum by the schema — no toUpperCase()
-    // needed now that a lowercase code is rejected rather than repaired.
-    currency: input.currency ?? null,
     paymentTermsDays: input.paymentTermsDays ?? null,
     notePublic: input.notePublic ?? null,
     notePrivate: input.notePrivate ?? null,

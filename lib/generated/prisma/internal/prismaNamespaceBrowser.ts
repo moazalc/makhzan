@@ -271,6 +271,7 @@ export const AccountTransactionScalarFieldEnum = {
   amountDelta: 'amountDelta',
   balanceAfter: 'balanceAfter',
   rateToMain: 'rateToMain',
+  rateType: 'rateType',
   amountDeltaMain: 'amountDeltaMain',
   bookWorthDeltaMain: 'bookWorthDeltaMain',
   fxGainLossMain: 'fxGainLossMain',
@@ -527,7 +528,9 @@ export const OrderScalarFieldEnum = {
   note: 'note',
   userId: 'userId',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  shownCurrency: 'shownCurrency',
+  shownRate: 'shownRate'
 } as const
 
 export type OrderScalarFieldEnum = (typeof OrderScalarFieldEnum)[keyof typeof OrderScalarFieldEnum]
@@ -587,7 +590,9 @@ export const InvoiceScalarFieldEnum = {
   note: 'note',
   userId: 'userId',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  shownCurrency: 'shownCurrency',
+  shownRate: 'shownRate'
 } as const
 
 export type InvoiceScalarFieldEnum = (typeof InvoiceScalarFieldEnum)[keyof typeof InvoiceScalarFieldEnum]
@@ -696,6 +701,7 @@ export const PaymentAllocationScalarFieldEnum = {
   id: 'id',
   invoiceId: 'invoiceId',
   cashTxnId: 'cashTxnId',
+  settlementId: 'settlementId',
   amount: 'amount',
   rateToMain: 'rateToMain',
   amountMain: 'amountMain',
@@ -884,6 +890,7 @@ export type JournalCheckRunScalarFieldEnum = (typeof JournalCheckRunScalarFieldE
 export const CurrencyRateScalarFieldEnum = {
   id: 'id',
   currency: 'currency',
+  type: 'type',
   effectiveFrom: 'effectiveFrom',
   rateToMain: 'rateToMain',
   note: 'note',
@@ -1162,7 +1169,6 @@ export const ThirdPartyScalarFieldEnum = {
   state: 'state',
   postalCode: 'postalCode',
   country: 'country',
-  currency: 'currency',
   paymentTermsDays: 'paymentTermsDays',
   notePublic: 'notePublic',
   notePrivate: 'notePrivate',

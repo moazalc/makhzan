@@ -304,9 +304,9 @@ describe("what a rate box opens on", () => {
       AED: { rate: "2", since: "2026-12-01T00:00:00.000Z" },
       LYD: { rate: "1", since: null },
     };
-    expect(crossRate(rates, "USD", "LYD")).toEqual({ rate: "7", since: "2026-12-20T00:00:00.000Z" });
+    expect(crossRate(rates, "USD", "LYD")).toMatchObject({ rate: "7", since: "2026-12-20T00:00:00.000Z" });
     // As old as the older of the two.
-    expect(crossRate(rates, "USD", "AED")).toEqual({ rate: "3.5", since: "2026-12-01T00:00:00.000Z" });
+    expect(crossRate(rates, "USD", "AED")).toMatchObject({ rate: "3.5", since: "2026-12-01T00:00:00.000Z" });
     // Unknown is unknown, never 1.
     expect(crossRate({ ...rates, AED: null }, "USD", "AED")).toBeNull();
   });

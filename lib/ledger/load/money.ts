@@ -1,4 +1,5 @@
 import { Prisma, type CreditEntry, type Currency } from "@/lib/generated/prisma/client";
+import { getMainCurrency } from "@/lib/fx";
 import { periodOf } from "../post";
 import { payExpense, recordExpense } from "../rules/expenses";
 import { giveAdvance, issuePayslip, paySalary, repayAdvance } from "../rules/payroll";
@@ -22,9 +23,9 @@ import { before, measured } from "./fill";
 type Tx = Prisma.TransactionClient;
 const ZERO = new Prisma.Decimal(0);
 
-const partySelect = { counterparty: { select: { isVendor: true } } } as const;
+export const partySelect = { counterparty: { select: { isVendor: true } } } as const;
 
-function moveOf(e: {
+export function moveOf(e: {
   counterpartyId: string;
   direction: PartyMove["direction"];
   amountDelta: Prisma.Decimal;
@@ -235,12 +236,13 @@ const loadManualCash: Loader = async (tx, id, ctx) => {
     other && t.settledAmount
       ? { amount: t.settledAmount, currency: other.currency, rate: currencyPerMain(other.currency, other.rateToMain) }
       : null;
+  const main = await getMainCurrency();
   return {
     fills,
     entry: manualCash({
       cashTxnId: t.id, date: t.valueDate, type, bankAccountId: t.accountId, currency: t.account.currency,
       amountDelta: t.amountDelta, rateToMain: m.rateToMain,
-      credits: t.creditSettlements.map(moveOf), debt,
+      credits: t.creditSettlements.map((e) => ({ ...moveOf(e), worth: e.currency === main ? null : e.amountDeltaMain })), debt,
     }),
   };
 };

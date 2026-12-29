@@ -47,7 +47,7 @@ async function transferPayment() {
   });
   const alloc = await prisma.paymentAllocation.findFirstOrThrow({ where: { invoiceId: invoice.id } });
   await prisma.accountTransaction.update({
-    where: { id: alloc.cashTxnId },
+    where: { id: alloc.cashTxnId! },
     data: { rateToMain: perMain(7), amountDeltaMain: dec("1071.43") },
   });
   await prisma.invoice.update({ where: { id: invoice.id }, data: { paidAmountMain: dec("1071.43") } });

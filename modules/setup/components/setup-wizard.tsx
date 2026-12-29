@@ -16,7 +16,7 @@ import { rate as rateSchema } from "@/modules/money/schema";
 import { CALENDARS, TIMEZONES } from "@/modules/settings/schema";
 import type { SetupRaw } from "../schema";
 
-type Other = { currency: CurrencyCode; rate: string; per: "main" | "currency" };
+type Other = { currency: CurrencyCode; rate: string; bankRate: string; per: "main" | "currency" };
 type Initial = { name: string; nameAr: string; timezone: string; weekStartDay: string; calendar: string };
 
 const STEPS = ["company", "dates", "main", "others", "review"] as const;
@@ -53,11 +53,13 @@ export function SetupWizard({
 
   const nameError = form.name.trim() ? undefined : message("REQUIRED");
   const mainError = main ? undefined : message("PICK_ONE");
-  const rateError = (o: Other) => {
-    const result = rateSchema.safeParse(o.rate);
+  const badRate = (typed: string) => {
+    const result = rateSchema.safeParse(typed);
     return result.success ? undefined : message(result.error.issues[0].message);
   };
-  const valid = [!nameError, true, !mainError, others.every((o) => !rateError(o)), true][step];
+  const rateError = (o: Other) => badRate(o.rate);
+  const bankRateError = (o: Other) => (o.bankRate.trim() ? badRate(o.bankRate) : undefined);
+  const valid = [!nameError, true, !mainError, others.every((o) => !rateError(o) && !bankRateError(o)), true][step];
 
   function go(to: number) {
     setError(undefined);
@@ -75,7 +77,7 @@ export function SetupWizard({
   function toggle(currency: CurrencyCode, on: boolean) {
     if (!on) return setOthers(others.filter((o) => o.currency !== currency));
     const per = main && strongerOf(main, currency) === main ? "main" : "currency";
-    setOthers([...others, { currency, rate: "", per }]);
+    setOthers([...others, { currency, rate: "", bankRate: "", per }]);
   }
 
   const patchOther = (currency: CurrencyCode, patch: Partial<Other>) =>
@@ -182,10 +184,10 @@ export function SetupWizard({
                     {currencyName(c.code)}
                   </Label>
                   {other && unit && quoted && (
-                    <div className="ps-6">
+                    <div className="grid gap-4 ps-6 sm:grid-cols-2">
                       <Field
                         id={`rate-${c.code}`}
-                        label={rates.prompt.replace("{quoted}", quoted).replace("{unit}", unit)}
+                        label={`${rates.typeCash}: ${rates.prompt.replace("{quoted}", quoted).replace("{unit}", unit)}`}
                         error={checked ? rateError(other) : undefined}
                       >
                         <div className="flex items-center gap-2">
@@ -214,6 +216,26 @@ export function SetupWizard({
                           </Button>
                         </div>
                       </Field>
+                      <Field
+                        id={`bank-rate-${c.code}`}
+                        label={`${rates.typeBank} ${t.hints.optional}`}
+                        error={checked ? bankRateError(other) : undefined}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id={`bank-rate-${c.code}`}
+                            inputMode="decimal"
+                            autoComplete="off"
+                            dir="ltr"
+                            className="tabular-nums"
+                            value={other.bankRate}
+                            onChange={(e) => patchOther(c.code, { bankRate: e.target.value })}
+                          />
+                          <bdi dir="ltr" className="shrink-0 text-sm text-muted-foreground">
+                            {quoted}
+                          </bdi>
+                        </div>
+                      </Field>
                     </div>
                   )}
                 </div>
@@ -237,7 +259,8 @@ export function SetupWizard({
                         <span key={o.currency} className="block">
                           {currencyName(o.currency)}{" "}
                           <bdi dir="ltr" className="text-muted-foreground tabular-nums">
-                            1 {unit} = {o.rate.trim()} {quoted}
+                            1 {unit} = {o.rate.trim()}
+                            {o.bankRate.trim() && ` / ${o.bankRate.trim()}`} {quoted}
                           </bdi>
                         </span>
                       );

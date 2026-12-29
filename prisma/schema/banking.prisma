@@ -180,7 +180,9 @@ model AccountTransaction {
   // What one unit of the account's currency was worth in the main currency that
   // day, FROZEN, and what this movement was worth at it. `balanceAfter` has no
   // main twin on purpose: a running value would drift as rates move.
-  rateToMain Decimal? @db.Decimal(30, 15)
+  rateToMain Decimal?  @db.Decimal(30, 15)
+  // Which rate on file that was, cash or bank; null when it was typed by hand.
+  rateType   RateType?
 
   amountDeltaMain Decimal? @db.Decimal(16, 2)
 
@@ -426,6 +428,9 @@ model PartySettlement {
   // scripts; dropped once every client has moved.
   fxDifferenceBase Decimal? @ignore @db.Decimal(16, 2)
   usdRate          Decimal? @ignore @db.Decimal(18, 6)
+
+  // The invoices it closed, in whole or part.
+  allocations PaymentAllocation[]
 
   @@index([fromPartyId])
   @@index([toPartyId])

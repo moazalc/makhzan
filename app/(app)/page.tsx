@@ -36,6 +36,8 @@ import { NewMenu, type NewAction } from "@/components/dashboard/new-menu";
 import { fill, monthName } from "@/components/dashboard/format";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { resolvePeriod } from "@/lib/reports/period";
+import { runExchangeTotal } from "@/modules/books/exchange-report";
 import { booksCheckStatus } from "@/lib/ledger/badge";
 import { BooksBadge } from "@/components/dashboard/books-badge";
 
@@ -104,6 +106,7 @@ export default async function DashboardPage({
     recentInvoices,
     lowStock,
     booksStatus,
+    exchange,
   ] = await Promise.all([
     showSales ? getDashboardSales() : null,
     showBanking ? getCashPositionByCurrency() : null,
@@ -118,6 +121,9 @@ export default async function DashboardPage({
     showInvoices ? getRecentInvoices(6) : [],
     showStock ? getLowStockProducts(10) : null,
     showBooks ? booksCheckStatus(prisma) : null,
+    showSales && showBanking
+      ? runExchangeTotal(resolvePeriod({ period: "this-month" }, settings, new Date()))
+      : null,
   ]);
 
   const count = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 0 });
@@ -266,6 +272,7 @@ export default async function DashboardPage({
       {showTiles && (
         <KpiTiles
           sales={sales}
+          exchange={exchange}
           cash={cash}
           cashFlow={cashFlow}
           credit={credit}
@@ -328,6 +335,7 @@ export default async function DashboardPage({
                 ctx={ctx}
                 d={d.recent}
                 statusLabels={dict.invoices.list.status}
+                returnLabels={dict.invoices.creditNote.status}
               />
             </div>
           )}

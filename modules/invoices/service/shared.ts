@@ -56,6 +56,7 @@ export class InvoiceError extends Error {
       | "RATE_REQUIRED" // a cross-currency amount arrived without an exchange rate
       | "MIXED_CURRENCIES" // one payment tried to settle invoices in different currencies
       | "SALE_MUST_BE_USD" // a sale order outside USD that is not an existing draft's own
+      | "PURCHASE_NOT_MAIN" // a supplier is owed the main currency, whatever it was looked at in
       | "ROUNDING_TOO_LARGE", // the counter's cash is further from the total than rounding explains
     /**
      * One piece of context the message needs to be actionable — currently the
@@ -110,7 +111,7 @@ export async function documentRates(
   previous?: { rateToMain: Prisma.Decimal | null; rateId: string | null } | null,
 ): Promise<{ rateToMain: Prisma.Decimal; rateId: string | null }> {
   if (currency === (await getMainCurrency())) return { rateToMain: ONE, rateId: null };
-  const row = await rateRowOn(currency, date);
+  const [row, bank] = await Promise.all([rateRowOn(currency, date), rateRowOn(currency, date, undefined, "BANK")]);
   if (!perMain) {
     if (!row) throw new FxError("NO_RATE", currency);
     return { rateToMain: row.rate, rateId: row.id };
@@ -119,7 +120,9 @@ export async function documentRates(
   if (previous?.rateToMain && sameRate(previous.rateToMain, typed)) {
     return { rateToMain: previous.rateToMain, rateId: previous.rateId };
   }
-  if (row && sameRate(row.rate, typed)) return { rateToMain: row.rate, rateId: row.id };
+  for (const onFile of [row, bank]) {
+    if (onFile && sameRate(onFile.rate, typed)) return { rateToMain: onFile.rate, rateId: onFile.id };
+  }
   return { rateToMain: typed, rateId: null };
 }
 
@@ -349,10 +352,15 @@ export const invoiceInclude = {
           ref: true,
           externalRef: true,
           valueDate: true,
+          amountDelta: true,
           rateToMain: true,
+          rateType: true,
           account: { select: { id: true, name: true, nameEn: true, currency: true } },
+          _count: { select: { invoiceAllocations: true } },
         },
       },
+      // Or a settlement that set it off, with no cash.
+      settlement: { select: { id: true, ref: true, valueDate: true } },
     },
     orderBy: { createdAt: "asc" },
   },

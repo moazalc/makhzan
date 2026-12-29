@@ -131,6 +131,9 @@ export const DEFAULT_SETTINGS: AppSettingsView = {
 export const getSettings = cache(async (): Promise<AppSettingsView> => {
   const row = await prisma.appSettings.findUnique({ where: { id: APP_ID } });
   if (!row) return DEFAULT_SETTINGS;
+  // Dates are shown, numbered and exported on the company's clock, wherever the
+  // server runs. Setting it here also picks up a change without a restart.
+  if (process.env.TZ !== row.timezone) process.env.TZ = row.timezone;
   return {
     setupComplete: row.setupCompletedAt !== null,
     mainCurrency: row.mainCurrency,

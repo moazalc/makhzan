@@ -4,8 +4,10 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
 import { useCurrencies, useI18n } from "@/components/providers/i18n-provider";
+import { useShownRates } from "@/components/providers/rates-provider";
 import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { CurrencySelect } from "@/components/ui/currency-select";
+import { crossRate } from "@/lib/cross-rate";
 import { formatMoney } from "@/lib/format";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Banner } from "@/components/ui/banner";
@@ -65,6 +67,9 @@ const num = (v: string) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/** 6.9, not the 6.90000000002 that turning a stored rate round can give. */
+const tidy = (rate: string) => String(Number(Number(rate).toPrecision(8)));
+
 /** A row's value in the main currency. 0 until it has a rate to convert at. */
 const inMain = (r: CostRow, main: string) => {
   if (r.currency === main) return num(r.amount);
@@ -117,6 +122,8 @@ export function LandedCostBuilder({
   const { locale, dict } = useI18n();
   const manyCurrencies = useCurrencies().length > 1;
   const t = dict.purchases.landedCosts;
+  const names = dict.money.rates;
+  const rates = useShownRates();
 
   const [state, formAction, pending] = useActionState<FormState, FormData>(
     edit ? updateLandedCostAction : createLandedCostAction,
@@ -266,6 +273,7 @@ export function LandedCostBuilder({
               // A row already in the main currency has nothing to convert, so it
               // has no rate box at all.
               const same = r.currency === mainCurrency;
+              const shown = same ? null : crossRate(rates, mainCurrency, r.currency);
               return (
                 <tr key={i} className={TR}>
                   <td className={TD}>
@@ -278,6 +286,7 @@ export function LandedCostBuilder({
                   </td>
                   <td className={TD}>
                     <Select
+                      className="min-w-32"
                       value={r.categoryId}
                       onChange={(e) => patch(i, { categoryId: e.target.value })}
                     >
@@ -302,6 +311,7 @@ export function LandedCostBuilder({
                     <>
                       <td className={TD}>
                         <CurrencySelect
+                          className="min-w-24"
                           value={r.currency}
                           onChange={(e) =>
                             patch(i, {
@@ -316,6 +326,7 @@ export function LandedCostBuilder({
                       </td>
                       <td className={TD}>
                         {!same && (
+                          <div className="min-w-44 space-y-1.5">
                           <div className="flex items-center gap-1.5" dir="ltr">
                             <span className="shrink-0 text-xs text-muted-foreground">1 {mainCurrency} =</span>
                             <Input
@@ -326,6 +337,26 @@ export function LandedCostBuilder({
                               autoComplete="off"
                               aria-label={t.cols.rate}
                             />
+                          </div>
+                          {shown?.bank && (
+                            <div className="flex flex-wrap justify-end gap-1.5">
+                              {[
+                                { label: names.typeCash, rate: tidy(shown.rate) },
+                                { label: names.typeBank, rate: tidy(shown.bank.rate) },
+                              ].map((n) => (
+                                <Button
+                                  key={n.label}
+                                  type="button"
+                                  size="sm"
+                                  variant={num(n.rate) === num(r.perMain) ? "secondary" : "outline"}
+                                  aria-pressed={num(n.rate) === num(r.perMain)}
+                                  onClick={() => patch(i, { perMain: n.rate })}
+                                >
+                                  {n.label} <bdi>{n.rate}</bdi>
+                                </Button>
+                              ))}
+                            </div>
+                          )}
                           </div>
                         )}
                       </td>

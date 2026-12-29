@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { CurrencySelect } from "@/components/ui/currency-select";
+import { useDailyRate } from "@/components/providers/rates-provider";
 import { RateField } from "@/components/ui/rate-field";
 import { PartySelect } from "@/components/ui/party-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -55,7 +56,7 @@ import {
   type FormState,
 } from "../actions";
 
-export type CustomerOption = { id: string; code: string; name: string; currency: string };
+export type CustomerOption = { id: string; code: string; name: string };
 
 // Present only when the builder is editing an existing DRAFT rather than
 // creating one. `kind` decides which document is being replaced; the two share
@@ -69,7 +70,7 @@ export type EditTarget = {
   /** `YYYY-MM-DD`, so an edit doesn't silently re-date the document to today. */
   date?: string;
   discountPct: string;
-  /** The draft's own currency — it may already differ from the customer's. */
+  /** The draft's own currency; on a purchase, the one it is looked at in. */
   currency: string;
   /** The rate it was last saved with ("1 main = N"), so an edit doesn't silently re-rate it. */
   perMain: string;
@@ -289,6 +290,7 @@ export function OrderBuilder({
   // picker, and an existing draft shows the currency it already has.
   const currency = edit?.currency ?? mainCurrency;
   const dailyRate = ratesPerMain[currency] ?? null;
+  const daily = useDailyRate(mainCurrency, currency);
   // The rate THIS DOCUMENT converts at: the one typed into the rate chip, else
   // the day's. It lives up here rather than beside its field because the
   // catalogue prices below are now quoted through it.
@@ -531,6 +533,7 @@ export function OrderBuilder({
                 to={currency}
                 amount={Number(effectiveRate) > 0 ? (grandTotal / Number(effectiveRate)).toFixed(2) : ""}
                 dailyRate={dailyRate}
+                bankRate={daily?.bank}
                 value={effectiveRate}
                 onValueChange={setTypedRate}
                 error={err("perMain")}

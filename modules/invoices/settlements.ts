@@ -13,7 +13,7 @@ type DecimalLike = { toString(): string };
  * this document get from its total to what is still open. Two tables cannot be
  * footed together, and a refund with nowhere to appear cannot be checked at all.
  */
-export type SettlementKind = "PAYMENT" | "CREDIT_NOTE" | "REFUND" | "DISCOUNT";
+export type SettlementKind = "PAYMENT" | "SETTLEMENT" | "CREDIT_NOTE" | "REFUND" | "DISCOUNT";
 
 /**
  * One row of the settlement table, already resolved to what the cell renderers
@@ -93,9 +93,16 @@ export type SettlementAllocation = {
     ref: string | null;
     externalRef: string | null;
     valueDate: Date;
+    amountDelta: DecimalLike;
+    /** How many invoices the money was spread over. */
+    _count: { invoiceAllocations: number };
     rateToMain: DecimalLike | null;
+    /** The rate on file that was used, cash or bank; null when typed. */
+    rateType?: "CASH" | "BANK" | null;
     account: { id: string; name: string; nameEn: string | null; currency: Currency };
   } | null;
+  /** Set instead of `cashTxn` when a settlement between two debts paid it. */
+  settlement?: { id: string; ref: string; valueDate: Date } | null;
 };
 
 export type SettlementCreditNote = {
@@ -124,7 +131,9 @@ export type SettlementRefund = {
   valueDate: Date;
   amountDelta: DecimalLike;
   amountDeltaMain: DecimalLike | null;
-  account: { id: string; name: string; nameEn: string | null };
+  account: { id: string; name: string; nameEn: string | null; currency: Currency };
+  /** The credit it paid back, in the note's own currency. */
+  creditSettlements: { amountDelta: DecimalLike }[];
 };
 
 /** A live late discount (#21). Undone ones leave the tab; the statement keeps them. */
@@ -143,12 +152,36 @@ function magnitude(value: DecimalLike | null) {
 }
 
 /** What moved in the account's own currency, for a payment made in another than the document's. */
+/** 840 LYD handed back against a $120 return reads as $120, with the dinars beside it. */
+function refundLeg(r: SettlementRefund, currency: Currency): Pick<SettlementRow, "amount" | "cashLeg"> {
+  const cash = magnitude(r.amountDelta);
+  const own = r.creditSettlements.reduce((sum, c) => sum + Math.abs(Number(str(c.amountDelta))), 0);
+  if (r.account.currency === currency || own === 0) return { amount: cash, cashLeg: null };
+  return {
+    amount: own.toFixed(2),
+    cashLeg: { amount: cash, currency: r.account.currency, rate: String(Number((Number(cash) / own).toFixed(6))) },
+  };
+}
+
+/** Whether the money went to this one thing whole: none of it was kept as credit. */
+export function isAllOf(
+  cash: { amountDelta: DecimalLike; rateToMain: DecimalLike | null },
+  amountMain: DecimalLike | null,
+): boolean {
+  return Math.abs(Math.abs(Number(cash.amountDelta) * Number(cash.rateToMain)) - Number(amountMain)) < 0.02;
+}
+
 function cashLegOf(a: SettlementAllocation, currency: Currency) {
   const cash = a.cashTxn;
   if (!cash || cash.account.currency === currency || !a.amountMain || !a.rateToMain || !cash.rateToMain) return null;
   const cashRate = Number(cash.rateToMain);
   return {
-    amount: (Number(a.amountMain) / cashRate).toFixed(2),
+    // Money that paid one invoice is the money itself: working it back from a
+    // rounded main value prints 520.03 for 520.00.
+    amount:
+      cash._count.invoiceAllocations === 1 && isAllOf(cash, a.amountMain)
+        ? Number(magnitude(cash.amountDelta)).toFixed(2)
+        : (Number(a.amountMain) / cashRate).toFixed(2),
     currency: cash.account.currency,
     rate: String(Number((Number(a.rateToMain) / cashRate).toFixed(6))),
   };
@@ -176,20 +209,20 @@ export function settlementRows({
   const rows: SettlementRow[] = [
     ...allocations.map((a) => ({
       id: a.id,
-      kind: "PAYMENT" as const,
+      kind: a.settlement ? ("SETTLEMENT" as const) : ("PAYMENT" as const),
       // A pre-`cashTxn` allocation is not a thing the schema allows, but the
       // include is a join and a defensive fallback here is cheaper than a page
       // that throws on one bad row.
-      date: a.cashTxn?.valueDate ?? a.createdAt,
-      ref: a.cashTxn?.ref ?? null,
+      date: a.cashTxn?.valueDate ?? a.settlement?.valueDate ?? a.createdAt,
+      ref: a.cashTxn?.ref ?? a.settlement?.ref ?? null,
       externalRef: a.cashTxn?.externalRef ?? null,
-      href: null,
+      href: a.settlement ? `/banking/settlements/${a.settlement.id}` : null,
       account: a.cashTxn?.account ?? null,
       status: null,
       amount: str(a.amount),
       amountMain: str(a.amountMain),
       cashLeg: cashLegOf(a, currency),
-      rateType: a.rateType ?? null,
+      rateType: a.rateType ?? a.cashTxn?.rateType ?? null,
       // Cash on a sale comes IN; on a purchase it goes OUT.
       ...cashTone(isSale),
     })),
@@ -214,6 +247,7 @@ export function settlementRows({
       tone: (isSale ? "destructive" : "success") as "success" | "destructive",
     })),
     ...refunds.map((r) => ({
+      ...refundLeg(r, currency),
       id: r.id,
       kind: "REFUND" as const,
       date: r.valueDate,
@@ -222,9 +256,7 @@ export function settlementRows({
       href: null,
       account: r.account,
       status: null,
-      amount: magnitude(r.amountDelta),
       amountMain: magnitude(r.amountDeltaMain),
-      cashLeg: null,
       // Off the ledger's own sign, not off the direction: this is the one row
       // type where the stored figure already knows which way the cash went.
       ...cashTone(!str(r.amountDelta).startsWith("-")),

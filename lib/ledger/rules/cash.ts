@@ -1,4 +1,4 @@
-import type { Currency, Prisma } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { credit, currencyPerMain, debit, requireMain, usdHeld, usdOf, type Held } from "./lines";
 import { partyLines, type PartyMove } from "./party";
 import { RuleError, type RuleEntry, type RuleLine } from "./types";
@@ -77,8 +77,11 @@ export type ManualCashFacts = {
   amountDelta: Prisma.Decimal;
   /** AccountTransaction.rateToMain; on a reversal, the reversed row's, so the pair cancels in USD */
   rateToMain: Prisma.Decimal | null;
-  /** The CreditEntry rows whose cashTxnId is this row; [] for OPENING and ADJUSTMENT */
-  credits: PartyMove[];
+  /**
+   * The CreditEntry rows whose cashTxnId is this row; [] for OPENING and ADJUSTMENT.
+   * `worth` is CreditEntry.amountDeltaMain, for a debt that is not in the main currency.
+   */
+  credits: (PartyMove & { worth?: Prisma.Decimal | null })[];
   /** Those rows' currency and what the cash settled of it, when that is not the cash's own. */
   debt?: Held & { currency: Currency } | null;
 };
@@ -113,7 +116,20 @@ export function manualCash(f: ManualCashFacts): RuleEntry {
     const debt = f.debt ?? { amount: f.amountDelta.abs(), currency: f.currency, rate };
     // Money in must credit the party, money out must debit it.
     const side = f.amountDelta.isNegative() ? "debit" : "credit";
-    lines.push(...partyLines(f.credits, side, debt.amount, usd.abs(), debt.currency, debt.rate));
+    const parties = partyLines(f.credits, side, debt.amount, usd.abs(), debt.currency, debt.rate);
+    // A debt in another currency leaves at what it was booked at; what the money
+    // brought beyond that is exchange gain or loss.
+    if (f.credits.length > 0 && f.credits.length === parties.length && f.credits.every((c) => c.worth)) {
+      f.credits.forEach((c, i) => (parties[i] = {
+        ...parties[i]!,
+        usd: c.worth!.abs(),
+        rate: c.amountDelta.dividedBy(c.worth!).abs(),
+      }));
+      const booked = parties.reduce((sum, l) => sum.plus(l.usd), new Prisma.Decimal(0));
+      const gain = side === "credit" ? usd.abs().minus(booked) : booked.minus(usd.abs());
+      parties.push(...credit({ system: "realisedFx" }, gain, usdHeld(gain)));
+    }
+    lines.push(...parties);
   }
 
   return { date: f.date, sourceType: "MANUAL_CASH", sourceId: f.cashTxnId, lines };

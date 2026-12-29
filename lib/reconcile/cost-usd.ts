@@ -234,7 +234,8 @@ async function load(db: ReconcileDb): Promise<Loaded> {
   const rates = await db.$queryRaw<OldRateRow[]>`
     SELECT r."effectiveFrom", r."createdAt", r."rateToMain"::text AS "rateToMain",
            (SELECT MIN(c."createdAt") FROM "CurrencyRate" c WHERE c."correctsId" = r."id") AS "correctedAt"
-    FROM "CurrencyRate" r JOIN "AppSettings" s ON s."baseCurrency" = r."currency"`;
+    FROM "CurrencyRate" r JOIN "AppSettings" s ON s."baseCurrency" = r."currency"
+    WHERE r."type" = 'CASH'`;
 
   const events = new Map<string, CostEvent[]>();
   const push = (productId: string, e: CostEvent) => {

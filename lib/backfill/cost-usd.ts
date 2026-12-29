@@ -98,7 +98,7 @@ async function writeHandRows(tx: Tx, replayedNull: Set<string>): Promise<number>
     SELECT p."id", (p."costPriceBase" * rate."rateToMain")::text AS "cost"
     FROM "Product" p, LATERAL (
       SELECT r."rateToMain" FROM "CurrencyRate" r
-      WHERE r."currency" = COALESCE((SELECT s."baseCurrency" FROM "AppSettings" s LIMIT 1), 'LYD') AND r."effectiveFrom" <= now()
+      WHERE r."currency" = COALESCE((SELECT s."baseCurrency" FROM "AppSettings" s LIMIT 1), 'LYD') AND r."type" = 'CASH' AND r."effectiveFrom" <= now()
         AND NOT EXISTS (SELECT 1 FROM "CurrencyRate" c WHERE c."correctsId" = r."id")
       ORDER BY r."effectiveFrom" DESC, r."createdAt" DESC LIMIT 1
     ) rate

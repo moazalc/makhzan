@@ -42,11 +42,14 @@ export default async function ExchangeRatesPage() {
 
       {/* Today's rate per currency. A currency with no rate is shown, not
           hidden — the gap is what makes a purchase order in it fail. */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {latest.map(({ currency, rate }) => (
-          <div key={currency} className="rounded-lg border p-4">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {latest.flatMap(({ currency, rate, bank }) => [
+          { currency, name: t.typeCash, rate, missing: <span className="text-destructive">{t.missing}</span> },
+          { currency, name: t.typeBank, rate: bank, missing: t.missingBank },
+        ]).map(({ currency, name, rate, missing }) => (
+          <div key={`${currency}-${name}`} className="rounded-lg border p-4">
             <p className="text-sm text-muted-foreground">
-              {currency}
+              {currency} · {name}
             </p>
             {rate ? (
               <>
@@ -65,7 +68,7 @@ export default async function ExchangeRatesPage() {
                 </p>
               </>
             ) : (
-              <p className="mt-1 text-sm text-destructive">{t.missing}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{missing}</p>
             )}
           </div>
         ))}
@@ -78,7 +81,10 @@ export default async function ExchangeRatesPage() {
             action={recordExchangeRateAction}
             currencies={latest.map((r) => r.currency)}
             mainCurrency={main}
-            known={Object.fromEntries(latest.map((r) => [r.currency, r.rate?.rateToMain ?? null]))}
+            known={Object.fromEntries(latest.map((r) => [
+                r.currency,
+                { CASH: r.rate?.rateToMain ?? null, BANK: r.bank?.rateToMain ?? null },
+              ]))}
             // Today in the business timezone: the service takes this day as
             // "now", and an earlier one as a backfill from that day's start.
             today={businessIsoDay(new Date(), settings.timezone)}

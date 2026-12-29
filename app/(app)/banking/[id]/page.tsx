@@ -38,6 +38,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { DataTable } from "@/components/data-table/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmAction } from "@/components/ui/confirm-action";
@@ -136,6 +137,11 @@ export default async function AccountDetailPage({
 
   return (
     <Page>
+      <ErrorBanner>
+        {typeof raw.error === "string" &&
+          ((t.errors as Record<string, string>)[raw.error] ?? raw.error)}
+      </ErrorBanner>
+
       <PageHeader
         title={
           <span className="inline-flex items-center gap-2">

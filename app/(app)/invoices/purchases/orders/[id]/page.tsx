@@ -1,4 +1,4 @@
-import { MoneyPair } from "@/components/ui/money-pair";
+import { MoneyPair, ShownIn } from "@/components/ui/money-pair";
 import { worthAtDocument } from "@/lib/main-money";
 import { invoiceMoneyView, progressMoney } from "@/modules/invoices/money-view";
 import { getCellContext } from "@/components/data-table/context";
@@ -115,9 +115,9 @@ export default async function PurchaseOrderDetailPage({
           <>
             <p className="text-sm">
               <Link href={`/third-parties/${order.customerId}`} className="font-medium hover:underline">
-                {order.customer.name}
+                <bdi>{order.customer.name}</bdi>
               </Link>
-              <span className="text-muted-foreground"> · {dateFmt(order.date)}</span>
+              <span className="text-muted-foreground"> · <bdi>{dateFmt(order.date)}</bdi></span>
             </p>
             {order.note && <PageRef>{order.note}</PageRef>}
           </>
@@ -156,7 +156,7 @@ export default async function PurchaseOrderDetailPage({
             />
           </>
         )}
-        <SummaryItem label={t.total} value={pair(grand)} />
+        <SummaryItem label={t.total} value={<>{pair(grand)}<ShownIn amount={grand} doc={order} ctx={ctx} /></>} />
         {showReceived && (
           <SummaryItem
             label={t.received}

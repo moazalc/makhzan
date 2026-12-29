@@ -1,18 +1,22 @@
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import type { Prisma } from "@/lib/generated/prisma/client";
+import type { InvoiceStatus, Prisma } from "@/lib/generated/prisma/client";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { MoneyPair, type MoneyContext } from "@/components/ui/money-pair";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { paymentDocTone } from "@/modules/invoices/status-tone";
+import { returnStatus } from "@/modules/invoices/credit-note-status";
+import { paymentDocTone, returnTone } from "@/modules/invoices/status-tone";
 
 type RecentInvoice = {
   id: string;
   ref: string;
   number: string | null;
   direction: "SALE" | "PURCHASE";
-  status: string;
+  type: "INVOICE" | "CREDIT_NOTE";
+  status: InvoiceStatus;
+  creditOpened: Prisma.Decimal;
+  refundedAmount: Prisma.Decimal;
   currency: string;
   total: Prisma.Decimal;
   totalMain: Prisma.Decimal | null;
@@ -29,11 +33,13 @@ export function RecentCard({
   ctx,
   d,
   statusLabels,
+  returnLabels,
 }: {
   invoices: RecentInvoice[];
   ctx: MoneyContext;
   d: Dictionary["dashboard"]["recent"];
   statusLabels: Record<string, string>;
+  returnLabels: Record<string, string>;
 }) {
   return (
     <Card className="h-full">
@@ -47,6 +53,8 @@ export function RecentCard({
         <ul className="divide-y">
           {invoices.map((inv) => {
             const sale = inv.direction === "SALE";
+            // A return is never "unpaid": its label says what became of its money.
+            const returned = inv.type === "CREDIT_NOTE" ? returnStatus(inv) : null;
             // The app's own convention (the old Receivable/Payable cards): ↙ is
             // money coming in, ↗ is money going out.
             const Icon = sale ? ArrowDownLeft : ArrowUpRight;
@@ -81,8 +89,8 @@ export function RecentCard({
                     className="items-end text-sm font-medium"
                   />
                   <StatusBadge
-                    {...paymentDocTone(inv.status)}
-                    label={statusLabels[inv.status] ?? inv.status}
+                    {...(returned ? returnTone(returned) : paymentDocTone(inv.status))}
+                    label={returned ? returnLabels[returned] : (statusLabels[inv.status] ?? inv.status)}
                   />
                 </div>
               </li>

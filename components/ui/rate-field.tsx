@@ -45,6 +45,7 @@ export function RateField({
   amount,
   dailyRate,
   since = null,
+  bankRate = null,
   value,
   onValueChange,
   error,
@@ -61,6 +62,8 @@ export function RateField({
   dailyRate: string | null;
   /** When that rate was entered, so a stale one is seen before it is used. */
   since?: string | null;
+  /** The bank (مصرف) rate, offered beside the cash one when there is one. */
+  bankRate?: { rate: string; since: string | null } | null;
   /** Canonical rate: `1 from = value to`. */
   value: string;
   /** Receives the CANONICAL rate, whichever direction the user typed in. */
@@ -116,8 +119,17 @@ export function RateField({
   const daily = dailyRate === null ? null : Number(dailyRate);
   const converted = Number(amount) * rate;
 
-  const deviates =
-    daily !== null && daily > 0 && rate > 0 && Math.abs(rate - daily) / daily > 0.2;
+  // The two named rates, to tap. A name is lit when its number is the one in the box.
+  const named = bankRate && dailyRate !== null
+    ? [
+        { key: "CASH", label: t.typeCash, rate: dailyRate, since },
+        { key: "BANK", label: t.typeBank, rate: bankRate.rate, since: bankRate.since },
+      ]
+    : [];
+  const picked = named.find((n) => sameNumber(Number(n.rate), rate)) ?? null;
+  const shownSince = picked ? picked.since : since;
+  const far = (n: number) => n > 0 && Math.abs(rate - n) / n > 0.2;
+  const deviates = daily !== null && daily > 0 && rate > 0 && far(daily) && !picked;
   // Show the day's rate the way the user is currently reading rates.
   const dailyShown = dailyRate === null ? null : flipped ? invert(dailyRate) : dailyRate;
 
@@ -163,6 +175,26 @@ export function RateField({
         />
         <Code className="text-muted-foreground shrink-0 text-sm">{quoted}</Code>
       </div>
+      {named.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {named.map((n) => (
+            <Button
+              key={n.key}
+              type="button"
+              size="sm"
+              variant={n === picked ? "secondary" : "outline"}
+              aria-pressed={n === picked}
+              onClick={() => {
+                setText(null);
+                emitted.current = n.rate;
+                onValueChange(n.rate);
+              }}
+            >
+              {n.label} <Expr>{num(flipped ? invert(n.rate) : n.rate)}</Expr>
+            </Button>
+          ))}
+        </div>
+      )}
       {/* The form posts the canonical rate regardless of which way it was typed. */}
       <input type="hidden" name={name} value={value} />
 
@@ -210,9 +242,9 @@ export function RateField({
       {dailyRate === null ? (
         <p className="text-muted-foreground text-xs">{t.typeIt}</p>
       ) : (
-        since && (
+        shownSince && (
           <p className="text-muted-foreground text-xs">
-            {t.latestFrom.replace("{date}", formatDate(since, { locale, calendar }))}
+            {t.latestFrom.replace("{date}", formatDate(shownSince, { locale, calendar }))}
           </p>
         )
       )}
@@ -257,6 +289,11 @@ function fill(template: string, values: Record<string, React.ReactNode>): React.
     const key = /^\{(\w+)\}$/.exec(part)?.[1];
     return <Fragment key={i}>{key && key in values ? values[key] : part}</Fragment>;
   });
+}
+
+/** The same rate, whichever way round it was typed. */
+function sameNumber(a: number, b: number): boolean {
+  return a > 0 && Math.abs(a - b) <= a * 1e-9;
 }
 
 /**

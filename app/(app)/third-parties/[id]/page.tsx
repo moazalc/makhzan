@@ -47,7 +47,8 @@ import { vendorInvoiceColumns } from "@/modules/invoices/vendor-invoice-columns"
 import { invoiceFilters } from "@/modules/invoices/filters";
 import { INVOICE_SORTABLE } from "@/modules/invoices/service";
 import { ageOpenInvoices } from "@/modules/invoices/party-aging";
-import { paymentDocTone } from "@/modules/invoices/status-tone";
+import { returnStatus } from "@/modules/invoices/credit-note-status";
+import { paymentDocTone, returnTone } from "@/modules/invoices/status-tone";
 import { getSettings } from "@/modules/settings/service";
 import {
   archiveThirdPartyAction,
@@ -193,12 +194,14 @@ export default async function ThirdPartyDetailPage({
   ]);
 
   // "Last payment" is money moving the way this party normally pays: in from a
-  // customer, out to a vendor. The sign is the direction, as on a voucher.
+  // customer, out to a vendor, either for one who is both. The sign is the
+  // direction, as on a voucher.
   const lastPaymentRow = cashMovements?.find((m) =>
-    isVendorOnly ? m.amountDelta.isNegative() : m.amountDelta.greaterThan(0),
+    isCustomer && isVendor ? true : isVendorOnly ? m.amountDelta.isNegative() : m.amountDelta.greaterThan(0),
   );
   const lastPayment = lastPaymentRow
     ? {
+        paidOut: lastPaymentRow.amountDelta.isNegative(),
         amount: lastPaymentRow.amountDelta.abs(),
         main: lastPaymentRow.amountDeltaMain?.abs() ?? null,
         currency: lastPaymentRow.account.currency,
@@ -225,7 +228,9 @@ export default async function ThirdPartyDetailPage({
         main: inv.totalMain?.toString() ?? null,
         currency: inv.currency,
         date: inv.date,
-        status: { ...paymentDocTone(inv.status), label: statusLabel(inv.status) },
+        status: credit
+          ? { ...returnTone(returnStatus(inv)), label: dict.invoices.creditNote.status[returnStatus(inv)] }
+          : { ...paymentDocTone(inv.status), label: statusLabel(inv.status) },
       };
     }),
     ...(partyDocs?.orders ?? []).map(

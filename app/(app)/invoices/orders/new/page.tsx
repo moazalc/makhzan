@@ -32,7 +32,6 @@ export default async function NewOrderPage({
     id: c.id,
     code: c.code,
     name: c.name,
-    currency: c.currency ?? mainCurrency,
   }));
 
   const locale = await getLocale();

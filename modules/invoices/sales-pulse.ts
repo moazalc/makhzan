@@ -1,7 +1,8 @@
 import "server-only";
 import { getMainCurrency } from "@/lib/fx";
+import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/modules/settings/service";
-import { resolvePeriod, type PeriodSettings, type ResolvedPeriod } from "@/lib/reports/period";
+import { businessMonthStart, resolvePeriod, type PeriodSettings, type ResolvedPeriod } from "@/lib/reports/period";
 import type { ReportParams } from "@/modules/reports/types";
 import { runSalesMargin, type SalesMarginExtra, type SalesMarginRow } from "./reports";
 
@@ -224,7 +225,16 @@ export async function getPartyHistory(
   const thisYear = run.rows.filter((row) => row.id.startsWith(`${year}-`));
   const measured = thisYear.filter((row) => row.revenueMain !== null);
   const yearRevenue = measured.reduce((sum, row) => sum + Number(row.revenueMain), 0);
-  const yearDocuments = measured.reduce((sum, row) => sum + row.documents, 0);
+  // Invoices only: a return lowers what was sold, it is not one more sale.
+  const yearDocuments = await prisma.invoice.count({
+    where: {
+      customerId: partyId,
+      type: "INVOICE",
+      direction: direction === "purchase" ? "PURCHASE" : "SALE",
+      status: { notIn: ["DRAFT", "CANCELLED"] },
+      date: { gte: businessMonthStart(Number(year), 1, settings.timezone) },
+    },
+  });
 
   return {
     currency: await getMainCurrency(),

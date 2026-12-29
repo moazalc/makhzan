@@ -25,7 +25,7 @@ const SETTLED = /^(\d+(?:\.\d+)?) ([A-Z]{3}) @ (\d+(?:\.\d+)?)$/;
 
 /** The rate a row in `currency` dated `date` measures at: `rateMoment` and `rateAt`, in SQL. */
 export const rateSql = (currency: string, date: string) => {
-  const live = `FROM "CurrencyRate" r WHERE r."currency" = ${currency}
+  const live = `FROM "CurrencyRate" r WHERE r."currency" = ${currency} AND r."type" = 'CASH'
     AND NOT EXISTS (SELECT 1 FROM "CurrencyRate" c WHERE c."correctsId" = r."id")`;
   return `CASE WHEN ${currency}::text = ${MAIN_SQL} THEN 1 ELSE COALESCE(
     (SELECT r."rateToMain" ${live} AND r."effectiveFrom" <= LEAST(t."createdAt",

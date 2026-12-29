@@ -8,7 +8,7 @@ import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getMainCurrency, perMainRates } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
 
 export default async function NewPurchaseOrderPage({
   searchParams,
@@ -30,7 +30,6 @@ export default async function NewPurchaseOrderPage({
     id: v.id,
     code: v.code,
     name: v.name,
-    currency: v.currency ?? mainCurrency,
   }));
 
   const locale = await getLocale();
@@ -46,7 +45,6 @@ export default async function NewPurchaseOrderPage({
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
         mainCurrency={mainCurrency}
-        perMain={await perMainRates()}
         initialVendorId={typeof party === "string" ? party : undefined}
         initialQuery={initialQuery}
       />

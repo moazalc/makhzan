@@ -130,7 +130,7 @@ describe("payments", () => {
     // The bill was $100 and exactly $100 of it is cleared. What the dinars had
     // cost us is the drawer's gain or loss, on the cash row.
     expect(str(alloc.fxGainLossMain)).toBe("0.00");
-    const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId } });
+    const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId! } });
     // 1,200 dinars that came in at 10 were worth $120.
     expect(str(cash.bookWorthDeltaMain)).toBe("-120.00");
     expect(str(cash.fxGainLossMain)).toBe("-20.00");

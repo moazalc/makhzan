@@ -77,12 +77,17 @@ const totalOf = (rows: ExchangeRow[]): ExchangeRow | null =>
         gain: rows.reduce((s, r) => s.plus(r.gain), ZERO).toFixed(2),
       };
 
+/** Whether anything is being written to the journal this report reads. */
+export async function booksAreOn(): Promise<boolean> {
+  const settings = await prisma.appSettings.findUnique({ where: { id: "app" }, select: { journalMode: true } });
+  return !!settings && settings.journalMode !== "OFF";
+}
+
 /** The period's exchange gain or loss, for the cards beside profit. Null while the journal is off. */
-export async function runExchangeTotal(period: ResolvedPeriod): Promise<string | null> {
+export async function runExchangeTotal(period: Pick<ResolvedPeriod, "from" | "to">): Promise<string | null> {
   await enforce("reports:sales");
   await enforce("banking:read");
-  const settings = await prisma.appSettings.findUnique({ where: { id: "app" }, select: { journalMode: true } });
-  if (!settings || settings.journalMode === "OFF") return null;
+  if (!(await booksAreOn())) return null;
   const sum = await prisma.journalLine.aggregate({
     where: {
       account: { systemKey: { in: ACCOUNTS } },

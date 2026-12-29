@@ -9,6 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { CurrencySelect } from "@/components/ui/currency-select";
+import { useDailyRate } from "@/components/providers/rates-provider";
 import { RateField } from "@/components/ui/rate-field";
 import { PartySelect } from "@/components/ui/party-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -55,7 +56,7 @@ import {
 } from "@/components/builder/workspace";
 import { LineList, LineTotals, type BuilderLine } from "./document-lines";
 
-export type VendorOption = { id: string; code: string; name: string; currency: string };
+export type VendorOption = { id: string; code: string; name: string };
 
 // Row shape flows from the server action's return type (kept in lockstep with the
 // service without importing the server-only module). Same shape as the sale
@@ -64,7 +65,10 @@ type PurchaseProduct = Awaited<
   ReturnType<typeof searchPurchasableProductsAction>
 >["rows"][number];
 
-type Line = BuilderLine;
+// `unitPrice` is what the box shows, in the currency being looked at. The order is
+// always in the main currency: `mainPrice` is that price when it is known exactly
+// (a catalogue cost, a saved line); a price typed in dinars is converted instead.
+type Line = BuilderLine & { mainPrice?: string };
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -92,7 +96,6 @@ export function PurchaseOrderBuilder({
   pageSize,
   locale,
   mainCurrency,
-  perMain: ratesPerMain,
   edit,
   extraProducts = [],
   initialVendorId,
@@ -107,8 +110,6 @@ export function PurchaseOrderBuilder({
   locale: Locale;
   /** What costs, prices and new documents are in. */
   mainCurrency: string;
-  /** Today's rates, "1 main = N of the code". Null where none is on file. */
-  perMain: Record<string, string | null>;
   edit?: EditTarget;
   extraProducts?: PurchaseProduct[]; // products already on the draft — see OrderBuilder
   /** Preselected vendor for a new PO — "New purchase order" from a party's page. */
@@ -138,10 +139,9 @@ export function PurchaseOrderBuilder({
   const [date, setDate] = useState(edit?.date ?? "");
   const [discountPct, setDiscountPct] = useState(edit?.discountPct ?? "0");
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
-  const [currencyOverride, setCurrencyOverride] = useState<string | null>(
-    edit?.currency ?? null,
-  );
+  const [stored, setLines] = useState<Line[]>(edit?.lines ?? []);
+  // What the prices are looked at in. Suppliers are owed the main currency.
+  const [currency, setCurrency] = useState(edit?.currency ?? mainCurrency);
   const [typedRate, setTypedRate] = useState(edit?.perMain ?? "");
   // The line most recently added, so the order pane can scroll it into view and
   // tint it — with the panes side by side the new line lands off-screen as soon
@@ -233,14 +233,31 @@ export function PurchaseOrderBuilder({
     was: t.priceWas,
   };
 
-  // The vendor's currency is a SUGGESTION, not a lock — see OrderBuilder.
-  const suggested = vendors.find((v) => v.id === vendorId)?.currency ?? mainCurrency;
-  const currency = currencyOverride ?? suggested;
-  const dailyRate = ratesPerMain[currency] ?? null;
+  const daily = useDailyRate(mainCurrency, currency, date);
+  const dailyRate = daily?.rate ?? null;
   // The rate THIS DOCUMENT converts at: the one typed into the rate chip, else
   // the day's. It lives up here rather than beside its field because the
   // catalogue costs below are now quoted through it.
   const effectiveRate = typedRate || dailyRate || "";
+  const crossing = currency !== mainCurrency;
+  const rate = crossing ? Number(effectiveRate) || 0 : 1;
+  /** A line's price in the main currency, to the cent: what is saved and owed. */
+  const mainPriceOf = (l: Line) =>
+    !crossing ? l.unitPrice : (l.mainPrice ?? (rate > 0 ? (Number(l.unitPrice) / rate).toFixed(2) : "0"));
+  // A line whose main price is known follows the rate; a typed price stays as typed.
+  const lines = stored.map((l) =>
+    crossing && l.mainPrice !== undefined ? { ...l, unitPrice: (Number(l.mainPrice) * rate).toFixed(2) } : l,
+  );
+  const lookAtIn = (next: string) => {
+    setLines(
+      lines.map((l) => {
+        const main = mainPriceOf(l);
+        return { ...l, unitPrice: main, mainPrice: next === mainCurrency ? undefined : main };
+      }),
+    );
+    setCurrency(next);
+    setTypedRate("");
+  };
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
 
@@ -248,8 +265,7 @@ export function PurchaseOrderBuilder({
    *  or a rate is missing: a silent 1 is exactly how a 140-dinar part becomes a
    *  $140 line. */
   const costInDocCurrency = (costMain: string): string | null => {
-    const n = currency === mainCurrency ? 1 : Number(effectiveRate);
-    return mainCostIn(costMain, n > 0 ? n : null)?.toFixed(2) ?? null;
+    return mainCostIn(costMain, rate > 0 ? rate : null)?.toFixed(2) ?? null;
   };
 
   // The catalogue quotes in the DOCUMENT's currency, because the figure on the
@@ -267,6 +283,7 @@ export function PurchaseOrderBuilder({
     // No rate on file → the part still goes on the order, priced 0, for the
     // buyer to fill in. An empty cost is a visible gap; a wrong one is not.
     const price = costInDocCurrency(p.costPriceMain) ?? "0";
+    const mainPrice = crossing ? mainCostIn(p.costPriceMain, 1)?.toFixed(2) : undefined;
     setLines((prev) => {
       const i = prev.findIndex((l) => l.productId === productId);
       const line: Line = {
@@ -275,6 +292,7 @@ export function PurchaseOrderBuilder({
         quantity: qty,
         // Buying prefills from moving-average cost, not sell price.
         unitPrice: price,
+        mainPrice,
         discountPct: "0",
         taxRate: p.taxRate || "0",
       };
@@ -284,7 +302,7 @@ export function PurchaseOrderBuilder({
         // old-currency cost forever. A cost typed by hand is overwritten too —
         // the click was explicit.
         const copy = [...prev];
-        copy[i] = { ...copy[i], quantity: qty, unitPrice: price };
+        copy[i] = { ...copy[i], quantity: qty, unitPrice: price, mainPrice };
         return copy;
       }
       return [...prev, line];
@@ -303,7 +321,13 @@ export function PurchaseOrderBuilder({
   };
 
   const patchLine = (productId: string, patch: Partial<Line>) =>
-    setLines((prev) => prev.map((l) => (l.productId === productId ? { ...l, ...patch } : l)));
+    setLines((prev) =>
+      prev.map((l) =>
+        l.productId === productId
+          ? { ...l, ...patch, ...(patch.unitPrice !== undefined && { mainPrice: undefined }) }
+          : l,
+      ),
+    );
 
   const removeLine = (productId: string) =>
     setLines((prev) => prev.filter((l) => l.productId !== productId));
@@ -319,29 +343,26 @@ export function PurchaseOrderBuilder({
   const docDiscount = Math.min(Math.max(Number(discountPct) || 0, 0), 100);
   const grossTotal = lines.reduce((s, l) => s + lineTotal(l, 0), 0);
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l, docDiscount), 0);
-  const canSubmit = Boolean(vendorId && lines.length > 0);
+  const grandMain = lines.reduce((s, l) => s + lineTotal({ ...l, unitPrice: mainPriceOf(l) }, docDiscount), 0);
+  const canSubmit = Boolean(vendorId && lines.length > 0 && rate > 0);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
-  const payload = useMemo(
-    () =>
-      JSON.stringify({
-        customerId: vendorId, // the counterparty column is shared (holds the vendor)
-        currency,
-        perMain: currency === mainCurrency ? undefined : effectiveRate.trim() || undefined,
-        note: note.trim() || undefined,
-        date: date.trim() || undefined,
-        discountPct: discountPct.trim() || "0",
-        lines: lines.map((l) => ({
-          productId: l.productId,
-          description: l.description,
-          quantity: l.quantity,
-          unitPrice: l.unitPrice,
-          discountPct: l.discountPct || "0",
-          taxRate: l.taxRate || "0",
-        })),
-      }),
-    [vendorId, currency, mainCurrency, effectiveRate, note, date, discountPct, lines],
-  );
+  const payload = JSON.stringify({
+    customerId: vendorId, // the counterparty column is shared (holds the vendor)
+    currency: mainCurrency,
+    shown: crossing ? { currency, rate: effectiveRate.trim() } : undefined,
+    note: note.trim() || undefined,
+    date: date.trim() || undefined,
+    discountPct: discountPct.trim() || "0",
+    lines: lines.map((l) => ({
+      productId: l.productId,
+      description: l.description,
+      quantity: l.quantity,
+      unitPrice: mainPriceOf(l),
+      discountPct: l.discountPct || "0",
+      taxRate: l.taxRate || "0",
+    })),
+  });
 
   return (
     <TooltipProvider>
@@ -360,9 +381,7 @@ export function PurchaseOrderBuilder({
                 <span className="font-medium text-foreground">
                   {formatMoney(grandTotal, currency, locale)}
                 </span>
-                {currency !== mainCurrency && Number(effectiveRate) > 0 && (
-                  <> ≈ {formatMoney(grandTotal / Number(effectiveRate), mainCurrency, locale)}</>
-                )}
+                {crossing && rate > 0 && <> ≈ {formatMoney(grandMain, mainCurrency, locale)}</>}
               </p>
             ) : (
               heading.meta
@@ -408,10 +427,7 @@ export function PurchaseOrderBuilder({
               <CurrencySelect
                 id="currency"
                 value={currency}
-                onChange={(e) => {
-                  setCurrencyOverride(e.target.value);
-                  setTypedRate("");
-                }}
+                onChange={(e) => lookAtIn(e.target.value)}
               />
             </DocField>
           )}
@@ -434,8 +450,10 @@ export function PurchaseOrderBuilder({
                 name="perMainDisplay"
                 from={mainCurrency}
                 to={currency}
-                amount={Number(effectiveRate) > 0 ? (grandTotal / Number(effectiveRate)).toFixed(2) : ""}
+                amount={rate > 0 ? grandMain.toFixed(2) : ""}
                 dailyRate={dailyRate}
+                since={daily?.since}
+                bankRate={daily?.bank}
                 value={effectiveRate}
                 onValueChange={setTypedRate}
                 error={err("perMain")}

@@ -1,5 +1,6 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { credit, currencyPerMain, debit, requireMain, usdHeld } from "./lines";
+import { partyLine, type PartyMove } from "./party";
 import type { RuleEntry, RuleLine } from "./types";
 
 export type PaymentFacts = {
@@ -19,6 +20,8 @@ export type PaymentFacts = {
   cashAmount: Prisma.Decimal;
   /** AccountTransaction.rateToMain */
   cashRateToMain: Prisma.Decimal | null;
+  /** CreditEntry rows this money opened beyond the invoices: paid over, kept as the party's credit */
+  kept?: { move: PartyMove; amountMain: Prisma.Decimal | null; currency: Currency; rateToMain: Prisma.Decimal | null }[];
   allocations: {
     /** PaymentAllocation.amount, invoice currency */
     amount: Prisma.Decimal;
@@ -67,6 +70,12 @@ export function invoicePayment(f: PaymentFacts): RuleEntry {
         ? credit({ system: "bankRateDifference" }, gap, usdHeld(gap))
         : debit({ system: "bankRateDifference" }, gap, usdHeld(gap))),
     );
+  }
+
+  for (const k of f.kept ?? []) {
+    const main = requireMain(k.amountMain, "CreditEntry.amountDeltaMain");
+    cashMain = cashMain.plus(main);
+    lines.push(...partyLine(k.move, main, k.currency, currencyPerMain(k.currency, k.rateToMain)));
   }
 
   const cashHeld = {

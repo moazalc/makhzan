@@ -69,7 +69,7 @@ export function ReturnsCard({
               {r.label}
             </Link>
             <span className="min-w-0 flex-1 text-muted-foreground">
-              {r.date} · {r.items}
+              <bdi>{r.date}</bdi> · <bdi>{r.items}</bdi>
               {!r.returnToStock && <> · {t.cardNoStock}</>}
             </span>
             <span className="tabular-nums">{money(r.total)}</span>

@@ -318,6 +318,7 @@ export type PartySettlementWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"PartySettlement"> | Date | string
   fromParty?: Prisma.XOR<Prisma.ThirdPartyScalarRelationFilter, Prisma.ThirdPartyWhereInput>
   toParty?: Prisma.XOR<Prisma.ThirdPartyScalarRelationFilter, Prisma.ThirdPartyWhereInput>
+  allocations?: Prisma.PaymentAllocationListRelationFilter
 }
 
 export type PartySettlementOrderByWithRelationInput = {
@@ -339,6 +340,7 @@ export type PartySettlementOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   fromParty?: Prisma.ThirdPartyOrderByWithRelationInput
   toParty?: Prisma.ThirdPartyOrderByWithRelationInput
+  allocations?: Prisma.PaymentAllocationOrderByRelationAggregateInput
 }
 
 export type PartySettlementWhereUniqueInput = Prisma.AtLeast<{
@@ -363,6 +365,7 @@ export type PartySettlementWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"PartySettlement"> | Date | string
   fromParty?: Prisma.XOR<Prisma.ThirdPartyScalarRelationFilter, Prisma.ThirdPartyWhereInput>
   toParty?: Prisma.XOR<Prisma.ThirdPartyScalarRelationFilter, Prisma.ThirdPartyWhereInput>
+  allocations?: Prisma.PaymentAllocationListRelationFilter
 }, "id" | "ref">
 
 export type PartySettlementOrderByWithAggregationInput = {
@@ -428,6 +431,7 @@ export type PartySettlementCreateInput = {
   createdAt?: Date | string
   fromParty: Prisma.ThirdPartyCreateNestedOneWithoutSettlementsFromInput
   toParty: Prisma.ThirdPartyCreateNestedOneWithoutSettlementsToInput
+  allocations?: Prisma.PaymentAllocationCreateNestedManyWithoutSettlementInput
 }
 
 export type PartySettlementUncheckedCreateInput = {
@@ -447,6 +451,7 @@ export type PartySettlementUncheckedCreateInput = {
   note?: string | null
   userId?: string | null
   createdAt?: Date | string
+  allocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutSettlementInput
 }
 
 export type PartySettlementUpdateInput = {
@@ -466,6 +471,7 @@ export type PartySettlementUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   fromParty?: Prisma.ThirdPartyUpdateOneRequiredWithoutSettlementsFromNestedInput
   toParty?: Prisma.ThirdPartyUpdateOneRequiredWithoutSettlementsToNestedInput
+  allocations?: Prisma.PaymentAllocationUpdateManyWithoutSettlementNestedInput
 }
 
 export type PartySettlementUncheckedUpdateInput = {
@@ -485,6 +491,7 @@ export type PartySettlementUncheckedUpdateInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  allocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutSettlementNestedInput
 }
 
 export type PartySettlementCreateManyInput = {
@@ -613,6 +620,11 @@ export type PartySettlementSumOrderByAggregateInput = {
   fxDifferenceMain?: Prisma.SortOrder
 }
 
+export type PartySettlementNullableScalarRelationFilter = {
+  is?: Prisma.PartySettlementWhereInput | null
+  isNot?: Prisma.PartySettlementWhereInput | null
+}
+
 export type PartySettlementListRelationFilter = {
   every?: Prisma.PartySettlementWhereInput
   some?: Prisma.PartySettlementWhereInput
@@ -621,6 +633,22 @@ export type PartySettlementListRelationFilter = {
 
 export type PartySettlementOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
+}
+
+export type PartySettlementCreateNestedOneWithoutAllocationsInput = {
+  create?: Prisma.XOR<Prisma.PartySettlementCreateWithoutAllocationsInput, Prisma.PartySettlementUncheckedCreateWithoutAllocationsInput>
+  connectOrCreate?: Prisma.PartySettlementCreateOrConnectWithoutAllocationsInput
+  connect?: Prisma.PartySettlementWhereUniqueInput
+}
+
+export type PartySettlementUpdateOneWithoutAllocationsNestedInput = {
+  create?: Prisma.XOR<Prisma.PartySettlementCreateWithoutAllocationsInput, Prisma.PartySettlementUncheckedCreateWithoutAllocationsInput>
+  connectOrCreate?: Prisma.PartySettlementCreateOrConnectWithoutAllocationsInput
+  upsert?: Prisma.PartySettlementUpsertWithoutAllocationsInput
+  disconnect?: Prisma.PartySettlementWhereInput | boolean
+  delete?: Prisma.PartySettlementWhereInput | boolean
+  connect?: Prisma.PartySettlementWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.PartySettlementUpdateToOneWithWhereWithoutAllocationsInput, Prisma.PartySettlementUpdateWithoutAllocationsInput>, Prisma.PartySettlementUncheckedUpdateWithoutAllocationsInput>
 }
 
 export type PartySettlementCreateNestedManyWithoutFromPartyInput = {
@@ -707,6 +735,98 @@ export type PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput = {
   deleteMany?: Prisma.PartySettlementScalarWhereInput | Prisma.PartySettlementScalarWhereInput[]
 }
 
+export type PartySettlementCreateWithoutAllocationsInput = {
+  id?: string
+  ref: string
+  fromCurrency: $Enums.Currency
+  fromDirection: $Enums.CreditDirection
+  fromAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  toCurrency: $Enums.Currency
+  toDirection: $Enums.CreditDirection
+  toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  valueDate?: Date | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  fromParty: Prisma.ThirdPartyCreateNestedOneWithoutSettlementsFromInput
+  toParty: Prisma.ThirdPartyCreateNestedOneWithoutSettlementsToInput
+}
+
+export type PartySettlementUncheckedCreateWithoutAllocationsInput = {
+  id?: string
+  ref: string
+  fromPartyId: string
+  fromCurrency: $Enums.Currency
+  fromDirection: $Enums.CreditDirection
+  fromAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  toPartyId: string
+  toCurrency: $Enums.Currency
+  toDirection: $Enums.CreditDirection
+  toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  valueDate?: Date | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+}
+
+export type PartySettlementCreateOrConnectWithoutAllocationsInput = {
+  where: Prisma.PartySettlementWhereUniqueInput
+  create: Prisma.XOR<Prisma.PartySettlementCreateWithoutAllocationsInput, Prisma.PartySettlementUncheckedCreateWithoutAllocationsInput>
+}
+
+export type PartySettlementUpsertWithoutAllocationsInput = {
+  update: Prisma.XOR<Prisma.PartySettlementUpdateWithoutAllocationsInput, Prisma.PartySettlementUncheckedUpdateWithoutAllocationsInput>
+  create: Prisma.XOR<Prisma.PartySettlementCreateWithoutAllocationsInput, Prisma.PartySettlementUncheckedCreateWithoutAllocationsInput>
+  where?: Prisma.PartySettlementWhereInput
+}
+
+export type PartySettlementUpdateToOneWithWhereWithoutAllocationsInput = {
+  where?: Prisma.PartySettlementWhereInput
+  data: Prisma.XOR<Prisma.PartySettlementUpdateWithoutAllocationsInput, Prisma.PartySettlementUncheckedUpdateWithoutAllocationsInput>
+}
+
+export type PartySettlementUpdateWithoutAllocationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  fromCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  fromDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
+  fromAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  toCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
+  toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  fromParty?: Prisma.ThirdPartyUpdateOneRequiredWithoutSettlementsFromNestedInput
+  toParty?: Prisma.ThirdPartyUpdateOneRequiredWithoutSettlementsToNestedInput
+}
+
+export type PartySettlementUncheckedUpdateWithoutAllocationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  fromPartyId?: Prisma.StringFieldUpdateOperationsInput | string
+  fromCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  fromDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
+  fromAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  toPartyId?: Prisma.StringFieldUpdateOperationsInput | string
+  toCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
+  toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type PartySettlementCreateWithoutFromPartyInput = {
   id?: string
   ref: string
@@ -723,6 +843,7 @@ export type PartySettlementCreateWithoutFromPartyInput = {
   userId?: string | null
   createdAt?: Date | string
   toParty: Prisma.ThirdPartyCreateNestedOneWithoutSettlementsToInput
+  allocations?: Prisma.PaymentAllocationCreateNestedManyWithoutSettlementInput
 }
 
 export type PartySettlementUncheckedCreateWithoutFromPartyInput = {
@@ -741,6 +862,7 @@ export type PartySettlementUncheckedCreateWithoutFromPartyInput = {
   note?: string | null
   userId?: string | null
   createdAt?: Date | string
+  allocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutSettlementInput
 }
 
 export type PartySettlementCreateOrConnectWithoutFromPartyInput = {
@@ -769,6 +891,7 @@ export type PartySettlementCreateWithoutToPartyInput = {
   userId?: string | null
   createdAt?: Date | string
   fromParty: Prisma.ThirdPartyCreateNestedOneWithoutSettlementsFromInput
+  allocations?: Prisma.PaymentAllocationCreateNestedManyWithoutSettlementInput
 }
 
 export type PartySettlementUncheckedCreateWithoutToPartyInput = {
@@ -787,6 +910,7 @@ export type PartySettlementUncheckedCreateWithoutToPartyInput = {
   note?: string | null
   userId?: string | null
   createdAt?: Date | string
+  allocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutSettlementInput
 }
 
 export type PartySettlementCreateOrConnectWithoutToPartyInput = {
@@ -905,6 +1029,7 @@ export type PartySettlementUpdateWithoutFromPartyInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   toParty?: Prisma.ThirdPartyUpdateOneRequiredWithoutSettlementsToNestedInput
+  allocations?: Prisma.PaymentAllocationUpdateManyWithoutSettlementNestedInput
 }
 
 export type PartySettlementUncheckedUpdateWithoutFromPartyInput = {
@@ -923,6 +1048,7 @@ export type PartySettlementUncheckedUpdateWithoutFromPartyInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  allocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutSettlementNestedInput
 }
 
 export type PartySettlementUncheckedUpdateManyWithoutFromPartyInput = {
@@ -959,6 +1085,7 @@ export type PartySettlementUpdateWithoutToPartyInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   fromParty?: Prisma.ThirdPartyUpdateOneRequiredWithoutSettlementsFromNestedInput
+  allocations?: Prisma.PaymentAllocationUpdateManyWithoutSettlementNestedInput
 }
 
 export type PartySettlementUncheckedUpdateWithoutToPartyInput = {
@@ -977,6 +1104,7 @@ export type PartySettlementUncheckedUpdateWithoutToPartyInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  allocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutSettlementNestedInput
 }
 
 export type PartySettlementUncheckedUpdateManyWithoutToPartyInput = {
@@ -998,6 +1126,35 @@ export type PartySettlementUncheckedUpdateManyWithoutToPartyInput = {
 }
 
 
+/**
+ * Count Type PartySettlementCountOutputType
+ */
+
+export type PartySettlementCountOutputType = {
+  allocations: number
+}
+
+export type PartySettlementCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  allocations?: boolean | PartySettlementCountOutputTypeCountAllocationsArgs
+}
+
+/**
+ * PartySettlementCountOutputType without action
+ */
+export type PartySettlementCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PartySettlementCountOutputType
+   */
+  select?: Prisma.PartySettlementCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * PartySettlementCountOutputType without action
+ */
+export type PartySettlementCountOutputTypeCountAllocationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PaymentAllocationWhereInput
+}
+
 
 export type PartySettlementSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1018,6 +1175,8 @@ export type PartySettlementSelect<ExtArgs extends runtime.Types.Extensions.Inter
   createdAt?: boolean
   fromParty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   toParty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
+  allocations?: boolean | Prisma.PartySettlement$allocationsArgs<ExtArgs>
+  _count?: boolean | Prisma.PartySettlementCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["partySettlement"]>
 
 export type PartySettlementSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1085,6 +1244,8 @@ export type PartySettlementOmit<ExtArgs extends runtime.Types.Extensions.Interna
 export type PartySettlementInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   fromParty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   toParty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
+  allocations?: boolean | Prisma.PartySettlement$allocationsArgs<ExtArgs>
+  _count?: boolean | Prisma.PartySettlementCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type PartySettlementIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   fromParty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
@@ -1100,6 +1261,7 @@ export type $PartySettlementPayload<ExtArgs extends runtime.Types.Extensions.Int
   objects: {
     fromParty: Prisma.$ThirdPartyPayload<ExtArgs>
     toParty: Prisma.$ThirdPartyPayload<ExtArgs>
+    allocations: Prisma.$PaymentAllocationPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1514,6 +1676,7 @@ export interface Prisma__PartySettlementClient<T, Null = never, ExtArgs extends 
   readonly [Symbol.toStringTag]: "PrismaPromise"
   fromParty<T extends Prisma.ThirdPartyDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdPartyDefaultArgs<ExtArgs>>): Prisma.Prisma__ThirdPartyClient<runtime.Types.Result.GetResult<Prisma.$ThirdPartyPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   toParty<T extends Prisma.ThirdPartyDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdPartyDefaultArgs<ExtArgs>>): Prisma.Prisma__ThirdPartyClient<runtime.Types.Result.GetResult<Prisma.$ThirdPartyPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  allocations<T extends Prisma.PartySettlement$allocationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.PartySettlement$allocationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaymentAllocationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1957,6 +2120,30 @@ export type PartySettlementDeleteManyArgs<ExtArgs extends runtime.Types.Extensio
    * Limit how many PartySettlements to delete.
    */
   limit?: number
+}
+
+/**
+ * PartySettlement.allocations
+ */
+export type PartySettlement$allocationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the PaymentAllocation
+   */
+  select?: Prisma.PaymentAllocationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the PaymentAllocation
+   */
+  omit?: Prisma.PaymentAllocationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.PaymentAllocationInclude<ExtArgs> | null
+  where?: Prisma.PaymentAllocationWhereInput
+  orderBy?: Prisma.PaymentAllocationOrderByWithRelationInput | Prisma.PaymentAllocationOrderByWithRelationInput[]
+  cursor?: Prisma.PaymentAllocationWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.PaymentAllocationScalarFieldEnum | Prisma.PaymentAllocationScalarFieldEnum[]
 }
 
 /**

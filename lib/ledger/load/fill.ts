@@ -12,7 +12,7 @@ type Tx = Prisma.TransactionClient;
 export async function firstRate(tx: Tx, currency: Currency): Promise<Prisma.Decimal | null> {
   if (currency === (await getMainCurrency())) return new Prisma.Decimal(1);
   const row = await tx.currencyRate.findFirst({
-    where: { currency, correctedBy: { is: null } },
+    where: { currency, type: "CASH", correctedBy: { is: null } },
     orderBy: [{ effectiveFrom: "asc" }, { createdAt: "asc" }],
     select: { rateToMain: true },
   });

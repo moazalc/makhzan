@@ -499,6 +499,7 @@ export function ReturnBuilder({
                           amount={String(cash)}
                           dailyRate={daily?.rate ?? null}
                           since={daily?.since}
+                          bankRate={daily?.bank}
                           value={usedRate}
                           onValueChange={setRate}
                           error={err("refundRate")}

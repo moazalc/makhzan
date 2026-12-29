@@ -141,9 +141,9 @@ export default async function OrderDetailPage({
           <>
             <p className="text-sm">
               <Link href={`/third-parties/${order.customerId}`} className="font-medium hover:underline">
-                {order.customer.name}
+                <bdi>{order.customer.name}</bdi>
               </Link>
-              <span className="text-muted-foreground"> · {formatDate(order.date, { locale, calendar })}</span>
+              <span className="text-muted-foreground"> · <bdi>{formatDate(order.date, { locale, calendar })}</bdi></span>
             </p>
             {order.note && <PageRef>{order.note}</PageRef>}
           </>

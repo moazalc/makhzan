@@ -280,6 +280,7 @@ export function PayLandedCostDialog({
                       amount={r.amount}
                       dailyRate={deal.daily?.rate ?? null}
                       since={deal.daily?.since}
+                      bankRate={deal.daily?.bank}
                       value={deal.value}
                       onValueChange={(rate) => set(l.id, { typed: { pair: deal.pair, rate } })}
                     />

@@ -113,7 +113,7 @@ export const invoiceColumns: Column<Row>[] = [
         <span className="flex flex-col gap-1">
           <span className="text-sm">{paidToAccounts(row, locale).join("، ")}</span>
           <span className="flex flex-wrap gap-1">
-            {row.allocations.map((a) => (
+            {row.allocations.map((a) => a.cashTxn && (
               <Link
                 key={a.id}
                 href={`/banking/transactions/${a.cashTxnId}/voucher`}
@@ -179,8 +179,8 @@ export const invoiceColumns: Column<Row>[] = [
 
 /** The accounts an invoice was paid into, each named once, in payment order. */
 function paidToAccounts(row: Row, locale: "en" | "ar"): string[] {
-  const names = row.allocations.map((a) =>
-    locale === "en" ? (a.cashTxn.account.nameEn ?? a.cashTxn.account.name) : a.cashTxn.account.name,
+  const names = row.allocations.flatMap(({ cashTxn }) =>
+    cashTxn ? [locale === "en" ? (cashTxn.account.nameEn ?? cashTxn.account.name) : cashTxn.account.name] : [],
   );
   return [...new Set(names)];
 }

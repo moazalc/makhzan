@@ -610,6 +610,7 @@ export function CounterSaleBuilder({
                           amount={String(cents(grandTotal))}
                           dailyRate={daily?.rate ?? null}
                           since={daily?.since}
+                          bankRate={daily?.bank}
                           value={rate}
                           onValueChange={(next) => {
                             setTypedRate(next);

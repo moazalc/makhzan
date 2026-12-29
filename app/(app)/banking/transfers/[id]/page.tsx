@@ -1,4 +1,4 @@
-import { quoteRate } from "@/lib/cross-rate";
+import { agreedRate, quoteRate } from "@/lib/cross-rate";
 import { getCellContext } from "@/components/data-table/context";
 import { MoneyPair } from "@/components/ui/money-pair";
 import Link from "next/link";
@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { getTransferById, getSourceTransactions } from "@/modules/banking/queries";
 import { TransferReverseButton } from "@/modules/banking/components/transfer-reverse-button";
 import { LedgerHistory } from "@/modules/banking/components/ledger-history";
@@ -56,6 +56,9 @@ export default async function TransferDetailPage({
 
   const worth = (type: "TRANSFER_OUT" | "TRANSFER_IN") =>
     transfer.transactions.find((l) => l.type === type)?.amountDeltaMain?.abs() ?? null;
+
+  // What the money that left had gained or lost since it came in.
+  const gain = transfer.transactions.reduce((sum, l) => sum + Number(l.fxGainLossMain ?? 0), 0);
 
   return (
     <Page>
@@ -123,10 +126,17 @@ export default async function TransferDetailPage({
               <bdi dir="ltr">{quoteRate(
                 transfer.fromAccount.currency,
                 transfer.toAccount.currency,
-                Number(transfer.toAmount) / Number(transfer.fromAmount),
+                agreedRate(Number(transfer.fromAmount), Number(transfer.toAmount)),
                 locale,
               )}</bdi>
             }
+          />
+        )}
+        {Math.abs(gain) >= 0.005 && (
+          <SummaryItem
+            label={dict.reports.exchange.title}
+            tone={gain > 0 ? "success" : "danger"}
+            value={formatMoney(gain, ctx.mainCurrency, locale)}
           />
         )}
         <SummaryItem label={t.date} value={dateFmt} tone="muted" />

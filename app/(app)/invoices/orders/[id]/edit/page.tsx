@@ -53,7 +53,6 @@ export default async function EditOrderPage({
           id: c.id,
           code: c.code,
           name: c.name,
-          currency: c.currency ?? mainCurrency,
         }))}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}

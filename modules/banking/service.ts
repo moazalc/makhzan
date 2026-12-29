@@ -21,6 +21,7 @@ import { decimalToString } from "@/lib/format";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import { countAttachmentsFor, latestAttachmentFor } from "@/modules/attachments/rollup";
 import { nextRef, peekRef } from "@/lib/sequence";
+import { currentPeriod, periodStart } from "@/lib/ledger/periods";
 import {
   cashAccountId,
   expenseAccountId,
@@ -28,7 +29,7 @@ import {
   renameExpenseAccount,
 } from "@/lib/ledger/accounts";
 import { dealRates } from "@/lib/deal-rate";
-import { getMainCurrency, rateOn, rateOnOrNull } from "@/lib/fx";
+import { getMainCurrency, rateOn, rateOnOrNull, rateTypeOf } from "@/lib/fx";
 import { moveWorth } from "@/lib/book-worth";
 import { worthAtDocument } from "@/lib/main-money";
 import { RATE_PLACES, mainValue, perMainOf } from "@/lib/measure";
@@ -59,6 +60,9 @@ export class BankError extends Error {
       | "INSUFFICIENT_FUNDS"
       | "OVER_SETTLEMENT"
       | "SAME_ACCOUNT"
+      | "CURRENCY_LOCKED"
+      | "ACCOUNT_HAS_MONEY"
+      | "ACCOUNT_ARCHIVED"
       | "CURRENCY_MISMATCH"
       | "RECEIVED_REQUIRED"
       | "RATE_REQUIRED"
@@ -226,21 +230,28 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
   await tx.$queryRaw`SELECT 1 FROM "BankAccount" WHERE "id" = ${args.accountId} FOR UPDATE`;
   const account = await tx.bankAccount.findUnique({
     where: { id: args.accountId },
-    select: { balance: true, bookWorthMain: true, minAllowed: true, currency: true },
+    select: { balance: true, bookWorthMain: true, minAllowed: true, currency: true, status: true },
   });
   if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+  // An archived account is outside every cash total, so money put into one, by
+  // a stale form or by undoing an old transfer, would drop out of sight.
+  if (account.status === "ARCHIVED") throw new BankError("ACCOUNT_ARCHIVED");
 
   const undoOfId = args.undoOfId ?? args.reversalOfId ?? null;
   const undoOf = undoOfId
     ? await tx.accountTransaction.findUnique({
         where: { id: undoOfId },
-        select: { rateToMain: true, bookWorthDeltaMain: true, fxGainLossMain: true },
+        select: { rateToMain: true, rateType: true, bookWorthDeltaMain: true, fxGainLossMain: true },
       })
     : null;
 
   const valueDate = args.valueDate ?? new Date();
   const rateToMain = args.rateToMain ?? undoOf?.rateToMain ?? (await rateOn(account.currency, valueDate, tx));
   const amountDeltaMain = mainValue(args.amountDelta, rateToMain);
+  // An exchange's rate is worked out from two amounts in cents, so it is the
+  // rate on file to within a cent of what moved (and never further than 0.1%).
+  const slack = amountDeltaMain.isZero() ? 0 : Prisma.Decimal.min("0.001", dec("0.01").div(amountDeltaMain.abs()));
+  const rateType = undoOf ? undoOf.rateType : await rateTypeOf(account.currency, rateToMain, valueDate, tx, slack);
   const worth = await worthOf(tx, account, { ...args, amountDeltaMain, undoOf });
 
   const balanceAfter = account.balance.plus(args.amountDelta);
@@ -281,6 +292,7 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
       amountDelta: args.amountDelta,
       balanceAfter,
       rateToMain,
+      rateType,
       amountDeltaMain,
       bookWorthDeltaMain: worth?.worthDelta ?? null,
       fxGainLossMain: worth?.gainLoss ?? null,
@@ -614,7 +626,7 @@ export async function accountFlowsThisMonth(accountIds: string[], now = new Date
     }
   >();
   if (accountIds.length === 0) return result;
-  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+  const from = await monthStart(now);
   const inWindow = {
     accountId: { in: accountIds },
     valueDate: { gte: from },
@@ -678,6 +690,17 @@ export async function listAccountOptions() {
   });
 }
 
+/** What each account in another currency holds and what that cost, for the exchange screen. */
+export async function listForeignWorth(): Promise<Record<string, { balance: string; worth: string }>> {
+  await enforce("banking:read");
+  const main = await getMainCurrency();
+  const rows = await prisma.bankAccount.findMany({
+    where: { status: "ACTIVE", currency: { not: main }, bookWorthMain: { not: null }, balance: { gt: 0 } },
+    select: { id: true, balance: true, bookWorthMain: true },
+  });
+  return Object.fromEntries(rows.map((a) => [a.id, { balance: a.balance.toString(), worth: a.bookWorthMain!.toString() }]));
+}
+
 // Third parties as counterparty options (loans/expenses). The banking module is
 // allowed to read third parties directly; the picker only needs id/code/name.
 export async function listCounterpartyOptions() {
@@ -728,9 +751,26 @@ export async function createAccount(input: BankAccountInput) {
   });
 }
 
+/** Whether anything ever moved in the account. Its rows carry no currency of their own. */
+async function hasMovements(client: Prisma.TransactionClient, accountId: string): Promise<boolean> {
+  return (await client.accountTransaction.findFirst({ where: { accountId }, select: { id: true } })) !== null;
+}
+
+/** For the edit form: once money has moved, 350 LYD would simply be relabelled 350 USD. */
+export async function isAccountCurrencyLocked(id: string): Promise<boolean> {
+  await enforce("banking:read");
+  return hasMovements(prisma, id);
+}
+
 export async function updateAccount(id: string, input: BankAccountInput) {
   await enforce("banking:update");
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM "BankAccount" WHERE "id" = ${id} FOR UPDATE`;
+    const current = await tx.bankAccount.findUnique({ where: { id }, select: { currency: true } });
+    if (!current) throw new BankError("ACCOUNT_NOT_FOUND");
+    if (current.currency !== input.currency && (await hasMovements(tx, id))) {
+      throw new BankError("CURRENCY_LOCKED");
+    }
     if (input.isDefault) {
       await tx.bankAccount.updateMany({
         where: { isDefault: true, id: { not: id } },
@@ -751,9 +791,16 @@ export async function updateAccount(id: string, input: BankAccountInput) {
 
 export async function archiveAccount(id: string) {
   await enforce("banking:archive");
-  return prisma.bankAccount.update({
-    where: { id },
-    data: { status: "ARCHIVED", isDefault: false },
+  return prisma.$transaction(async (tx) => {
+    // Locked first, so a payment landing at the same moment can't be archived with it.
+    await tx.$queryRaw`SELECT 1 FROM "BankAccount" WHERE "id" = ${id} FOR UPDATE`;
+    const account = await tx.bankAccount.findUnique({ where: { id }, select: { balance: true } });
+    if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+    if (!account.balance.isZero()) throw new BankError("ACCOUNT_HAS_MONEY");
+    return tx.bankAccount.update({
+      where: { id },
+      data: { status: "ARCHIVED", isDefault: false },
+    });
   });
 }
 
@@ -762,8 +809,8 @@ export async function restoreAccount(id: string) {
   return prisma.bankAccount.update({ where: { id }, data: { status: "ACTIVE" } });
 }
 
-// `openingBalance`/`ref` are handled by the caller; the currency of an existing
-// account is left editable but never rewrites past ledger rows.
+// `openingBalance`/`ref` are handled by the caller, and so is refusing a new
+// currency on an account that already has ledger rows.
 function toAccountData(input: BankAccountInput) {
   return {
     name: input.name ?? "",
@@ -1116,7 +1163,7 @@ const transferDetailInclude = {
   toAccount: { select: { id: true, ref: true, name: true, currency: true } },
   reversalOf: { select: { id: true, ref: true } },
   reversedBy: { select: { id: true, ref: true } },
-  transactions: { select: { type: true, amountDeltaMain: true } },
+  transactions: { select: { type: true, amountDeltaMain: true, fxGainLossMain: true } },
 } satisfies Prisma.AccountTransferInclude;
 
 export type TransferDetail = Prisma.AccountTransferGetPayload<{
@@ -1307,6 +1354,12 @@ export async function listExpenses(
 export const EXPENSE_VIEWS = ["unpaid", "paid"] as const;
 export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
 
+/** The first instant of the month `now` falls in, on the company's clock and not the server's. */
+async function monthStart(now: Date): Promise<Date> {
+  const { timezone } = await getSettings();
+  return periodStart(currentPeriod(now, timezone), timezone);
+}
+
 /** "Unpaid" is anything with money still to go out — part-paid included. */
 function expenseViewWhere(view: ExpenseView): Prisma.ExpenseWhereInput {
   return view === "unpaid" ? { status: { in: ["UNPAID", "PARTIAL"] } } : { status: "PAID" };
@@ -1319,7 +1372,7 @@ function expenseViewWhere(view: ExpenseView): Prisma.ExpenseWhereInput {
  */
 export async function getExpenseSummary(now = new Date()) {
   await enforce("banking:read");
-  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+  const from = await monthStart(now);
   const money = { currency: true, amount: true, paidAmount: true, rateToMain: true, amountMain: true } as const;
   const [unpaid, paid, month, open] = await Promise.all([
     prisma.expense.count({ where: expenseViewWhere("unpaid") }),
@@ -2494,7 +2547,7 @@ export async function listAccountsBelowThreshold(take = 6) {
 export async function getCashFlowThisMonth() {
   await enforce("banking:read");
   const now = new Date();
-  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+  const from = await monthStart(now);
 
   const inWindow = {
     valueDate: { gte: from },
@@ -2508,7 +2561,7 @@ export async function getCashFlowThisMonth() {
     // deliberately NOT excluded: that is real cash that really moved, just
     // recorded by hand.
     type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING", "ADJUSTMENT"] },
-    account: { status: "ACTIVE" },
+    // Archived accounts count: closing a till does not undo what it took in.
   } satisfies Prisma.AccountTransactionWhereInput;
 
   // Pairs wholly inside the window. The original shares the reversal's type
@@ -2598,7 +2651,7 @@ export type PrintableVoucher = {
   account: { ref: string; name: string };
   counterparty: { code: string; name: string } | null;
   /** Its value in the main currency, frozen when the money moved. `rate` is "1 main = N". */
-  main: { amount: string; rate: string; currency: Currency } | null;
+  main: { amount: string; rate: string; rateType: RateType | null; currency: Currency } | null;
   /** What this cash settled, one line each. Empty is legitimate. */
   settles: { id: string; kind: "INVOICE" | "LANDED_COST" | "CREDIT"; ref: string; amount: string }[];
   /**
@@ -2641,6 +2694,8 @@ export async function getVoucherForPrint(id: string) {
           select: {
             id: true,
             amountDelta: true,
+            amountDeltaMain: true,
+            currency: true,
             description: true,
             type: true,
             sourceType: true,
@@ -2704,6 +2759,7 @@ export async function getVoucherForPrint(id: string) {
         : {
             amount: txn.amountDeltaMain.abs().toString(),
             rate: quotePlain(mainCurrency, txn.account.currency, perMainOf(txn.rateToMain).toNumber()),
+            rateType: txn.rateType,
             currency: mainCurrency,
           },
     settles: [
@@ -2730,13 +2786,17 @@ export async function getVoucherForPrint(id: string) {
           id: c.id,
           kind: "CREDIT" as const,
           ref: c.description ?? c.type,
-          amount: c.amountDelta.abs().toString(),
+          amount: inAccount(c.amountDelta.abs(), c.currency, c.amountDeltaMain?.abs() ?? null),
         })),
     ],
     rate: withMethod?.rateType && withMethod.rateToMain && txn.rateToMain
       ? { type: withMethod.rateType, value: withMethod.rateToMain.dividedBy(txn.rateToMain).toDecimalPlaces(6).toString() }
       : null,
   };
+  // One thing settled by all of the money: it is the money itself, not a figure
+  // worked back from a rounded main value (520.00, not 520.03).
+  const [only, ...others] = voucher.settles;
+  if (only && others.length === 0) only.amount = voucher.amount;
   return { voucher, org };
 }
 

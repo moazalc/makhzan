@@ -63,6 +63,21 @@ describe("first-run setup", () => {
     expect(await prisma.currencyRate.count()).toBe(2);
   });
 
+  it("keeps the books from the first day", async () => {
+    await setup();
+    const { journalMode } = await prisma.appSettings.findUniqueOrThrow({ where: { id: "app" } });
+    expect(journalMode).toBe("SHADOW");
+    expect(await prisma.ledgerAccount.count({ where: { systemKey: "realisedFx" } })).toBe(1);
+  });
+
+  it("takes a bank rate beside the cash one, when there is one", async () => {
+    await setup({ others: [{ currency: "LYD", rate: "7", per: "main", bankRate: "8" }] });
+    const rates = await prisma.currencyRate.findMany({ orderBy: { type: "asc" }, select: { type: true, rateToMain: true } });
+    expect(rates.map((r) => [r.type, r.rateToMain.toString()])).toEqual([["CASH", "0.142857142857143"], ["BANK", "0.125"]]);
+    // Whatever names no rate uses cash.
+    expect((await rateOn("LYD", new Date())).toString()).toBe("0.142857142857143");
+  });
+
   it("happens once, even when two people finish together", async () => {
     const results = await Promise.allSettled([setup(), setup({ mainCurrency: "USD", others: [] })]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);

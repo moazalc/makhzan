@@ -1,5 +1,5 @@
 import "server-only";
-import { rateRowOn } from "@/lib/fx";
+import { rateRowOn, type RateRow } from "@/lib/fx";
 import { CURRENCY_CODES } from "@/lib/currencies";
 import type { ShownRates } from "@/lib/cross-rate";
 
@@ -11,11 +11,12 @@ import type { ShownRates } from "@/lib/cross-rate";
 export async function shownRates(date: Date = new Date()): Promise<ShownRates> {
   const entries = await Promise.all(
     CURRENCY_CODES.map(async (code) => {
-      const row = await rateRowOn(code, date);
-      return [
-        code,
-        row && { rate: row.rate.toString(), since: row.effectiveFrom?.toISOString() ?? null },
-      ] as const;
+      const [cash, bank] = await Promise.all([rateRowOn(code, date), rateRowOn(code, date, undefined, "BANK")]);
+      const shown = (row: RateRow) => ({
+        rate: row.rate.toString(),
+        since: row.effectiveFrom?.toISOString() ?? null,
+      });
+      return [code, cash && { ...shown(cash), bank: bank?.id ? shown(bank) : null }] as const;
     }),
   );
   return Object.fromEntries(entries);

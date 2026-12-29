@@ -4,8 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Monitor } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
-import { formatDate } from "@/lib/format";
-import { useDict, useI18n } from "@/components/providers/i18n-provider";
+import { useDict } from "@/components/providers/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
@@ -18,15 +17,18 @@ import type { MySession } from "../profile-service";
 // already in lib/auth.ts's BEFORE_ACTIONS list, so each revoke lands in the
 // audit log as `auth.session.revoke`. Deleting rows here would be invisible to
 // both.
-export function SessionsCard({ sessions }: { sessions: MySession[] }) {
+export function SessionsCard({
+  sessions,
+}: {
+  /** `signedIn` is written on the server: the company's clock, not this browser's. */
+  sessions: (MySession & { signedIn: string })[];
+}) {
   const dict = useDict();
-  const { locale, calendar } = useI18n();
   const t = dict.profile.sessions;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
 
-  const when = (at: Date) => formatDate(at, { locale, calendar, timeStyle: "short" });
 
   function run(work: () => Promise<unknown>, id: string, message: string) {
     setBusy(id);
@@ -68,7 +70,7 @@ export function SessionsCard({ sessions }: { sessions: MySession[] }) {
                   )}
                 </div>
                 <p className="truncate text-xs text-muted-foreground">
-                  {session.ipAddress ?? t.unknownIp} · {when(session.createdAt)}
+                  {session.ipAddress ?? t.unknownIp} · <bdi>{session.signedIn}</bdi>
                 </p>
               </div>
             </div>

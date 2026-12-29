@@ -50,7 +50,7 @@ export async function listVendorOptions() {
   return prisma.thirdParty.findMany({
     where: { isVendor: true, status: "ACTIVE" },
     orderBy: { name: "asc" },
-    select: { id: true, code: true, name: true, currency: true },
+    select: { id: true, code: true, name: true },
   });
 }
 
@@ -201,6 +201,8 @@ export async function createPurchaseOrder(input: OrderInput) {
         customerId: input.customerId,
         currency: input.currency as Currency,
         ...frozen,
+        shownCurrency: input.shown?.currency ?? null,
+        shownRate: input.shown ? dec(input.shown.rate) : null,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -265,6 +267,8 @@ export async function createInvoiceFromPO(orderId: string) {
         discountPct: order.discountPct, // see createInvoiceFromOrder
         rateToMain: order.rateToMain, // inherited, not re-read — same reason
         rateId: order.rateId,
+        shownCurrency: order.shownCurrency,
+        shownRate: order.shownRate,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
@@ -659,6 +663,7 @@ export async function payVendor(input: PaymentInput) {
         type: "SETTLEMENT",
         amountDelta: amount.negated(),
         cashTxnId: cashTxn.id,
+        valueDate: cashTxn.valueDate,
         sourceType: "INVOICE",
         sourceId: alloc.invoiceId,
         description: `Payment for ${invoice.vendorRef ?? invoice.ref}`,

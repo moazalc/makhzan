@@ -155,6 +155,7 @@ const ar: Dictionary = {
       noPrevious: "لا مبيعات في نفس الأيام من {month}",
       marginUnknown: "غير معروف بعد",
       uncosted: "{n} بند بدون تكلفة",
+      exchange: "فرق صرف العملات",
       points: "نقطة",
       cashIn: "داخل",
       cashOut: "خارج",
@@ -215,6 +216,7 @@ const ar: Dictionary = {
     hints: {
       calendar: "كيف تظهر التواريخ على الشاشة. للمستندات المطبوعة إعداد خاص بها في التفضيلات.",
       mainLocked: "لا يمكن تغييرها بعد تسجيل أول عملية مالية.",
+      optional: "(اختياري)",
     },
     pick: "اختر عملة",
     none: "لا يوجد",
@@ -1683,6 +1685,8 @@ const ar: Dictionary = {
       latestFrom: "آخر سعر، أُدخل في {date}.",
       empty: "لا توجد أسعار مسجّلة بعد.",
       systemEntry: "النظام",
+      typeHint: "كل خانة سعر تعرض الاثنين. قيمة المال اليوم تُحسب بسعر الكاش.",
+      missingBank: "لم يُدخل بعد. خانات السعر تعرض سعر الكاش فقط.",
       typeCash: "كاش",
       typeBank: "مصرف",
       saved: "تم تسجيل السعر.",
@@ -1806,6 +1810,7 @@ const ar: Dictionary = {
       isDefault: "الحساب الأساسي",
       openingBalance: "رصيد اول المدة",
       minAllowed: "الحد الادنى المسموح",
+      currencyLockedHint: "ثابتة، لأن حركات سُجّلت على هذا الحساب.",
       minAllowedHint: "حد صارم — لا يمكن أن ينزل الرصيد تحته.",
       minThreshold: "الحد الادنى المحدد",
       minThresholdHint: "يظهر تنبيه عند نزول الرصيد تحت هذا الحد.",
@@ -2042,6 +2047,8 @@ const ar: Dictionary = {
       given: "المبلغ المدفوع",
       received: "المبلغ المستلم",
       exchange: "صرف",
+      gain: "ربح صرف {amount}: يعود بأكثر مما كلّف.",
+      loss: "خسارة صرف {amount}: يعود بأقل مما كلّف.",
       farOff: "هذا بعيد عن السعر المسجَّل:",
       date: "التاريخ",
       note: "ملاحظة",
@@ -2338,6 +2345,9 @@ const ar: Dictionary = {
       FORBIDDEN: "ليست لديك صلاحية للقيام بذلك.",
       SAME_ACCOUNT: "يجب أن يختلف المصدر عن الوجهة.",
       INSUFFICIENT_FUNDS: "الرصيد غير كافٍ في الحساب.",
+      ACCOUNT_ARCHIVED: "هذا الحساب مؤرشف. استعده أولًا ثم حاول مرة أخرى.",
+      CURRENCY_LOCKED: "سُجّلت حركات على هذا الحساب، فلا يمكن تغيير عملته. افتح حسابًا جديدًا بدلًا من ذلك.",
+      ACCOUNT_HAS_MONEY: "رصيد هذا الحساب ليس صفرًا. انقل المبلغ أولًا ثم أرشِفه.",
       OVER_SETTLEMENT: "المبلغ يتجاوز الرصيد المستحق.",
       CURRENCY_MISMATCH: "يجب أن تتطابق عملة الحساب.",
       RATE_REQUIRED: "أدخل سعر الصرف.",
@@ -2423,6 +2433,8 @@ const ar: Dictionary = {
       total: "الإجمالي",
       paid: "المدفوع",
       balanceDue: "المتبقي",
+      returned: "مرتجع",
+      refundedBack: "رُدّ نقداً",
       // Late discounts (#21): on the invoice, and a return's share of them.
       lateDiscount: "خصم لاحق",
       rounding: "تقريب",
@@ -2765,6 +2777,7 @@ const ar: Dictionary = {
       empty: "لا توجد تسويات بعد",
       kind: {
         PAYMENT: "دفعة",
+        SETTLEMENT: "تسوية",
         CREDIT_NOTE: "مرتجع",
         REFUND: "استرداد",
         DISCOUNT: "خصم",
@@ -2871,13 +2884,10 @@ const ar: Dictionary = {
       success: "تم تسجيل الدفعة.",
       // "They paid 950 of 1000, the other 50 is a discount" (#21).
       restIsDiscount: "الباقي خصم",
+      keepRest: "يبقى الزائد {amount} رصيداً للعميل",
+      keepRestHint: "المبلغ أكبر من المستحق على الفاتورة. علّم الخانة أو أنقص المبلغ.",
       restHint: "{amount} يُخصم مما عليه، ويُنقص ربح هذه الفاتورة.",
       // دين بالدولار يُدفع بالدينار: طريقة الدفع تحدد السعر (المرحلة 1ج).
-      method: "طريقة الدفع",
-      methodCash: "كاش",
-      methodTransfer: "تحويل مصرفي",
-      noBankRateToday: "التحويل يحتاج سعر المصرف لليوم. أدخله في أسعار الصرف أولًا.",
-      methodAmount: "{amount} بسعر {rate}",
     },
     // A discount given after the invoice was issued (#21).
     lateDiscount: {
@@ -2985,6 +2995,7 @@ const ar: Dictionary = {
       OVER_PAYMENT: "المبلغ يتجاوز المستحق.",
       INSUFFICIENT_STOCK: "المخزون غير كافٍ في ذلك المخزن.",
       INSUFFICIENT_FUNDS: "الرصيد في الحساب لا يكفي لتغطية هذا المبلغ.",
+      ACCOUNT_ARCHIVED: "هذا الحساب مؤرشف. استعده أولًا ثم حاول مرة أخرى.",
       NOT_A_VENDOR: "هذا الطرف غير مُعرَّف كمورّد.",
       VENDOR_REF_REQUIRED: "أدخل رقم فاتورة المورّد.",
       ALREADY_RECEIVED: "تم استلام أمر الشراء هذا بالكامل.",
@@ -3007,6 +3018,7 @@ const ar: Dictionary = {
       RATE_REQUIRED: "أدخل سعر الصرف للمبلغ المحرر بعملة أخرى.",
       MIXED_CURRENCIES: "لا يمكن لدفعة واحدة تسوية فواتير بعملات مختلفة.",
       SALE_MUST_BE_USD: "البيع للعملاء المسجلين يكون بالعملة الرئيسية.",
+      PURCHASE_NOT_MAIN: "المشتريات تُحفظ بالعملة الرئيسية.",
       ROUNDING_TOO_LARGE: "هذا أكثر من تقريب (1%). غيّر سعراً أو أعطِ خصماً بدلاً من ذلك.",
       OVER_SETTLEMENT:
         "لا يوجد رصيد مستحق للخصم منه — تمت تسوية الرصيد بالكامل.",
@@ -3706,6 +3718,7 @@ const ar: Dictionary = {
       title: "فرق صرف العملات",
       description: "ما ربحته العملات الأخرى أو خسرته بين دخولها وخروجها، حركةً بحركة.",
       columns: { label: "الحركة", date: "التاريخ", what: "ماذا حدث", gain: "ربح / خسارة" },
+      booksOff: "الدفاتر متوقفة، فلا تُسجَّل أرباح الصرف وخسائره ويبقى هذا التقرير فارغاً. اطلب تشغيلها ممن يدير النظام.",
     },
     salesMargin: {
       profitHelp: {

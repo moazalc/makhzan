@@ -1,9 +1,9 @@
 import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { Currency } from "@/lib/generated/prisma/enums";
+import type { Currency, RateType } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { CURRENCY_CODES } from "@/lib/currencies";
-import { perMainOf, rateMoment } from "@/lib/measure";
+import { perMainOf, rateMoment, sameRate } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 
 // ---------------------------------------------------------------------------
@@ -88,13 +88,22 @@ export type RateRow = { id: string | null; rate: Prisma.Decimal; effectiveFrom: 
  * The rate row in force for `currency` at `date` (see `rateMoment`), skipping
  * any row that has been corrected, or null when there is none. The main currency
  * answers 1 with no row.
+ *
+ * Every currency has two named rates, cash and bank. A person picks between them
+ * in a rate box; anything that has to pick by itself reads the cash one.
  */
-export async function rateRowOn(currency: Currency, date: Date, db: Db = prisma): Promise<RateRow | null> {
+export async function rateRowOn(
+  currency: Currency,
+  date: Date,
+  db: Db = prisma,
+  type: RateType = "CASH",
+): Promise<RateRow | null> {
   if (currency === (await getMainCurrency())) return { id: null, rate: ONE, effectiveFrom: null };
 
   const row = await db.currencyRate.findFirst({
     where: {
       currency,
+      type,
       effectiveFrom: { lte: rateMoment(date) },
       correctedBy: { is: null },
     },
@@ -102,6 +111,26 @@ export async function rateRowOn(currency: Currency, date: Date, db: Db = prisma)
     select: { id: true, rateToMain: true, effectiveFrom: true },
   });
   return row ? { id: row.id, rate: row.rateToMain, effectiveFrom: row.effectiveFrom } : null;
+}
+
+/**
+ * Which rate on file `rate` was, cash or bank, or null when it is neither (typed
+ * by hand). `slack` is how far apart two rates may be and still be the same one:
+ * money already rounded to the cent gives back only roughly the rate it was at.
+ */
+export async function rateTypeOf(
+  currency: Currency,
+  rate: Prisma.Decimal,
+  date: Date,
+  db: Db = prisma,
+  slack: Prisma.Decimal | number = 0,
+): Promise<RateType | null> {
+  if (currency === (await getMainCurrency())) return null;
+  for (const type of ["CASH", "BANK"] as const) {
+    const row = await rateRowOn(currency, date, db, type);
+    if (row && (sameRate(row.rate, rate) || row.rate.minus(rate).abs().lte(rate.abs().times(slack)))) return type;
+  }
+  return null;
 }
 
 /**

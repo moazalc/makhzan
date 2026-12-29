@@ -46,8 +46,11 @@ A later stage drops them.
   dated an earlier day takes the **last rate of that day**.
 - If there is no rate at all by then, the app refuses to save the document
   rather than guess.
-- **There is one rate per currency.** Bank (مصرف) rates from before December 2026
-  stay in the history and nothing reads them.
+- **A currency has two named rates, cash (كاش) and bank (مصرف).** Every rate box
+  offers both, opens on cash, and can be typed over. They have nothing to do with
+  the account or its type. The payment stores the rate used and which one it was.
+- What money is worth **today** uses the cash rate. So does anything that nobody
+  picks a rate for.
 
 ## Rule 1b: a typo is corrected, not overwritten
 
@@ -114,6 +117,13 @@ Which rate each thing uses:
   700 LYD at 7 owes nothing. Each part payment uses its own day's rate.
 - **Expenses and salaries** are paid from any account, with one rate when the
   account is in another currency.
+- **A purchase is in the main currency.** It can be typed and looked at in dinars:
+  the prices are converted at the rate in the box, the order and the debt are
+  saved in the main currency, and the page shows the dinars and the rate beside
+  them (`shownCurrency`, `shownRate`). Those two never enter a sum.
+- **Paying more than an invoice owes** is refused unless "keep the extra as
+  credit" is ticked. Then the invoice is paid and the rest is the customer's
+  credit. A supplier can't be overpaid.
 - **When neither side is the main currency** (a dirham cost paid in dinars), the
   payment is worth what the money that left was worth that day.
 
@@ -130,9 +140,15 @@ Every account remembers what its balance cost in the main currency
 Example: 7,835 LYD that cost $712.27. 3,300 LYD of them cost $300 and are
 exchanged for $275, so the loss is $25. The 4,535 LYD left cost $412.27.
 
-It shows on the account page, in the **Exchange gain/loss** report, and beside
-profit on **Sales & margin**. It never changes the profit of a sale. The report
-reads the journal, so it is empty while the journal mode is OFF.
+The same happens to a debt that is still held in dinars: it leaves the books at
+what it was booked at, and what the money is worth beyond that is a gain or loss.
+700 LYD booked as $100 and collected when it is worth $101.45 is a $1.45 gain.
+
+It shows on the exchange screen before saving, on the exchange's own page, on the
+account page, on the dashboard under the margin, in the **Exchange gain/loss**
+report, and beside profit on **Sales & margin**. It never changes the profit of a sale. The report
+reads the journal, so while the journal mode is OFF it is empty and says why. A
+new company starts with the books on.
 
 Payments from before December 2026 may carry a bank rate difference
 (`bankRateDiffMain`). It is kept, and the report counts it as exchange gain/loss.
@@ -172,6 +188,8 @@ Payments from before December 2026 may carry a bank rate difference
 ## Rule 7: settlements (مقاصة) can cross currencies
 
 - A settlement offsets what we owe a party against what they owe us.
+- It pays the invoices behind each side, oldest first, after any debt that has no
+  invoice. They show it on their payments tab.
 - The amounts come from the rate the two sides agreed. Each side's value in the
   main currency uses that day's rate.
 - If the two rates differ, the gap is stored as `fxDifferenceMain`. No cash
@@ -222,5 +240,5 @@ These are true today, and are the starting points for the next pieces of work.
 2. ~~**A falling dinar inflates LYD profit.**~~ Closed: profit is in the main currency.
 3. ~~**Exchange gains and losses are stored but never shown.**~~ Closed: see
    Rule 3b.
-4. **Kept credit can't pay an invoice.** A settlement offsets it in the ledger,
-   but the invoice stays open.
+4. ~~**Kept credit can't pay an invoice.**~~ Closed: a settlement pays the
+   invoices it covers. See Rule 7.

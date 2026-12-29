@@ -40,7 +40,7 @@ Examples use USD as main and LYD as the other currency.
 | R2 | An other-currency amount appears only where that money really moved or is really owed: an account's balance, a payment, an expense, a payslip, an old dinar debt. Its main-currency value is always shown with it. | User |
 | R3 | Every sale is a main-currency sale. A counter customer may pay in dinars at that moment's rate. | User |
 | R4 | A credit customer owes the main currency. Each dinar payment clears its value at that payment's rate, until the full dollar price is paid. | User |
-| R5 | One rate per transaction, prefilled with the latest and editable. The separate cash and bank rates go away. | User |
+| R5 | One rate per transaction, prefilled with the latest and editable. ~~The separate cash and bank rates go away.~~ Changed 2026-12-29: both come back as a choice in the rate box, see `2026-12-29-full-audit-design.md`. | User |
 | R6 | Expenses, petty cash, salaries and landed costs can be entered and paid in dinars, or paid from a dollar account at a rate. | User (landed costs: proposed) |
 | R7 | Dinars leave an account at their average book worth. The gap to that day's value is exchange gain or loss, worked out by the app. This applies when they are exchanged **and** when they are spent. | User |
 | R8 | Gain or loss counts in profit only when the dinars leave. Until then the account shows it as information. | Proposed |
