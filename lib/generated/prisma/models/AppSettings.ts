@@ -52,6 +52,7 @@ export type AppSettingsSumAggregateOutputType = {
 
 export type AppSettingsMinAggregateOutputType = {
   id: string | null
+  setupCompletedAt: Date | null
   baseCurrency: $Enums.Currency | null
   mainCurrency: $Enums.Currency | null
   fiscalYearStartMonth: number | null
@@ -89,6 +90,7 @@ export type AppSettingsMinAggregateOutputType = {
 
 export type AppSettingsMaxAggregateOutputType = {
   id: string | null
+  setupCompletedAt: Date | null
   baseCurrency: $Enums.Currency | null
   mainCurrency: $Enums.Currency | null
   fiscalYearStartMonth: number | null
@@ -126,6 +128,7 @@ export type AppSettingsMaxAggregateOutputType = {
 
 export type AppSettingsCountAggregateOutputType = {
   id: number
+  setupCompletedAt: number
   baseCurrency: number
   mainCurrency: number
   otherCurrencies: number
@@ -190,6 +193,7 @@ export type AppSettingsSumAggregateInputType = {
 
 export type AppSettingsMinAggregateInputType = {
   id?: true
+  setupCompletedAt?: true
   baseCurrency?: true
   mainCurrency?: true
   fiscalYearStartMonth?: true
@@ -227,6 +231,7 @@ export type AppSettingsMinAggregateInputType = {
 
 export type AppSettingsMaxAggregateInputType = {
   id?: true
+  setupCompletedAt?: true
   baseCurrency?: true
   mainCurrency?: true
   fiscalYearStartMonth?: true
@@ -264,6 +269,7 @@ export type AppSettingsMaxAggregateInputType = {
 
 export type AppSettingsCountAggregateInputType = {
   id?: true
+  setupCompletedAt?: true
   baseCurrency?: true
   mainCurrency?: true
   otherCurrencies?: true
@@ -389,6 +395,7 @@ export type AppSettingsGroupByArgs<ExtArgs extends runtime.Types.Extensions.Inte
 
 export type AppSettingsGroupByOutputType = {
   id: string
+  setupCompletedAt: Date | null
   baseCurrency: $Enums.Currency
   mainCurrency: $Enums.Currency
   otherCurrencies: $Enums.Currency[]
@@ -450,6 +457,7 @@ export type AppSettingsWhereInput = {
   OR?: Prisma.AppSettingsWhereInput[]
   NOT?: Prisma.AppSettingsWhereInput | Prisma.AppSettingsWhereInput[]
   id?: Prisma.StringFilter<"AppSettings"> | string
+  setupCompletedAt?: Prisma.DateTimeNullableFilter<"AppSettings"> | Date | string | null
   baseCurrency?: Prisma.EnumCurrencyFilter<"AppSettings"> | $Enums.Currency
   mainCurrency?: Prisma.EnumCurrencyFilter<"AppSettings"> | $Enums.Currency
   otherCurrencies?: Prisma.EnumCurrencyNullableListFilter<"AppSettings">
@@ -488,6 +496,7 @@ export type AppSettingsWhereInput = {
 
 export type AppSettingsOrderByWithRelationInput = {
   id?: Prisma.SortOrder
+  setupCompletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   baseCurrency?: Prisma.SortOrder
   mainCurrency?: Prisma.SortOrder
   otherCurrencies?: Prisma.SortOrder
@@ -529,6 +538,7 @@ export type AppSettingsWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.AppSettingsWhereInput | Prisma.AppSettingsWhereInput[]
   OR?: Prisma.AppSettingsWhereInput[]
   NOT?: Prisma.AppSettingsWhereInput | Prisma.AppSettingsWhereInput[]
+  setupCompletedAt?: Prisma.DateTimeNullableFilter<"AppSettings"> | Date | string | null
   baseCurrency?: Prisma.EnumCurrencyFilter<"AppSettings"> | $Enums.Currency
   mainCurrency?: Prisma.EnumCurrencyFilter<"AppSettings"> | $Enums.Currency
   otherCurrencies?: Prisma.EnumCurrencyNullableListFilter<"AppSettings">
@@ -567,6 +577,7 @@ export type AppSettingsWhereUniqueInput = Prisma.AtLeast<{
 
 export type AppSettingsOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
+  setupCompletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   baseCurrency?: Prisma.SortOrder
   mainCurrency?: Prisma.SortOrder
   otherCurrencies?: Prisma.SortOrder
@@ -613,6 +624,7 @@ export type AppSettingsScalarWhereWithAggregatesInput = {
   OR?: Prisma.AppSettingsScalarWhereWithAggregatesInput[]
   NOT?: Prisma.AppSettingsScalarWhereWithAggregatesInput | Prisma.AppSettingsScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
+  setupCompletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"AppSettings"> | Date | string | null
   baseCurrency?: Prisma.EnumCurrencyWithAggregatesFilter<"AppSettings"> | $Enums.Currency
   mainCurrency?: Prisma.EnumCurrencyWithAggregatesFilter<"AppSettings"> | $Enums.Currency
   otherCurrencies?: Prisma.EnumCurrencyNullableListFilter<"AppSettings">
@@ -651,6 +663,7 @@ export type AppSettingsScalarWhereWithAggregatesInput = {
 
 export type AppSettingsCreateInput = {
   id?: string
+  setupCompletedAt?: Date | string | null
   baseCurrency?: $Enums.Currency
   mainCurrency?: $Enums.Currency
   otherCurrencies?: Prisma.AppSettingsCreateotherCurrenciesInput | $Enums.Currency[]
@@ -689,6 +702,7 @@ export type AppSettingsCreateInput = {
 
 export type AppSettingsUncheckedCreateInput = {
   id?: string
+  setupCompletedAt?: Date | string | null
   baseCurrency?: $Enums.Currency
   mainCurrency?: $Enums.Currency
   otherCurrencies?: Prisma.AppSettingsCreateotherCurrenciesInput | $Enums.Currency[]
@@ -727,6 +741,7 @@ export type AppSettingsUncheckedCreateInput = {
 
 export type AppSettingsUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  setupCompletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   baseCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   mainCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   otherCurrencies?: Prisma.AppSettingsUpdateotherCurrenciesInput | $Enums.Currency[]
@@ -765,6 +780,7 @@ export type AppSettingsUpdateInput = {
 
 export type AppSettingsUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  setupCompletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   baseCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   mainCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   otherCurrencies?: Prisma.AppSettingsUpdateotherCurrenciesInput | $Enums.Currency[]
@@ -803,6 +819,7 @@ export type AppSettingsUncheckedUpdateInput = {
 
 export type AppSettingsCreateManyInput = {
   id?: string
+  setupCompletedAt?: Date | string | null
   baseCurrency?: $Enums.Currency
   mainCurrency?: $Enums.Currency
   otherCurrencies?: Prisma.AppSettingsCreateotherCurrenciesInput | $Enums.Currency[]
@@ -841,6 +858,7 @@ export type AppSettingsCreateManyInput = {
 
 export type AppSettingsUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  setupCompletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   baseCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   mainCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   otherCurrencies?: Prisma.AppSettingsUpdateotherCurrenciesInput | $Enums.Currency[]
@@ -879,6 +897,7 @@ export type AppSettingsUpdateManyMutationInput = {
 
 export type AppSettingsUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  setupCompletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   baseCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   mainCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   otherCurrencies?: Prisma.AppSettingsUpdateotherCurrenciesInput | $Enums.Currency[]
@@ -925,6 +944,7 @@ export type EnumCurrencyNullableListFilter<$PrismaModel = never> = {
 
 export type AppSettingsCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  setupCompletedAt?: Prisma.SortOrder
   baseCurrency?: Prisma.SortOrder
   mainCurrency?: Prisma.SortOrder
   otherCurrencies?: Prisma.SortOrder
@@ -975,6 +995,7 @@ export type AppSettingsAvgOrderByAggregateInput = {
 
 export type AppSettingsMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  setupCompletedAt?: Prisma.SortOrder
   baseCurrency?: Prisma.SortOrder
   mainCurrency?: Prisma.SortOrder
   fiscalYearStartMonth?: Prisma.SortOrder
@@ -1012,6 +1033,7 @@ export type AppSettingsMaxOrderByAggregateInput = {
 
 export type AppSettingsMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
+  setupCompletedAt?: Prisma.SortOrder
   baseCurrency?: Prisma.SortOrder
   mainCurrency?: Prisma.SortOrder
   fiscalYearStartMonth?: Prisma.SortOrder
@@ -1080,6 +1102,7 @@ export type EnumStatementLayoutFieldUpdateOperationsInput = {
 
 export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  setupCompletedAt?: boolean
   baseCurrency?: boolean
   mainCurrency?: boolean
   otherCurrencies?: boolean
@@ -1118,6 +1141,7 @@ export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalA
 
 export type AppSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  setupCompletedAt?: boolean
   baseCurrency?: boolean
   mainCurrency?: boolean
   otherCurrencies?: boolean
@@ -1156,6 +1180,7 @@ export type AppSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
 
 export type AppSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
+  setupCompletedAt?: boolean
   baseCurrency?: boolean
   mainCurrency?: boolean
   otherCurrencies?: boolean
@@ -1194,6 +1219,7 @@ export type AppSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
 
 export type AppSettingsSelectScalar = {
   id?: boolean
+  setupCompletedAt?: boolean
   baseCurrency?: boolean
   mainCurrency?: boolean
   otherCurrencies?: boolean
@@ -1230,13 +1256,14 @@ export type AppSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "mainCurrency" | "otherCurrencies" | "fiscalYearStartMonth" | "timezone" | "journalMode" | "weekStartDay" | "statementLayout" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "documentFooterAr" | "documentFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
+export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "setupCompletedAt" | "baseCurrency" | "mainCurrency" | "otherCurrencies" | "fiscalYearStartMonth" | "timezone" | "journalMode" | "weekStartDay" | "statementLayout" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "documentFooterAr" | "documentFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
 
 export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AppSettings"
   objects: {}
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
+    setupCompletedAt: Date | null
     baseCurrency: $Enums.Currency
     mainCurrency: $Enums.Currency
     otherCurrencies: $Enums.Currency[]
@@ -1695,6 +1722,7 @@ export interface Prisma__AppSettingsClient<T, Null = never, ExtArgs extends runt
  */
 export interface AppSettingsFieldRefs {
   readonly id: Prisma.FieldRef<"AppSettings", 'String'>
+  readonly setupCompletedAt: Prisma.FieldRef<"AppSettings", 'DateTime'>
   readonly baseCurrency: Prisma.FieldRef<"AppSettings", 'Currency'>
   readonly mainCurrency: Prisma.FieldRef<"AppSettings", 'Currency'>
   readonly otherCurrencies: Prisma.FieldRef<"AppSettings", 'Currency[]'>

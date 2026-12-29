@@ -107,9 +107,14 @@ export async function resetDb(): Promise<void> {
   await seedExchangeRates();
 }
 
+/** The company past its first-run setup, for what refuses to run before it. */
+export async function finishSetup(): Promise<void> {
+  const setupCompletedAt = new Date();
+  await prisma.appSettings.upsert({ where: { id: "app" }, create: { id: "app", setupCompletedAt }, update: { setupCompletedAt } });
+}
+
 /**
- * Opening exchange rates, mirroring what `prisma/seed.ts` writes for a real
- * database (Phase 3.5). Without them `rateOn` refuses to guess — correctly —
+ * Opening exchange rates, as a company that finished its setup has. Without them `rateOn` refuses to guess — correctly —
  * and every test that moves foreign-currency money fails on NO_RATE rather than
  * on the invariant it was written to check.
  *

@@ -4,6 +4,7 @@ import { getLogger } from "@/lib/request-context";
 import { open } from "@/lib/storage";
 import { isImageMime } from "@/lib/storage/sniff";
 import { getAttachmentForDownload } from "@/modules/attachments/service";
+import { refuseBeforeSetup } from "@/modules/setup/service";
 
 // ---------------------------------------------------------------------------
 // GET /api/files/<attachmentId>
@@ -50,6 +51,8 @@ export async function GET(
     throw error;
   }
 
+  const refused = await refuseBeforeSetup();
+  if (refused) return refused;
   if (!file) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Falling back to the full image is what makes `?v=thumb` safe to use

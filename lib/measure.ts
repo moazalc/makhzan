@@ -58,6 +58,12 @@ export function invertRate(rate: Prisma.Decimal): Prisma.Decimal {
   return new Prisma.Decimal(1).div(rate).toDecimalPlaces(RATE_PLACES);
 }
 
+/** A rate as typed, "1 main = 7.3 of it" or "1 of it = 7.3 main", into the main currency. */
+export function typedRate({ rate, per }: { rate: string; per: "main" | "currency" }): Prisma.Decimal {
+  const typed = new Prisma.Decimal(rate);
+  return per === "main" ? invertRate(typed) : typed;
+}
+
 /**
  * How many of a currency one of the main currency buys, as people say it. Twelve
  * digits, so a rate typed as 7.3 and stored inverted reads back as 7.3.

@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { command, type CommandCtx } from "@/lib/command";
 import { getCurrencies, getMainCurrency } from "@/lib/fx";
-import { invertRate, mainValue, plusMain, sameRate } from "@/lib/measure";
+import { mainValue, plusMain, sameRate, typedRate } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { getSettings } from "@/modules/settings/service";
 import { businessIsoDay } from "@/lib/reports/period";
@@ -145,12 +145,6 @@ export async function getLatestRates(): Promise<LatestRate[]> {
     }),
   );
   return rows;
-}
-
-/** The rate as typed, "1 main = 7.3 of it" or "1 of it = 7.3 main", into the main currency. */
-function typedRate({ rate, per }: Pick<ExchangeRateInput, "rate" | "per">): Prisma.Decimal {
-  const typed = new Prisma.Decimal(rate);
-  return per === "main" ? invertRate(typed) : typed;
 }
 
 async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {

@@ -7,7 +7,7 @@ import { CURRENCY_CODES } from "@/lib/currencies";
 
 // A positive decimal, as a string — rates are form-derived and become
 // Prisma.Decimal in the service, the same convention every amount follows.
-const rate = z
+export const rate = z
   .string()
   .trim()
   .min(1, { message: "REQUIRED" })
@@ -16,7 +16,7 @@ const rate = z
 
 // Which way round it was typed: so many to one of the main currency, or so much of
 // the main currency to one. The number is kept as typed; the service turns it.
-const per = z.enum(["main", "currency"]);
+export const per = z.enum(["main", "currency"]);
 
 const isoDate = z
   .string()

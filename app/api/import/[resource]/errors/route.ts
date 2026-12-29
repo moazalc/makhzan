@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { refuseBeforeSetup } from "@/modules/setup/service";
 import { findImportable } from "@/lib/import/registry";
 import { buildProblemFile, errorText, failedRows } from "@/lib/import/errors";
 import { planImport } from "@/lib/import/plan";
@@ -41,6 +42,9 @@ export async function GET(
   const url = new URL(request.url);
   const token = url.searchParams.get("file") ?? "";
   const fileName = url.searchParams.get("name") ?? "import.xlsx";
+
+  const refused = await refuseBeforeSetup();
+  if (refused) return refused;
 
   try {
     // openImport enforces `data:import` and the resource's own create key.

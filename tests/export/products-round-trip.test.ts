@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // cookies and the audit row reads request headers, neither of which exists
 // outside an HTTP request. Everything below it is real.
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => undefined }),
+  cookies: async () => ({ get: () => ({ value: "en" }) }),
   headers: async () => new Headers({ "x-request-id": "test-request" }),
 }));
 
-const { prisma, resetDb } = await import("../helpers/db");
+const { prisma, finishSetup, resetDb } = await import("../helpers/db");
 const { asSuperAdmin } = await import("../helpers/auth");
 const { GET } = await import("@/app/api/export/[resource]/route");
 const { readWorkbook } = await import("@/lib/import/parse");
@@ -82,6 +82,7 @@ async function seed() {
 
 beforeEach(async () => {
   await resetDb();
+  await finishSetup();
   await asSuperAdmin();
 });
 
@@ -119,6 +120,7 @@ describe("the products export, re-imported", () => {
     // question — the wizard creates, so an existing code is a DUPLICATE_REF,
     // and that is the import's own contract rather than the file's.
     await resetDb();
+    await finishSetup();
     await asSuperAdmin();
 
     const matched = matchColumns(sheet.rows[0], matchable(productImportResource.fields));

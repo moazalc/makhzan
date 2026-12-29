@@ -6013,6 +6013,7 @@ export type UserRoleScalarFieldEnum = (typeof UserRoleScalarFieldEnum)[keyof typ
 
 export const AppSettingsScalarFieldEnum = {
   id: 'id',
+  setupCompletedAt: 'setupCompletedAt',
   baseCurrency: 'baseCurrency',
   mainCurrency: 'mainCurrency',
   otherCurrencies: 'otherCurrencies',

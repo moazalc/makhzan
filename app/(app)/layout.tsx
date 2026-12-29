@@ -46,6 +46,7 @@ export default async function AppLayout({
     getLocale(),
     shownRates(),
   ]);
+  if (!settings.setupComplete) redirect("/setup");
   // One toast however many updates were missed: the newest, or a count.
   const wn = (await getDictionary(locale)).whatsNew;
   const newest = whatsNew.unseen[0];

@@ -7,6 +7,7 @@ import { guardPage } from "@/lib/rbac/guard";
 import { LanguageToggle } from "@/components/language-toggle";
 import { EntityActivity } from "@/modules/audit/components/entity-activity";
 import { getAppSettings } from "@/modules/settings/queries";
+import { isMainCurrencyLocked } from "@/modules/settings/main-currency";
 import { updateSettingsAction } from "@/modules/settings/actions";
 import { PreferencesForm } from "@/modules/settings/components/preferences-form";
 import {
@@ -19,7 +20,7 @@ import {
 
 export default async function PreferencesPage() {
   await guardPage("settings:read");
-  const settings = await getAppSettings();
+  const [settings, mainLocked] = await Promise.all([getAppSettings(), isMainCurrencyLocked()]);
 
   const user = await getCurrentUser();
   const canManage = can(user, "settings:manage");
@@ -48,6 +49,7 @@ export default async function PreferencesPage() {
       <PreferencesForm
         action={updateSettingsAction}
         initial={settings}
+        mainLocked={mainLocked}
         canManage={canManage}
       />
 

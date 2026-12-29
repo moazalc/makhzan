@@ -283,13 +283,21 @@ journal. Vouchers never show exchange gain/loss: they go to outside parties.
 
 **As built, stage 4:**
 
-- `AppSettings.mainCurrency` holds the choice. There is no screen for it until stage 5.
+- `AppSettings.mainCurrency` holds the choice. It is chosen in the setup (stage 5).
 - `CurrencyRate` replaces `ExchangeRate` for every read and write. Each row has one
   `rateToMain`; the old columns stay in the database, unwritten, until stage 6.
 - Currencies: LYD, USD, AED, EUR, GBP, SAR, QAR, EGP, TRY, CNY.
 - A payment between two currencies that are both not the main one is worth what the
   money that left was worth.
 - The client move also replaces the two older backfill scripts.
+
+**As built, stage 5:**
+
+- The setup is one page, `/setup`, outside the app shell. Someone without
+  `settings:manage` sees that the company is still being set up.
+- A product with a price locks the main currency too, not only one with a cost.
+- Changing the main currency before the lock clears the exchange rates.
+- The backup download, the shell's pictures and signing in do not wait for the setup.
 
 ## Order of work
 

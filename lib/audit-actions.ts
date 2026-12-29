@@ -117,6 +117,7 @@ export const AUDIT_ACTIONS = {
 
   "organization.update": { en: "Edit company profile", ar: "تعديل بيانات الشركة" },
   "organization.branding.update": { en: "Edit logo and stamp", ar: "تعديل الشعار والختم" },
+  "setup.complete": { en: "Set up the company", ar: "إعداد الشركة" },
   "settings.update": { en: "Edit settings", ar: "تعديل الإعدادات" },
   "sequence.update": { en: "Edit numbering", ar: "تعديل الترقيم" },
 

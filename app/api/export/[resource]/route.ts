@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { getClientInfo, getLogger, getRequestId } from "@/lib/request-context";
 import { getLocale } from "@/lib/i18n/locale";
 import { parseListParams, type ListParams } from "@/lib/list-params";
+import { refuseBeforeSetup } from "@/modules/setup/service";
 import { findExportable } from "@/lib/export/registry";
 import { HIDE_PARAM, parseHidden } from "@/components/data-table/hidden-columns";
 import { csvHeaderLine, csvRowLine } from "@/lib/export/csv";
@@ -77,6 +78,9 @@ export async function GET(
     }
     throw error;
   }
+
+  const refused = await refuseBeforeSetup();
+  if (refused) return refused;
 
   const raw = rawParams(url);
   const locale = await getLocale();

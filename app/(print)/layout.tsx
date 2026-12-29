@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { getSettings } from "@/modules/settings/service";
 
 // The chrome-free shell for printable documents. Deliberately outside (app): a
 // document page carries no topbar, sidebar or theme. Auth is still checked here
@@ -14,6 +15,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 export default async function PrintLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (!(await getSettings()).setupComplete) redirect("/setup");
 
   return (
     <>

@@ -335,15 +335,9 @@ docker compose --env-file .env.production start app
   redeploy the previous revision. The previous revision cannot run on the renamed
   columns, so never redeploy it alone. After that, fix forward.
 
-**A new company in another currency.** Before anything is entered, and until the
-setup screen exists:
-
-```sql
-UPDATE "AppSettings" SET "mainCurrency" = 'EUR', "otherCurrencies" = '{}';
-DELETE FROM "CurrencyRate"; -- the seed's placeholders are dollar rates
-```
-
-Never run this on a company that has transactions.
+**A new company** picks its currencies in the setup screen at the first login.
+The `20270101100000_first_run_setup` migration marks every company that already
+has a product, an account or a document as set up; an empty one sees the screen.
 
 ---
 

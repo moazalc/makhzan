@@ -35,6 +35,58 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29-main-currency",
+    version: "1.0.6",
+    date: "2026-12-29",
+    title: { en: "One main currency", ar: "عملة رئيسية واحدة" },
+    items: [
+      {
+        kind: "improved",
+        text: {
+          en: "Every cost, price, profit, total and report is now in your company's main currency. Other currencies show only where that money really moved: an account, a payment, an expense, a salary or an old debt.",
+          ar: "كل تكلفة وسعر وربح وإجمالي وتقرير أصبح بالعملة الرئيسية لشركتك. تظهر العملات الأخرى فقط حيث تحركت فعلًا: في حساب أو دفعة أو مصروف أو راتب أو دين قديم.",
+        },
+        href: "/",
+        permission: "invoices:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "At the counter the price stays in the main currency. If the customer pays in another one, choose it, check the rate, and the screen shows the amount to collect.",
+          ar: "في البيع المباشر يبقى السعر بالعملة الرئيسية. إذا دفع الزبون بعملة أخرى فاخترها وراجع السعر، وستعرض الشاشة المبلغ المطلوب تحصيله.",
+        },
+        href: "/invoices/counter",
+        permission: "invoices:create",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Exchange gain or loss is worked out for you when money in another currency is exchanged or spent.",
+          ar: "يُحسب ربح أو خسارة الصرف تلقائيًا عند تحويل أو صرف مبلغ بعملة أخرى.",
+        },
+        permission: "banking:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Products still priced in another currency need a new price. Open Pricing to see them.",
+          ar: "الأصناف التي ما زالت مسعّرة بعملة أخرى تحتاج إلى سعر جديد. افتح التسعير لعرضها.",
+        },
+        href: "/products/pricing",
+        permission: "products:update",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Choose the other currencies you use in Preferences. Euro, pound, riyal, lira and yuan are now available.",
+          ar: "اختر العملات الأخرى التي تستخدمها من التفضيلات. اليورو والجنيه والريال والليرة واليوان متاحة الآن.",
+        },
+        href: "/settings/preferences",
+        permission: "settings:read",
+      },
+    ],
+  },
+  {
     id: "2026-10-27-rates",
     version: "1.0.5",
     date: "2026-10-27",

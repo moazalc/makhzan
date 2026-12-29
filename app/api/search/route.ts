@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { searchAll } from "@/modules/search/service";
+import { refuseBeforeSetup } from "@/modules/setup/service";
 
 // ---------------------------------------------------------------------------
 // GET /api/search?q=…
@@ -19,6 +20,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const refused = await refuseBeforeSetup();
+  if (refused) return refused;
 
   const q = new URL(request.url).searchParams.get("q") ?? "";
   const results = await searchAll(q);

@@ -82,7 +82,7 @@ export const TIMEZONES = [
  * DST history, so it would silently give bad boundaries for any business that
  * ever changes its clocks.
  */
-const ianaTimezone = z
+export const ianaTimezone = z
   .string()
   .trim()
   .min(1, "REQUIRED")
@@ -97,9 +97,18 @@ const ianaTimezone = z
     }
   }, "INVALID_TIMEZONE");
 
+/** 0 = Sunday … 6 = Saturday, as a form string. */
+export const weekStartDay = z
+  .string()
+  .trim()
+  .regex(/^[0-6]$/, "OUT_OF_RANGE")
+  .transform(Number);
+
 export const settingsInputSchema = z.object({
   // Left out by a form that does not show them, which leaves them as they are.
   otherCurrencies: z.array(z.enum(CURRENCY_CODES)).optional(),
+  // Only offered until the first money is recorded; the service refuses it after.
+  mainCurrency: z.enum(CURRENCY_CODES).optional(),
   // documents
   fiscalYearStartMonth: z
     .string()
@@ -107,11 +116,7 @@ export const settingsInputSchema = z.object({
     .regex(/^([1-9]|1[0-2])$/, "OUT_OF_RANGE")
     .transform(Number),
   timezone: ianaTimezone,
-  weekStartDay: z
-    .string()
-    .trim()
-    .regex(/^[0-6]$/, "OUT_OF_RANGE")
-    .transform(Number),
+  weekStartDay,
   statementLayout: z.enum(STATEMENT_LAYOUTS),
   // Money-shaped, so it stays a string to the boundary and becomes Decimal in
   // the service — same rule as every other amount in the app.
@@ -169,6 +174,7 @@ export function settingsFormToRaw(formData: FormData) {
     (formData.get(key) as string | null) ?? undefined;
   return {
     otherCurrencies: formData.has("currenciesShown") ? formData.getAll("otherCurrencies") : undefined,
+    mainCurrency: str("mainCurrency") || undefined,
     fiscalYearStartMonth: str("fiscalYearStartMonth"),
     timezone: str("timezone"),
     weekStartDay: str("weekStartDay"),

@@ -18,6 +18,7 @@ import { diff } from "@/lib/audit";
 import { decimalToString } from "@/lib/format";
 import { DEFAULT_CURRENCY, DEFAULT_MAIN_CURRENCY } from "@/lib/currencies";
 import type { Currency, SequenceReset, StatementLayout } from "@/lib/generated/prisma/client";
+import { changeMainCurrency } from "./main-currency";
 import type { SequenceInput, SettingsInput } from "./schema";
 
 // Application policy (prisma/schema/settings.prisma). Addressed by a fixed id
@@ -30,10 +31,11 @@ const APP_ID = "app";
  * boundary, and a settings object read by a page must be passable to a form.
  */
 export type AppSettingsView = {
+  /** False until the first-run setup is finished: /setup shows instead of the app. */
+  setupComplete: boolean;
   /**
-   * The books' currency. Not on the settings form on purpose: every stored
-   * `*Main` value was worked out against it, so changing it is a re-costing
-   * exercise, not a preference.
+   * The books' currency. Every stored `*Main` value was worked out against it, so
+   * it locks once any money is recorded (./main-currency.ts).
    */
   mainCurrency: Currency;
   /** What the company takes beside its main currency. Empty hides every currency box. */
@@ -78,6 +80,7 @@ export type AppSettingsView = {
  * change behaviour — because settings weren't seeded.
  */
 export const DEFAULT_SETTINGS: AppSettingsView = {
+  setupComplete: false,
   mainCurrency: DEFAULT_MAIN_CURRENCY,
   otherCurrencies: [DEFAULT_CURRENCY],
   fiscalYearStartMonth: 1,
@@ -129,6 +132,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
   const row = await prisma.appSettings.findUnique({ where: { id: APP_ID } });
   if (!row) return DEFAULT_SETTINGS;
   return {
+    setupComplete: row.setupCompletedAt !== null,
     mainCurrency: row.mainCurrency,
     otherCurrencies: row.otherCurrencies,
     fiscalYearStartMonth: row.fiscalYearStartMonth,
@@ -184,6 +188,8 @@ const updateSettingsCmd = command({
     // The upsert means `before` is null on the very first save — `diff` handles
     // that and reports every field as a change, which is accurate.
     const before = await ctx.tx.appSettings.findUnique({ where: { id: APP_ID } });
+    const main = before?.mainCurrency ?? DEFAULT_SETTINGS.mainCurrency;
+    await changeMainCurrency(ctx.tx, main, input.mainCurrency ?? main);
     if (input.otherCurrencies) {
       const kept = input.otherCurrencies;
       const dropped = (before?.otherCurrencies ?? DEFAULT_SETTINGS.otherCurrencies).filter((c) => !kept.includes(c));
@@ -210,7 +216,10 @@ export function updateSettings(input: SettingsInput) {
 
 function toData(input: SettingsInput) {
   return {
-    ...(input.otherCurrencies && { otherCurrencies: input.otherCurrencies }),
+    ...(input.mainCurrency && { mainCurrency: input.mainCurrency }),
+    ...(input.otherCurrencies && {
+      otherCurrencies: input.otherCurrencies.filter((c) => c !== input.mainCurrency),
+    }),
     fiscalYearStartMonth: input.fiscalYearStartMonth,
     timezone: input.timezone,
     weekStartDay: input.weekStartDay,

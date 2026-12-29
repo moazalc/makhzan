@@ -10,6 +10,7 @@ import {
   sequenceInputSchema,
   sequenceFormToRaw,
 } from "./schema";
+import { MainCurrencyLockedError } from "./main-currency";
 import { SettingsError, updateSettings, updateSequence } from "./service";
 
 /** The form posts the key as a string; narrow it against the catalog. */
@@ -44,6 +45,7 @@ export async function updateSettingsAction(
     if (error instanceof ForbiddenError) {
       return { errors: { _form: ["FORBIDDEN"] } };
     }
+    if (error instanceof MainCurrencyLockedError) return { errors: { mainCurrency: [error.message] } };
     if (error instanceof SettingsError) return { errors: { otherCurrencies: [error.code] } };
     throw error;
   }

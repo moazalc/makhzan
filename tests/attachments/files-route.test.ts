@@ -9,7 +9,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-request-id": "test-request" }),
 }));
 
-const { resetDb } = await import("../helpers/db");
+const { finishSetup, resetDb } = await import("../helpers/db");
 const { asUser } = await import("../helpers/auth");
 const { makeProduct } = await import("../helpers/fixtures");
 const { uploadAttachment } = await import("@/modules/attachments/service");
@@ -58,6 +58,7 @@ async function aPhotoWithThumb() {
 describe("GET /api/files/[id]", () => {
   beforeEach(async () => {
     await resetDb();
+    await finishSetup();
   });
 
   it("serves the full file by default", async () => {

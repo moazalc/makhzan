@@ -45,33 +45,8 @@ async function main() {
     console.log("Seeded the walk-in (counter) customer.");
   }
 
-  // A starting exchange rate per foreign currency, effective from the epoch.
-  // Without one, `rateOn` refuses to guess (by design) and a fresh database
-  // cannot take a dinar payment at all — the first thing anyone tries.
-  // These are placeholders: the real rate is entered at /settings/exchange-rates.
-  // They are dollar rates, so a company in another main currency starts with none.
-  const main = (await prisma.appSettings.findUnique({ where: { id: "app" }, select: { mainCurrency: true } }))?.mainCurrency ?? "USD";
-  const OPENING_RATES = main !== "USD" ? [] : [
-    { currency: "LYD" as const, rateToMain: "0.2" },
-    { currency: "AED" as const, rateToMain: "0.272" },
-  ];
-  const epoch = new Date("1970-01-01T00:00:00.000Z");
-  for (const rate of OPENING_RATES) {
-    const seeded = await prisma.currencyRate.findFirst({
-      where: { currency: rate.currency, effectiveFrom: epoch },
-      select: { id: true },
-    });
-    if (seeded) continue;
-    await prisma.currencyRate.create({
-      data: {
-        currency: rate.currency,
-        effectiveFrom: epoch,
-        rateToMain: rate.rateToMain,
-        note: "Opening placeholder — replace with the agreed rate.",
-      },
-    });
-  }
-  console.log(`Seeded opening exchange rates: ${OPENING_RATES.map((r) => r.currency).join(", ")}`);
+  // No exchange rate is seeded: a made-up one would be sold at without anyone
+  // noticing. The first-run setup asks for the real ones.
 
   const existing = await prisma.user.findUnique({
     where: { email: ADMIN_EMAIL },

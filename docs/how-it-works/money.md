@@ -19,9 +19,16 @@ price, cost, total, profit and report is in it. The examples below use dollars. 
 every currency box, rate box and the exchange rates page are hidden. A currency
 that still has a balance or an open debt cannot be turned off.
 
-The main currency is not on the settings page. Every stored value was worked out
-against it, so it is chosen before the first transaction and never changed. Until
-the first-run setup screen exists it is set in the database.
+**The main currency is chosen in the first-run setup** (`/setup`), which a new
+company meets at its first login: name, date and time, main currency, other
+currencies with today's rates. Nothing is saved until the last step, and the app,
+the prints and the API routes wait for it (`AppSettings.setupCompletedAt`). It can
+still be changed on Settings › Preferences until the first money is recorded, which
+clears the exchange rates. After that it is locked, because every stored value was
+worked out against it (`modules/settings/main-currency.ts`).
+
+No exchange rate is seeded: a company without one is asked for it, never given a
+made-up number.
 
 The old dinar columns (`*Base`, `exchangeRate`, `usdRate`) are still in the
 database, but nothing writes them any more and only the client move reads them.

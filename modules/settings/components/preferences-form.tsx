@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useInitial } from "@/lib/use-initial";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
@@ -26,16 +26,20 @@ const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 export function PreferencesForm({
   action,
   initial: initialProp,
+  mainLocked,
   canManage,
 }: {
   action: Action;
   initial: AppSettingsView;
+  /** Money has been recorded, so the main currency can no longer change. */
+  mainLocked: boolean;
   canManage: boolean;
 }) {
   // Saving revalidates this page, so the persisted settings arrive back as new
   // props while the form is still mounted. Seed once.
   const initial = useInitial(initialProp);
-  const { dict, locale, mainCurrency } = useI18n();
+  const { dict, locale } = useI18n();
+  const [mainCurrency, setMainCurrency] = useState(initial.mainCurrency);
   const currencyName = (code: string) => {
     const c = getCurrency(code);
     return `${c.code} — ${locale === "ar" ? c.nameAr : c.nameEn}`;
@@ -66,9 +70,32 @@ export function PreferencesForm({
       <fieldset className="space-y-3">
         <legend className="mb-2 text-sm font-medium">{t.sections.currencies}</legend>
         <input type="hidden" name="currenciesShown" value="1" />
-        <p className="text-sm">
-          {t.fields.mainCurrency}: <span className="font-medium">{currencyName(mainCurrency)}</span>
-        </p>
+        {mainLocked || !canManage ? (
+          <p className="text-sm">
+            {t.fields.mainCurrency}: <span className="font-medium">{currencyName(mainCurrency)}</span>
+          </p>
+        ) : (
+          <Field
+            id="mainCurrency"
+            label={t.fields.mainCurrency}
+            hint={t.hints.mainCurrency}
+            error={err("mainCurrency")}
+            className="max-w-sm"
+          >
+            <Select
+              id="mainCurrency"
+              name="mainCurrency"
+              value={mainCurrency}
+              onChange={(e) => setMainCurrency(e.target.value as typeof mainCurrency)}
+            >
+              {CURRENCY_CODES.map((c) => (
+                <option key={c} value={c}>
+                  {currencyName(c)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <div className="space-y-2">
           <p className="text-sm font-medium">{t.fields.otherCurrencies}</p>
           <div className="flex flex-wrap gap-x-6 gap-y-2">

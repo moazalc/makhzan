@@ -16,6 +16,9 @@
 model AppSettings {
   id String @id @default("app")
 
+  // When the first-run setup was finished. Null shows it instead of the app.
+  setupCompletedAt DateTime?
+
   // ---- documents ----
   // The books' currency. Every *Base column in the schema is denominated in
   // this. Changing it later is a re-costing exercise, not a setting — every

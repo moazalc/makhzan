@@ -14,7 +14,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ "x-request-id": "test-request" }),
 }));
 
-const { prisma, resetDb } = await import("../helpers/db");
+const { prisma, finishSetup, resetDb } = await import("../helpers/db");
 const { asSuperAdmin, asUser } = await import("../helpers/auth");
 const { makeProduct } = await import("../helpers/fixtures");
 const { GET } = await import("@/app/api/export/[resource]/route");
@@ -28,6 +28,7 @@ function call(resource: string, query = "") {
 describe("GET /api/export/[resource]", () => {
   beforeEach(async () => {
     await resetDb();
+    await finishSetup();
   });
 
   it("404s an unknown resource", async () => {

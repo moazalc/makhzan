@@ -230,6 +230,38 @@ const en = {
       purchase: "Purchase",
     },
   },
+  setup: {
+    step: "Step {n} of {total}",
+    steps: {
+      company: { title: "Your company", hint: "The name printed on every document." },
+      dates: { title: "Date and time", hint: "Decides which day a sale belongs to." },
+      main: { title: "Main currency", hint: "Every cost, price, total and report is in this currency." },
+      others: { title: "Other currencies", hint: "Do you sell, buy or pay in any other currency? Leave empty if not." },
+      review: { title: "Check and finish", hint: "Nothing is saved until you press Finish." },
+    },
+    fields: { name: "Company name", nameAr: "Arabic name (optional)", calendar: "Calendar" },
+    hints: {
+      calendar: "How dates look on screen. Printed documents have their own setting in Preferences.",
+      mainLocked: "This cannot be changed after you record your first transaction.",
+    },
+    pick: "Choose a currency",
+    none: "None",
+    back: "Back",
+    next: "Next",
+    finish: "Finish",
+    finishing: "Saving…",
+    waitingTitle: "This company is still being set up",
+    waitingBody: "Ask your administrator to sign in and finish the setup.",
+    errors: {
+      REQUIRED: "Required.",
+      PICK_ONE: "Choose a currency.",
+      INVALID_NUMBER: "Enter a valid number.",
+      OUT_OF_RANGE: "Enter a rate above zero.",
+      MAIN_CURRENCY_LOCKED: "Money has already been recorded, so the main currency cannot change.",
+      FORBIDDEN: "You don't have permission to set up the company.",
+      UNKNOWN: "Something is not right. Go back and check each step.",
+    },
+  },
   settings: {
     title: "Settings",
     subtitle: "Company profile, access and system configuration.",
@@ -298,6 +330,7 @@ const en = {
         auditRetentionMonths: "Keep audit history for (months)",
       },
       hints: {
+        mainCurrency: "Can change until the first money is recorded. Changing it clears the exchange rates, so enter them again.",
         otherCurrencies: "What you also sell, buy or pay in. With none, every currency and rate box is hidden.",
         fiscalYearStartMonth:
           "Also decides when yearly document numbers reset to 1.",
@@ -342,6 +375,7 @@ const en = {
       themes: { light: "Light", dark: "Dark" },
       calendars: { gregorian: "Gregorian", hijri: "Hijri", dual: "Both" },
       errors: {
+        MAIN_CURRENCY_LOCKED: "Money has been recorded, so the main currency can no longer change.",
         CURRENCY_IN_USE: "A currency that still has a balance or an open debt cannot be turned off.",
         FORBIDDEN: "You don't have permission to change settings.",
         INVALID_NUMBER: "Enter a valid number.",

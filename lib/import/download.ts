@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { enforce, ForbiddenError } from "@/lib/rbac/enforce";
 import { getLocale } from "@/lib/i18n/locale";
 import { XLSX_MIME } from "@/lib/storage/config";
+import { refuseBeforeSetup } from "@/modules/setup/service";
 import { findImportable } from "./registry";
 import { fieldsFor } from "./session";
 import { buildInstructions, buildTemplate, instructionsTitle } from "./template";
@@ -37,6 +38,9 @@ export async function importDownload(
     }
     throw error;
   }
+
+  const refused = await refuseBeforeSetup();
+  if (refused) return refused;
 
   const locale = await getLocale();
 

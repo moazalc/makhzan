@@ -8,6 +8,7 @@ import {
 } from "@/lib/print/config";
 import { PrintBusyError, renderPdf } from "@/lib/print/pdf";
 import { logger } from "@/lib/logger";
+import { refuseBeforeSetup } from "@/modules/setup/service";
 
 // Chromium and a long render: never the edge, never cached.
 export const runtime = "nodejs";
@@ -25,6 +26,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const refused = await refuseBeforeSetup();
+  if (refused) return refused;
 
   const u = request.nextUrl.searchParams.get("u") ?? "";
   if (!u.startsWith("/") || u.startsWith("//")) {
