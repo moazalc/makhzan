@@ -78,12 +78,15 @@ export function remainderFor(target: string, rows: AllocRow[] | undefined): numb
  */
 export function initialRows({
   products,
+  warehouseId = "",
 }: {
   products: AllocProduct[];
+  /** Named up front only when there is just the one to choose. */
+  warehouseId?: string;
   mode?: AllocationMode;
 }): AllocRows {
   return Object.fromEntries(
-    products.map((p) => [p.productId, [{ warehouseId: "", quantity: p.target }]]),
+    products.map((p) => [p.productId, [{ warehouseId, quantity: p.target }]]),
   );
 }
 

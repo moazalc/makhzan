@@ -740,11 +740,15 @@ export type MovementArgs = {
 };
 
 export async function applyMovement(tx: Prisma.TransactionClient, args: MovementArgs) {
-  const level = await tx.stockLevel.findUnique({
-    where: { productId_warehouseId: { productId: args.productId, warehouseId: args.warehouseId } },
-    select: { quantity: true },
-  });
-  const current = level?.quantity ?? new Prisma.Decimal(0);
+  // Locked before it is read, like an account's balance: two movements at once
+  // must not both start from the same count. A part's first movement on a shelf
+  // has no row to lock, so it is made first.
+  const shelf = { productId: args.productId, warehouseId: args.warehouseId };
+  await tx.stockLevel.createMany({ data: shelf, skipDuplicates: true });
+  const [{ quantity: current }] = await tx.$queryRaw<{ quantity: Prisma.Decimal }[]>`
+    SELECT "quantity" FROM "StockLevel"
+    WHERE "productId" = ${args.productId} AND "warehouseId" = ${args.warehouseId}
+    FOR UPDATE`;
   const qtyAfter = current.plus(args.qtyDelta);
   // Policy, not schema (spec §4.2). The column still accepts negatives —
   // corrections must always be writable — but by default a movement that would
@@ -755,11 +759,7 @@ export async function applyMovement(tx: Prisma.TransactionClient, args: Movement
     if (!settings.allowNegativeStock) throw new StockError("INSUFFICIENT_STOCK");
   }
 
-  await tx.stockLevel.upsert({
-    where: { productId_warehouseId: { productId: args.productId, warehouseId: args.warehouseId } },
-    create: { productId: args.productId, warehouseId: args.warehouseId, quantity: qtyAfter },
-    update: { quantity: qtyAfter },
-  });
+  await tx.stockLevel.update({ where: { productId_warehouseId: shelf }, data: { quantity: qtyAfter } });
 
   return tx.stockMovement.create({
     data: {

@@ -165,7 +165,7 @@ export const PRINT_DOCS = {
     papers: ["A4L", "A4"],
     columns: [],
     toggles: [],
-    paths: [/^\/reports\/[^/]+\/print$/],
+    paths: [/^\/reports\/[^/]+\/print$/, /^\/books\/trial-balance\/print$/],
   },
 } satisfies Record<string, DocSpec>;
 

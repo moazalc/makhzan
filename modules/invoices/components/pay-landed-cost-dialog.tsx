@@ -32,7 +32,7 @@ import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { payLandedCostAction, type DialogFormState } from "../actions";
 import type { LandedCostLineRow } from "../service";
-import type { PaymentAccount } from "./pay-vendor-dialog";
+import type { MoneyAccount as PaymentAccount } from "@/modules/banking/components/money-dialog";
 import { accountOptionLabel } from "@/modules/banking/colors";
 
 // Each cost on a shipment is settled its own way. The sea freight is invoiced in

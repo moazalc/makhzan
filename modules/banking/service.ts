@@ -30,6 +30,7 @@ import {
 } from "@/lib/ledger/accounts";
 import { dealRates } from "@/lib/deal-rate";
 import { getMainCurrency, rateOn, rateOnOrNull, rateTypeOf } from "@/lib/fx";
+import { lockRows } from "@/lib/lock";
 import { moveWorth } from "@/lib/book-worth";
 import { worthAtDocument } from "@/lib/main-money";
 import { RATE_PLACES, mainValue, perMainOf } from "@/lib/measure";
@@ -367,11 +368,18 @@ async function creditBalanceOf(
 ): Promise<Prisma.Decimal> {
   // Locked for the same reason as an account's balance: it is read here and
   // written back, and two payments at once must not start from the same figure.
-  const [existing] = await tx.$queryRaw<{ balance: Prisma.Decimal }[]>`
-    SELECT "balance" FROM "CreditBalance"
-    WHERE "counterpartyId" = ${counterpartyId} AND "currency"::text = ${currency} AND "direction"::text = ${direction}
-    FOR UPDATE`;
-  return existing?.balance ?? ZERO;
+  const read = async () => {
+    const [row] = await tx.$queryRaw<{ balance: Prisma.Decimal }[]>`
+      SELECT "balance" FROM "CreditBalance"
+      WHERE "counterpartyId" = ${counterpartyId} AND "currency"::text = ${currency} AND "direction"::text = ${direction}
+      FOR UPDATE`;
+    return row?.balance;
+  };
+  const balance = await read();
+  if (balance) return balance;
+  // A party's first entry has no row to lock, so the party stands in for it.
+  await lockRows(tx, "ThirdParty", counterpartyId);
+  return (await read()) ?? ZERO;
 }
 
 /**
@@ -1454,6 +1462,7 @@ export async function getExpense(id: string) {
 export async function updateExpense(id: string, input: ExpenseInput) {
   await enforce("expenses:manage");
   return prisma.$transaction(async (tx) => {
+    await lockRows(tx, "Expense", id);
     const expense = await tx.expense.findUnique({
       where: { id },
       select: { status: true, paidAmount: true, date: true },
@@ -1509,6 +1518,7 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
   const amount = dec(input.amount);
 
   return prisma.$transaction(async (tx) => {
+    await lockRows(tx, "Expense", id);
     const expense = await tx.expense.findUnique({ where: { id } });
     if (!expense) throw new BankError("EXPENSE_NOT_FOUND");
 
@@ -1576,6 +1586,7 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
 export async function deleteExpense(id: string) {
   await enforce("expenses:manage");
   const { deleted, orphaned } = await prisma.$transaction(async (tx) => {
+    await lockRows(tx, "Expense", id);
     const expense = await tx.expense.findUnique({
       where: { id },
       select: { status: true, paidAmount: true, date: true },
@@ -1613,6 +1624,7 @@ async function moveAdvance(
   employeeId: string,
   delta: Prisma.Decimal,
 ) {
+  await lockRows(tx, "Employee", employeeId);
   const employee = await tx.employee.findUnique({
     where: { id: employeeId },
     select: { advanceOutstanding: true },
@@ -1817,7 +1829,7 @@ export async function createAdvance(input: AdvanceInput) {
       },
     });
 
-    await postTransaction(tx, {
+    const cash = await postTransaction(tx, {
       accountId: input.accountId,
       type: "ADVANCE_OUT",
       amountDelta: deal.inAccount(amount).negated(),
@@ -1826,11 +1838,12 @@ export async function createAdvance(input: AdvanceInput) {
       sourceId: advance.id,
       valueDate: input.date ? new Date(input.date) : null,
       description: input.note ?? employee.name,
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
     });
     await moveAdvance(tx, input.employeeId, amount);
     await postSource(tx, "SALARY_ADVANCE", advance.id, { createdById: user?.id ?? null });
-    return advance;
+    return { ...advance, cashTxnId: cash.id };
   });
 }
 
@@ -1877,7 +1890,7 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
       },
     });
 
-    await postTransaction(tx, {
+    const cash = await postTransaction(tx, {
       accountId: input.accountId,
       type: "ADVANCE_IN",
       amountDelta: deal.inAccount(amount),
@@ -1886,11 +1899,12 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
       sourceId: repayment.id,
       valueDate: input.date ? new Date(input.date) : null,
       description: input.note ?? employee.name,
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
     });
     await moveAdvance(tx, input.employeeId, amount.negated());
     await postSource(tx, "ADVANCE_REPAYMENT", repayment.id, { createdById: user?.id ?? null });
-    return repayment;
+    return { ...repayment, cashTxnId: cash.id };
   });
 }
 
@@ -2008,6 +2022,7 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
   const deduction = dec(input.advanceDeduction ?? "0");
 
   return prisma.$transaction(async (tx) => {
+    await lockRows(tx, "Payslip", payslipId);
     const payslip = await tx.payslip.findUnique({
       where: { id: payslipId },
       include: { employee: { select: { advanceOutstanding: true, name: true } } },
@@ -2057,8 +2072,9 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
       },
     });
 
+    let cashTxnId: string | null = null;
     if (accountId) {
-      await postTransaction(tx, {
+      const cash = await postTransaction(tx, {
         accountId,
         type: "SALARY",
         amountDelta: deal.inAccount(amount).negated(),
@@ -2067,8 +2083,10 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
         sourceId: payment.id,
         valueDate: input.date ? new Date(input.date) : null,
         description: input.note ?? payslip.employee.name,
+        externalRef: input.externalRef ?? null,
         userId: user?.id ?? null,
       });
+      cashTxnId = cash.id;
     }
     if (deduction.greaterThan(0)) {
       await moveAdvance(tx, payslip.employeeId, deduction.negated());
@@ -2082,7 +2100,7 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
       data: { paidAmount, advanceDeducted, status: settled ? "PAID" : "PARTIAL" },
     });
     await postSource(tx, "SALARY_PAYMENT", payment.id, { createdById: user?.id ?? null });
-    return payment;
+    return { ...payment, cashTxnId };
   });
 }
 
@@ -2229,6 +2247,7 @@ export async function repayLoan(loanId: string, input: LoanRepaymentInput) {
   const amount = dec(input.amount);
 
   return prisma.$transaction(async (tx) => {
+    await lockRows(tx, "Loan", loanId);
     const loan = await tx.loan.findUnique({ where: { id: loanId } });
     if (!loan) throw new BankError("LOAN_NOT_FOUND");
     if (loan.status !== "OPEN") throw new BankError("LOAN_SETTLED");
@@ -2265,6 +2284,8 @@ export async function repayLoan(loanId: string, input: LoanRepaymentInput) {
         sourceType: "LOAN",
         sourceId: loan.id,
         valueDate: input.date ? new Date(input.date) : null,
+        description: input.note ?? null,
+        externalRef: input.externalRef ?? null,
         userId: user?.id ?? null,
       });
       cashTxnId = txn.id;
@@ -2309,6 +2330,7 @@ export async function reverseLoan(loanId: string) {
   const user = await getCurrentUser();
 
   return prisma.$transaction(async (tx) => {
+    await lockRows(tx, "Loan", loanId);
     const loan = await tx.loan.findUnique({ where: { id: loanId } });
     if (!loan) throw new BankError("LOAN_NOT_FOUND");
     if (loan.status !== "OPEN") throw new BankError("LOAN_SETTLED");

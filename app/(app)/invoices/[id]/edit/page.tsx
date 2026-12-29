@@ -8,11 +8,11 @@ import {
   getSellableProductPage,
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
-import { OrderBuilder } from "@/modules/invoices/components/order-builder";
+import { DocumentBuilder } from "@/modules/invoices/components/document-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getMainCurrency, perMainRates } from "@/lib/fx";
-import { perMainOf } from "@/modules/invoices/money-view";
+import { getMainCurrency } from "@/lib/fx";
+import { editTargetOf } from "@/modules/invoices/edit-target";
 
 export default async function EditInvoicePage({
   params,
@@ -50,39 +50,16 @@ export default async function EditInvoicePage({
 
   return (
     <Page>
-      <OrderBuilder
+      <DocumentBuilder
+        kind="sale"
         heading={{ title: t.editInvoiceTitle, subtitle: t.editInvoiceSubtitle }}
-        customers={customers.map((c) => ({
-          id: c.id,
-          code: c.code,
-          name: c.name,
-        }))}
+        parties={customers}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}
         extraProducts={onDraft.rows}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
-        mainCurrency={mainCurrency}
-        perMain={await perMainRates()}
-        edit={{
-          id: invoice.id,
-          kind: "invoice",
-          customerId: invoice.customerId ?? "",
-          note: invoice.note ?? "",
-          date: invoice.date.toISOString().slice(0, 10),
-          discountPct: invoice.discountPct.toString(),
-          currency: invoice.currency,
-          perMain: perMainOf(invoice),
-          backHref: `/invoices/${invoice.id}`,
-          lines: lines.map((l) => ({
-            productId: l.productId as string,
-            description: l.description,
-            quantity: l.quantity.toString(),
-            unitPrice: l.unitPrice.toString(),
-            discountPct: l.discountPct.toString(),
-            taxRate: l.taxRate.toString(),
-          })),
-        }}
+        edit={editTargetOf(invoice, "invoice", mainCurrency, `/invoices/${invoice.id}`)}
       />
     </Page>
   );

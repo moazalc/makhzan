@@ -37,6 +37,8 @@ import { cn } from "@/lib/utils";
 // for every pair we handle. Typing on the flipped side stores 1/x, which at the
 // column's six decimals costs about a hundredth of a dinar per nine thousand —
 // far below the rounding already in play, and worth it to never type 0.1111 again.
+const DAY = 86_400_000;
+
 export function RateField({
   id,
   name,
@@ -49,6 +51,7 @@ export function RateField({
   value,
   onValueChange,
   error,
+  bar = false,
 }: {
   id: string;
   name: string;
@@ -69,6 +72,11 @@ export function RateField({
   /** Receives the CANONICAL rate, whichever direction the user typed in. */
   onValueChange: (next: string) => void;
   error?: string;
+  /**
+   * One line, for a document's bar. With no `value` it is only offering: the box
+   * is empty, and typing or tapping a rate is what starts using it.
+   */
+  bar?: boolean;
 }) {
   const { locale, calendar } = useI18n();
   const dict = useDict();
@@ -79,6 +87,7 @@ export function RateField({
   // What is literally in the box. Null means "mirror `value`", which is how an
   // externally-driven change (currency switch, dialog reopen) takes effect.
   const [text, setText] = useState<string | null>(null);
+  const [now] = useState(() => Date.now());
   // The last canonical value WE emitted, so we can tell our own echo apart from
   // a genuine outside change and avoid clobbering what is being typed.
   const emitted = useRef<string | null>(null);
@@ -119,14 +128,16 @@ export function RateField({
   const daily = dailyRate === null ? null : Number(dailyRate);
   const converted = Number(amount) * rate;
 
-  // The two named rates, to tap. A name is lit when its number is the one in the box.
-  const named = bankRate && dailyRate !== null
+  // The two named rates, to tap. A name is lit when its number is the one in the
+  // box. Bank stays in sight, switched off, when nobody has entered it: a button
+  // that is simply not there reads as a feature that is missing.
+  const named = dailyRate !== null
     ? [
         { key: "CASH", label: t.typeCash, rate: dailyRate, since },
-        { key: "BANK", label: t.typeBank, rate: bankRate.rate, since: bankRate.since },
+        { key: "BANK", label: t.typeBank, rate: bankRate?.rate ?? null, since: bankRate?.since ?? null },
       ]
     : [];
-  const picked = named.find((n) => sameNumber(Number(n.rate), rate)) ?? null;
+  const picked = named.find((n) => n.rate !== null && sameNumber(Number(n.rate), rate)) ?? null;
   const shownSince = picked ? picked.since : since;
   const far = (n: number) => n > 0 && Math.abs(rate - n) / n > 0.2;
   const deviates = daily !== null && daily > 0 && rate > 0 && far(daily) && !picked;
@@ -135,6 +146,80 @@ export function RateField({
 
   const num = (v: string | number) =>
     formatNumber(String(v), locale, { maximumFractionDigits: 6 });
+
+  const names = named.map((n) => (
+    <Button
+      key={n.key}
+      type="button"
+      size="sm"
+      variant={n === picked ? "secondary" : "outline"}
+      aria-pressed={n === picked}
+      disabled={n.rate === null}
+      onClick={() => {
+        if (n.rate === null) return;
+        setText(null);
+        onValueChange(n.rate);
+      }}
+    >
+      {n.label} {n.rate !== null && <Expr>{num(flipped ? invert(n.rate) : n.rate)}</Expr>}
+    </Button>
+  ));
+  const noBank = named.length > 0 && !bankRate && <p className="text-muted-foreground text-xs">{t.noBank}</p>;
+  const warning = deviates && dailyShown !== null && (
+    <p className="text-warning text-xs">
+      {fill(t.deviationWarning, {
+        daily: (
+          <Expr>
+            {num(dailyShown)} {quoted}
+          </Expr>
+        ),
+      })}
+    </p>
+  );
+  const age =
+    dailyRate === null ? (
+      <p className="text-muted-foreground text-xs">{t.typeIt}</p>
+    ) : (
+      shownSince && (
+        <p className="text-muted-foreground text-xs">
+          {t.latestFrom.replace("{date}", formatDate(shownSince, { locale, calendar }))}
+        </p>
+      )
+    );
+  const problem = error && <p className="text-destructive text-sm">{error}</p>;
+
+  if (bar) {
+    return (
+      <div className="min-w-0 space-y-1">
+        <Label htmlFor={id} className="text-muted-foreground text-xs font-normal">
+          {t.fields.rate}
+        </Label>
+        <div className="flex flex-wrap items-center gap-2">
+          <bdi dir="ltr" className="flex items-center gap-1.5 text-sm whitespace-nowrap tabular-nums">
+            {num(1)} {unit} =
+            <Input
+              id={id}
+              type="text"
+              inputMode="decimal"
+              dir="ltr"
+              className="w-20 text-end tabular-nums"
+              autoComplete="off"
+              placeholder={dailyShown === null ? undefined : num(dailyShown)}
+              value={shown}
+              onChange={(e) => setShown(e.target.value)}
+            />
+            {quoted}
+          </bdi>
+          {names}
+          {/* Today's rate needs no date; an older one says so before it is picked. */}
+          {(dailyRate === null || (shownSince && now - Date.parse(shownSince) > DAY)) && age}
+          {noBank}
+        </div>
+        {warning}
+        {problem}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-2">
@@ -175,26 +260,8 @@ export function RateField({
         />
         <Code className="text-muted-foreground shrink-0 text-sm">{quoted}</Code>
       </div>
-      {named.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {named.map((n) => (
-            <Button
-              key={n.key}
-              type="button"
-              size="sm"
-              variant={n === picked ? "secondary" : "outline"}
-              aria-pressed={n === picked}
-              onClick={() => {
-                setText(null);
-                emitted.current = n.rate;
-                onValueChange(n.rate);
-              }}
-            >
-              {n.label} <Expr>{num(flipped ? invert(n.rate) : n.rate)}</Expr>
-            </Button>
-          ))}
-        </div>
-      )}
+      {names.length > 0 && <div className="flex flex-wrap gap-2">{names}</div>}
+      {noBank}
       {/* The form posts the canonical rate regardless of which way it was typed. */}
       <input type="hidden" name={name} value={value} />
 
@@ -228,27 +295,9 @@ export function RateField({
         </dl>
       )}
 
-      {deviates && dailyShown !== null && (
-        <p className="text-warning text-xs">
-          {fill(t.deviationWarning, {
-            daily: (
-              <Expr>
-                {num(dailyShown)} {quoted}
-              </Expr>
-            ),
-          })}
-        </p>
-      )}
-      {dailyRate === null ? (
-        <p className="text-muted-foreground text-xs">{t.typeIt}</p>
-      ) : (
-        shownSince && (
-          <p className="text-muted-foreground text-xs">
-            {t.latestFrom.replace("{date}", formatDate(shownSince, { locale, calendar }))}
-          </p>
-        )
-      )}
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      {warning}
+      {age}
+      {problem}
     </div>
   );
 }

@@ -106,6 +106,8 @@ export type DialogFormState = {
   posted?: { entityType: AttachableType; entityId: string };
 };
 
+const cashRow = (id: string | null) => (id ? { entityType: "AccountTransaction" as const, entityId: id } : undefined);
+
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const issue of error.issues) {
@@ -464,8 +466,9 @@ export async function createAdvanceAction(
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
   const employeeId = parsed.data.employeeId;
+  let cashTxnId: string | null;
   try {
-    await createAdvance(parsed.data);
+    ({ cashTxnId } = await createAdvance(parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
@@ -475,7 +478,7 @@ export async function createAdvanceAction(
 
   revalidatePath("/banking");
   revalidatePath(`/banking/employees/${employeeId}`);
-  return { ok: true };
+  return { ok: true, posted: cashRow(cashTxnId) };
 }
 
 export async function createAdvanceRepaymentAction(
@@ -486,8 +489,9 @@ export async function createAdvanceRepaymentAction(
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
   const employeeId = parsed.data.employeeId;
+  let cashTxnId: string | null;
   try {
-    await createAdvanceRepayment(parsed.data);
+    ({ cashTxnId } = await createAdvanceRepayment(parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
@@ -497,7 +501,7 @@ export async function createAdvanceRepaymentAction(
 
   revalidatePath("/banking");
   revalidatePath(`/banking/employees/${employeeId}`);
-  return { ok: true };
+  return { ok: true, posted: cashRow(cashTxnId) };
 }
 
 // --- Payroll: payslips ------------------------------------------------------
@@ -532,8 +536,9 @@ export async function paySalaryAction(
   const parsed = salaryPaymentInputSchema.safeParse(salaryPaymentFormToRaw(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let cashTxnId: string | null;
   try {
-    await paySalary(payslipId, parsed.data);
+    ({ cashTxnId } = await paySalary(payslipId, parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
@@ -544,7 +549,7 @@ export async function paySalaryAction(
   revalidatePath("/banking");
   revalidatePath("/banking/payslips");
   revalidatePath(`/banking/payslips/${payslipId}`);
-  return { ok: true };
+  return { ok: true, posted: cashRow(cashTxnId) };
 }
 
 // --- Loan -------------------------------------------------------------------
@@ -584,8 +589,9 @@ export async function repayLoanAction(
   );
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let cashTxnId: string | null;
   try {
-    await repayLoan(loanId, parsed.data);
+    ({ cashTxnId } = await repayLoan(loanId, parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
@@ -596,7 +602,7 @@ export async function repayLoanAction(
   revalidatePath("/banking");
   revalidatePath("/banking/loans");
   revalidatePath(`/banking/loans/${loanId}`);
-  return { ok: true };
+  return { ok: true, posted: cashRow(cashTxnId) };
 }
 
 // Void a mistaken loan by posting compensating entries. On a domain error

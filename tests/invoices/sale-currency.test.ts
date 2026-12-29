@@ -98,6 +98,18 @@ describe("sale order currency", () => {
     expect(state.errors?._form?.[0]).toBe("FORBIDDEN");
   });
 
+  it("a sale looked at in dinars owes dollars and keeps the rate, down to its invoice", async () => {
+    const setup = await setupSale();
+    const shown = { currency: "LYD", rate: "7.5" };
+    await expect(createOrderAction({}, form({ ...payload(setup, "USD"), shown }))).rejects.toThrow("NEXT_REDIRECT");
+    const order = await prisma.order.findFirstOrThrow();
+    expect(order).toMatchObject({ currency: "USD", shownCurrency: "LYD" });
+    await confirmOrder(order.id);
+    const invoice = await createInvoiceFromOrder(order.id);
+    expect(invoice).toMatchObject({ currency: "USD", shownCurrency: "LYD" });
+    expect(invoice.shownRate?.toString()).toBe("7.5");
+  });
+
   it("a purchase order is saved in the main currency, whatever it was looked at in", async () => {
     const setup = await setupSale();
     const refused = await createPurchaseOrderAction({}, form(payload(setup, "LYD")));

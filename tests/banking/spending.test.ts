@@ -3,7 +3,7 @@ import { perMain as toRate } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { makeThirdParty } from "../helpers/fixtures";
+import { makeEmployee, makeThirdParty } from "../helpers/fixtures";
 import { setJournalMode } from "../helpers/ledger";
 import { netMain, openFailures } from "../ledger/live/helpers";
 import {
@@ -197,5 +197,34 @@ describe("people who owe dollars and pay dinars", () => {
     expect((await prisma.loan.findUniqueOrThrow({ where: { id: loan.id } })).status).toBe("SETTLED");
     expect(await exchangeLoss()).toBe("0.00");
     await agree();
+  });
+});
+
+describe("the bank's reference", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("is kept on salaries, advances and loan repayments, as on every other payment", async () => {
+    const accountId = (
+      await createAccount({ name: "B", type: "CASH", currency: "USD", isDefault: false, openingBalance: "1000" })
+    ).id;
+    const employee = await makeEmployee({ currency: "USD", baseSalary: "100" });
+    const slip = await createPayslip({ employeeId: employee.id, period: "2026-12" });
+    const loan = await createLoan({
+      counterpartyId: (await makeThirdParty()).id, direction: "RECEIVABLE", currency: "USD", principal: "50", accountId,
+    });
+    const pay = { amount: "10", accountId };
+    const rows = [
+      await paySalary(slip.id, { ...pay, externalRef: "R1" }),
+      await createAdvance({ ...pay, employeeId: employee.id, externalRef: "R2" }),
+      await createAdvanceRepayment({ ...pay, employeeId: employee.id, externalRef: "R3" }),
+      await repayLoan(loan.id, { ...pay, externalRef: "R4" }),
+    ];
+    const refs = await Promise.all(
+      rows.map(async (r) => (await prisma.accountTransaction.findUniqueOrThrow({ where: { id: r.cashTxnId! } })).externalRef),
+    );
+    expect(refs).toEqual(["R1", "R2", "R3", "R4"]);
   });
 });

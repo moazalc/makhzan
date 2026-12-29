@@ -91,6 +91,18 @@ function invoiceErrorState(error: InvoiceError): DialogFormState {
   return { errors: { _form: error.detail ? [error.code, error.detail] : [error.code] } };
 }
 
+/** For a one-click button: a refusal goes back to the page, which says why. */
+async function orSayWhy<T>(page: string, work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (error) {
+    if (error instanceof ForbiddenError) redirect(`${page}?error=FORBIDDEN`);
+    if (isPeriodClosed(error)) redirect(`${page}?error=PERIOD_CLOSED`);
+    if (error instanceof InvoiceError || error instanceof FxError) redirect(`${page}?error=${error.code}`);
+    throw error;
+  }
+}
+
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const issue of error.issues) {
@@ -265,13 +277,13 @@ export async function updateVendorInvoiceAction(
 // actions — permission/state errors bubble to the error boundary (the buttons
 // are only rendered when valid).
 export async function confirmOrderAction(id: string): Promise<void> {
-  await confirmOrder(id);
+  await orSayWhy(`/invoices/orders/${id}`, confirmOrder(id));
   revalidatePath("/invoices/orders");
   revalidatePath(`/invoices/orders/${id}`);
 }
 
 export async function cancelOrderAction(id: string): Promise<void> {
-  await cancelOrder(id);
+  await orSayWhy(`/invoices/orders/${id}`, cancelOrder(id));
   revalidatePath("/invoices/orders");
   revalidatePath(`/invoices/orders/${id}`);
 }
@@ -310,7 +322,7 @@ export async function getLastOrderAction(
 // --- Order → Invoice --------------------------------------------------------
 
 export async function createInvoiceFromOrderAction(orderId: string): Promise<void> {
-  const invoice = await createInvoiceFromOrder(orderId);
+  const invoice = await orSayWhy(`/invoices/orders/${orderId}`, createInvoiceFromOrder(orderId));
   revalidatePath(`/invoices/orders/${orderId}`);
   revalidatePath("/invoices");
   redirect(`/invoices/${invoice.id}`);
@@ -794,13 +806,13 @@ export async function createPurchaseOrderAction(
 }
 
 export async function confirmPurchaseOrderAction(id: string): Promise<void> {
-  await confirmOrder(id);
+  await orSayWhy(`/invoices/purchases/orders/${id}`, confirmOrder(id));
   revalidatePath("/invoices/purchases/orders");
   revalidatePath(`/invoices/purchases/orders/${id}`);
 }
 
 export async function cancelPurchaseOrderAction(id: string): Promise<void> {
-  await cancelOrder(id);
+  await orSayWhy(`/invoices/purchases/orders/${id}`, cancelOrder(id));
   revalidatePath("/invoices/purchases/orders");
   revalidatePath(`/invoices/purchases/orders/${id}`);
 }
@@ -856,7 +868,7 @@ export async function receivePurchaseOrderAction(
 // --- PO → Vendor Invoice -----------------------------------------------------
 
 export async function createInvoiceFromPOAction(orderId: string): Promise<void> {
-  const invoice = await createInvoiceFromPO(orderId);
+  const invoice = await orSayWhy(`/invoices/purchases/orders/${orderId}`, createInvoiceFromPO(orderId));
   revalidatePath(`/invoices/purchases/orders/${orderId}`);
   revalidatePath("/invoices/purchases");
   redirect(`/invoices/purchases/${invoice.id}`);

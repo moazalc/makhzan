@@ -1537,7 +1537,7 @@ change:
   not block) when the entered rate deviates from the daily rate by >20%, which
   catches `94` typed for `9.4`.
 - **Vendor/customer currency becomes a suggestion.** The order builder currently
-  hard-derives it (`order-builder.tsx:184`,
+  hard-derives it (`order-builder.tsx:184`, now `document-builder.tsx`,
   `customers.find(...)?.currency ?? "LYD"`) with no way to change it. Make it an
   editable field prefilled from the third party.
 
@@ -2173,7 +2173,8 @@ on every document and shows in the topbar, and the stamp prints in the new
 
 **Note on `eslint` clean:** ✅ resolved 2026-08-19. The two long-standing
 `react-hooks/set-state-in-effect` errors in
-`modules/invoices/components/{order-builder,purchase-order-builder}.tsx` were
+`modules/invoices/components/{order-builder,purchase-order-builder}.tsx` (now one
+`document-builder.tsx`) were
 both the same shape — a price-history lookup clearing its own state
 synchronously on the way into the effect. Fixed by holding the result WITH the
 key of the request that produced it (`{ key, map }`) and deriving the visible

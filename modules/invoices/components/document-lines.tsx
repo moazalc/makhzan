@@ -95,7 +95,7 @@ export function LineList({
     <div ref={scroller}>
       {/* A table in a wide pane, whatever the window: beside the catalogue on a
           small laptop its boxes would be one digit wide. */}
-      <table className="hidden w-full text-sm @[27rem]/pane:table">
+      <table className="hidden w-full text-sm @[36rem]/pane:table">
         {/* Opaque, not translucent: rows scroll under it. */}
         <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground [&_th]:border-b [&_th]:border-foreground/10">
           <tr>
@@ -170,7 +170,7 @@ export function LineList({
       </table>
 
       {/* Stacked below sm */}
-      <ul className="divide-y divide-foreground/5 @[27rem]/pane:hidden">
+      <ul className="divide-y divide-foreground/5 @[36rem]/pane:hidden">
         {lines.map((line) => {
           const id = lookup(line);
           const warn = warningFor?.(line);

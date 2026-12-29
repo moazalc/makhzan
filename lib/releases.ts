@@ -35,6 +35,63 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29-one-screen",
+    version: "1.0.8",
+    date: "2026-12-29",
+    title: { en: "One screen for selling and buying", ar: "شاشة واحدة للبيع والشراء" },
+    items: [
+      {
+        kind: "new",
+        text: {
+          en: "Counter sale, sales orders and purchase orders now use the same screen, with the cash and bank rates always in view.",
+          ar: "البيع النقدي وطلبات البيع وأوامر الشراء صارت بشاشة واحدة، وسعر الكاش وسعر المصرف ظاهران دائمًا.",
+        },
+        href: "/invoices/counter",
+        permission: "invoices:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Tap + once to add a part. Type a quantity first only if you need more than one.",
+          ar: "اضغط + مرة واحدة لإضافة قطعة. أدخل الكمية أولًا فقط إذا احتجت أكثر من واحدة.",
+        },
+        permission: "invoices:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Paying an invoice, an expense, a salary, an advance or a loan now uses the same form, and the save button stays in reach on a phone.",
+          ar: "دفع فاتورة أو مصروف أو راتب أو سلفة أو قرض صار بنموذج واحد، وزر الحفظ يبقى ظاهرًا على الهاتف.",
+        },
+        permission: "banking:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "Pressing a button twice no longer records a payment or an invoice twice, and the page updates right after each action.",
+          ar: "الضغط على الزر مرتين لم يعد يسجّل الدفعة أو الفاتورة مرتين، والصفحة تتحدّث مباشرة بعد كل عملية.",
+        },
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "A supplier invoice now shows as settled after a return, when nothing is left to pay.",
+          ar: "فاتورة المورد تظهر مسدّدة بعد المرتجع عندما لا يبقى شيء للدفع.",
+        },
+        permission: "invoices:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "The trial balance can now be printed.",
+          ar: "يمكن الآن طباعة ميزان المراجعة.",
+        },
+        href: "/books/trial-balance",
+        permission: "books:read",
+      },
+    ],
+  },
+  {
     id: "2026-12-29-two-rates",
     version: "1.0.7",
     date: "2026-12-29",

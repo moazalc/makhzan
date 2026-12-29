@@ -9,20 +9,23 @@ type Props = React.ComponentProps<typeof Select> & {
   allowEmpty?: boolean;
   /** Codes alone, for a narrow box. */
   short?: boolean;
+  /** Offer these instead of the company's: the currencies there is a drawer for. */
+  only?: string[];
 };
 
 /** The company's currencies, and the record's own when it has since been turned off. */
-function useChoices(current: Props["value"]) {
-  const codes: string[] = useCurrencies();
+function useChoices(current: Props["value"], only?: string[]) {
+  const company = useCurrencies();
+  const codes: string[] = only ?? company;
   return current && !codes.includes(String(current)) ? [...codes, String(current)] : codes;
 }
 
 // Currency dropdown over the currencies the company uses. Native <select> so it
 // submits with FormData like our other enum selects. `allowEmpty` renders a
 // blank first option (for optional fields like a third party's currency).
-export function CurrencySelect({ allowEmpty = false, short = false, ...props }: Props) {
+export function CurrencySelect({ allowEmpty = false, short = false, only, ...props }: Props) {
   const { locale } = useI18n();
-  const choices = useChoices(props.value ?? props.defaultValue).map(getCurrency);
+  const choices = useChoices(props.value ?? props.defaultValue, only).map(getCurrency);
   return (
     <Select {...props}>
       {allowEmpty && <option value="">—</option>}

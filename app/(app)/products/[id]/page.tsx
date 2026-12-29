@@ -55,6 +55,7 @@ import { effectivePolicy } from "@/modules/products/pricing";
 import { getSettings } from "@/modules/settings/service";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -282,9 +283,9 @@ export default async function ProductDetailPage({
           <>
             {canArchive && archived && (
               <form action={restoreProductAction.bind(null, record.id)}>
-                <Button type="submit" size="sm">
+                <SubmitButton size="sm">
                   {t.actions.restore}
-                </Button>
+                </SubmitButton>
               </form>
             )}
             {canArchive && !archived && (

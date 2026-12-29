@@ -1,5 +1,6 @@
 import { worthInMain } from "@/lib/main-money";
 import { getCellContext } from "@/components/data-table/context";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { MoneyPair } from "@/components/ui/money-pair";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -119,9 +120,9 @@ export default async function EmployeeDetailPage({
                 />
               ) : (
                 <form action={restoreEmployeeAction.bind(null, employee.id)}>
-                  <Button type="submit" size="sm">
+                  <SubmitButton size="sm">
                     {t.actions.restore}
-                  </Button>
+                  </SubmitButton>
                 </form>
               )}
             </>

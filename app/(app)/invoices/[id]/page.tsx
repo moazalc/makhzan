@@ -1,4 +1,4 @@
-import { MoneyPair, moneyText } from "@/components/ui/money-pair";
+import { MoneyPair, ShownIn, moneyText } from "@/components/ui/money-pair";
 import { worthAtDocument } from "@/lib/main-money";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { getCellContext } from "@/components/data-table/context";
@@ -684,7 +684,12 @@ export default async function InvoiceDetailPage({
       <SummaryStrip>
         <SummaryItem
           label={t.total}
-          value={pair(invoice.total, view.crossCurrency ? invoice.totalMain : null)}
+          value={
+            <>
+              {pair(invoice.total, view.crossCurrency ? invoice.totalMain : null)}
+              <ShownIn amount={invoice.total} doc={invoice} ctx={ctx} />
+            </>
+          }
         />
         {!isCreditNote && (
           <>

@@ -57,6 +57,7 @@ import {
 import type { InvoiceStatus } from "@/lib/generated/prisma/client";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -391,9 +392,9 @@ export default async function ThirdPartyDetailPage({
             )}
             {canArchive && archived && (
               <form action={restoreThirdPartyAction.bind(null, record.id)}>
-                <Button type="submit" size="sm" variant="outline">
+                <SubmitButton size="sm" variant="outline">
                   {t.actions.restore}
-                </Button>
+                </SubmitButton>
               </form>
             )}
             {canEdit && (

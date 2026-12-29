@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   defaultOptions,
@@ -60,6 +61,12 @@ describe("print options", () => {
     expect(docTypeForPath("/products/warehouses/count-sheet")).toBe("countSheet");
     expect(docTypeForPath("/products/warehouses/transfers/abc/print")).toBe("transfer");
     expect(docTypeForPath("/products/warehouses/transfers/new")).toBeNull();
+    // Every print page there is, so a new one can't be left off the list.
+    const pages = readdirSync("app/(print)", { recursive: true, encoding: "utf8" }).filter((p) => p.endsWith("page.tsx")).map(
+      (p) => "/" + p.replaceAll("\\", "/").replace("/page.tsx", "").replaceAll(/\[\w+\]/g, "abc"),
+    );
+    expect(pages.length).toBeGreaterThan(8);
+    expect(pages.filter((p) => !docTypeForPath(p))).toEqual([]);
     expect(docTypeForPath("/settings")).toBeNull();
     expect(docTypeForPath("/invoices/abc/print/../../settings")).toBeNull();
   });

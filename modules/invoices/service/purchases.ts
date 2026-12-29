@@ -15,6 +15,8 @@ import { applyMovement } from "@/modules/warehouses/service";
 import type { OrderInput, PaymentInput, ReceiptInput } from "../schema";
 import { contains, searchWhere } from "@/lib/search";
 import { type SellableProductPage, type SellableProductRow } from "./options";
+import { settledStatus } from "@/lib/invoice-remaining";
+import { lockRows } from "@/lib/lock";
 import { dueDateAtValidation, lockInvoice } from "./sales";
 import {
   InvoiceError,
@@ -229,6 +231,7 @@ export async function createInvoiceFromPO(orderId: string) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
+    await lockRows(tx, "Order", orderId);
     const order = await tx.order.findUnique({
       where: { id: orderId },
       include: { lines: true, invoice: { select: { id: true } } },
@@ -454,6 +457,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // the products on THIS receipt are re-costed, by the qty THIS receipt brings in
     // — a later instalment blends again against the stock this one just added.
     const productIds = [...picked.keys()];
+    await lockRows(tx, "Product", productIds);
     const [onHandRows, products] = await Promise.all([
       tx.stockLevel.groupBy({
         by: ["productId"],
@@ -514,6 +518,7 @@ export async function validateVendorInvoice(id: string, vendorRef: string) {
   const ref = vendorRef.trim();
   if (!ref) throw new InvoiceError("VENDOR_REF_REQUIRED");
   return prisma.$transaction(async (tx) => {
+    await lockInvoice(tx, id);
     const invoice = await tx.invoice.findUnique({
       where: { id },
       include: { lines: true },
@@ -578,6 +583,8 @@ export async function payVendor(input: PaymentInput) {
       select: { currency: true },
     });
     if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+    // Before the account's own lock, as registerPayment does.
+    await lockInvoice(tx, input.allocations.map((a) => a.invoiceId));
 
     const valueDate = input.date ? new Date(input.date) : null;
     const fx = await paymentRates(tx, {
@@ -605,10 +612,6 @@ export async function payVendor(input: PaymentInput) {
 
     for (const alloc of input.allocations) {
       const amount = money(dec(alloc.amount));
-      // Read under the row lock, as registerPayment does: the paid figures
-      // below are written as "what was there plus this", so they must build on
-      // what any concurrent writer (another payment, the USD backfill) commits.
-      await lockInvoice(tx, alloc.invoiceId);
       const invoice = await tx.invoice.findUnique({
         where: { id: alloc.invoiceId },
         select: {
@@ -677,7 +680,7 @@ export async function payVendor(input: PaymentInput) {
         data: {
           paidAmount,
           paidAmountMain: plusMain(invoice.paidAmountMain, settled.amountMain),
-          status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
+          status: settledStatus({ ...invoice, paidAmount }),
         },
       });
     }

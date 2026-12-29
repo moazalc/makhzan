@@ -16,6 +16,7 @@ import {
   AlertDialogDescription,
   AlertDialogClose,
 } from "@/components/ui/alert-dialog";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -163,9 +164,7 @@ export function ConfirmAction({
       {confirmLabel}
     </AlertDialogClose>
   ) : (
-    <Button type="submit" variant={confirmVariant}>
-      {confirmLabel}
-    </Button>
+    <SubmitButton variant={confirmVariant}>{confirmLabel}</SubmitButton>
   );
 
   const footer = (

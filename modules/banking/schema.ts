@@ -201,6 +201,8 @@ export const advanceInputSchema = z.object({
   rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
+  /** The bank's own reference for it. */
+  externalRef: text.optional(),
 });
 export type AdvanceInput = z.infer<typeof advanceInputSchema>;
 
@@ -232,6 +234,8 @@ export const salaryPaymentInputSchema = z.object({
   rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
+  /** The bank's own reference for it. */
+  externalRef: text.optional(),
 });
 export type SalaryPaymentInput = z.infer<typeof salaryPaymentInputSchema>;
 
@@ -257,6 +261,8 @@ export const loanRepaymentInputSchema = z.object({
   rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
+  /** The bank's own reference for it. */
+  externalRef: text.optional(),
 });
 export type LoanRepaymentInput = z.infer<typeof loanRepaymentInputSchema>;
 
@@ -372,6 +378,7 @@ export function advanceFormToRaw(fd: FormData) {
     date: str(fd, "date"),
     rate: str(fd, "rate"),
     note: str(fd, "note"),
+    externalRef: str(fd, "externalRef"),
   };
 }
 
@@ -393,6 +400,7 @@ export function salaryPaymentFormToRaw(fd: FormData) {
     date: str(fd, "date"),
     rate: str(fd, "rate"),
     note: str(fd, "note"),
+    externalRef: str(fd, "externalRef"),
   };
 }
 
@@ -416,6 +424,7 @@ export function loanRepaymentFormToRaw(fd: FormData) {
     date: str(fd, "date"),
     rate: str(fd, "rate"),
     note: str(fd, "note"),
+    externalRef: str(fd, "externalRef"),
   };
 }
 

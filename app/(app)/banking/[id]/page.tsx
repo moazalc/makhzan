@@ -1,6 +1,7 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { worthInMain } from "@/lib/main-money";
 import { getCellContext } from "@/components/data-table/context";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { MoneyPair } from "@/components/ui/money-pair";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -226,9 +227,9 @@ export default async function AccountDetailPage({
             )}
             {canArchive && archived && (
               <form action={restoreAccountAction.bind(null, record.id)}>
-                <Button type="submit" size="sm">
+                <SubmitButton size="sm">
                   {t.actions.restore}
-                </Button>
+                </SubmitButton>
               </form>
             )}
           </>

@@ -3,6 +3,7 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
+import { lockRows } from "@/lib/lock";
 import { nextRef } from "@/lib/sequence";
 import { getCurrentUser } from "@/lib/rbac/session";
 import type { OrderInput } from "../schema";
@@ -290,6 +291,8 @@ export async function createOrder(input: OrderInput) {
         customerId: input.customerId,
         currency: input.currency as Currency,
         ...frozen,
+        shownCurrency: input.shown?.currency ?? null,
+        shownRate: input.shown ? dec(input.shown.rate) : null,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -384,20 +387,41 @@ export async function updatePurchaseOrder(id: string, input: OrderInput) {
   return replaceOrder(id, input, "PURCHASE");
 }
 
-// DRAFT → CONFIRMED: the reservation goes live (soft; never blocks).
-export async function confirmOrder(id: string) {
-  await enforce("invoices:update");
-  const order = await prisma.order.findUnique({ where: { id }, select: { status: true } });
+/** The order, held until the transaction ends so its status can't move under us. */
+async function heldOrder(tx: Prisma.TransactionClient, id: string) {
+  await lockRows(tx, "Order", id);
+  const order = await tx.order.findUnique({ where: { id }, select: { status: true, invoice: { select: { id: true } } } });
   if (!order) throw new InvoiceError("ORDER_NOT_FOUND");
-  if (order.status !== "DRAFT") throw new InvoiceError("ORDER_NOT_DRAFT");
-  return prisma.order.update({ where: { id }, data: { status: "CONFIRMED" } });
+  return order;
 }
 
-// Release the reservation. Allowed from DRAFT or CONFIRMED (before delivery).
+// DRAFT → CONFIRMED: the reservation goes live (soft; never blocks). Asking
+// twice is asking once.
+export async function confirmOrder(id: string) {
+  await enforce("invoices:update");
+  return prisma.$transaction(async (tx) => {
+    const order = await heldOrder(tx, id);
+    if (order.status !== "DRAFT" && order.status !== "CONFIRMED") throw new InvoiceError("ORDER_NOT_DRAFT");
+    return tx.order.update({ where: { id }, data: { status: "CONFIRMED" } });
+  });
+}
+
+// Release the reservation. Allowed until the invoice is issued: from then on the
+// money is owed, and a cancelled purchase could never be received. A draft
+// invoice goes with its order.
 export async function cancelOrder(id: string) {
   await enforce("invoices:update");
-  const order = await prisma.order.findUnique({ where: { id }, select: { status: true } });
-  if (!order) throw new InvoiceError("ORDER_NOT_FOUND");
-  if (order.status === "DELIVERED") throw new InvoiceError("ALREADY_DELIVERED");
-  return prisma.order.update({ where: { id }, data: { status: "CANCELLED" } });
+  return prisma.$transaction(async (tx) => {
+    const order = await heldOrder(tx, id);
+    if (order.status === "DELIVERED") throw new InvoiceError("ALREADY_DELIVERED");
+    if (order.invoice) {
+      await lockRows(tx, "Invoice", order.invoice.id);
+      const { count } = await tx.invoice.updateMany({
+        where: { id: order.invoice.id, status: { in: ["DRAFT", "CANCELLED"] } },
+        data: { status: "CANCELLED" },
+      });
+      if (count === 0) throw new InvoiceError("ORDER_INVOICE_ISSUED");
+    }
+    return tx.order.update({ where: { id }, data: { status: "CANCELLED" } });
+  });
 }

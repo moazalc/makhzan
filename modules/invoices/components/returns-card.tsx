@@ -5,7 +5,8 @@ import { useI18n } from "@/components/providers/i18n-provider";
 import { fill } from "@/components/dashboard/format";
 import { moneyWithMain } from "@/lib/main-money-text";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { RefundCreditNoteDialog, type RefundAccount } from "./refund-credit-note-dialog";
+import type { MoneyAccount as RefundAccount } from "@/modules/banking/components/money-dialog";
+import { RefundCreditNoteDialog } from "./refund-credit-note-dialog";
 import { returnTone } from "../status-tone";
 import type { ReturnStatus } from "../credit-note-status";
 

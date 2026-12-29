@@ -8,11 +8,11 @@ import {
   getSellableProductPage,
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
-import { OrderBuilder } from "@/modules/invoices/components/order-builder";
+import { DocumentBuilder } from "@/modules/invoices/components/document-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getMainCurrency, perMainRates } from "@/lib/fx";
-import { perMainOf } from "@/modules/invoices/money-view";
+import { getMainCurrency } from "@/lib/fx";
+import { editTargetOf } from "@/modules/invoices/edit-target";
 
 export default async function EditOrderPage({
   params,
@@ -47,39 +47,16 @@ export default async function EditOrderPage({
 
   return (
     <Page>
-      <OrderBuilder
+      <DocumentBuilder
+        kind="sale"
         heading={{ title: t.editOrderTitle, subtitle: t.editOrderSubtitle }}
-        customers={customers.map((c) => ({
-          id: c.id,
-          code: c.code,
-          name: c.name,
-        }))}
+        parties={customers}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}
         extraProducts={onDraft.rows}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
-        mainCurrency={mainCurrency}
-        perMain={await perMainRates()}
-        edit={{
-          id: order.id,
-          kind: "order",
-          customerId: order.customerId ?? "",
-          note: order.note ?? "",
-          date: order.date.toISOString().slice(0, 10),
-          discountPct: order.discountPct.toString(),
-          currency: order.currency,
-          perMain: perMainOf(order),
-          backHref: `/invoices/orders/${order.id}`,
-          lines: lines.map((l) => ({
-            productId: l.productId as string,
-            description: l.description,
-            quantity: l.quantity.toString(),
-            unitPrice: l.unitPrice.toString(),
-            discountPct: l.discountPct.toString(),
-            taxRate: l.taxRate.toString(),
-          })),
-        }}
+        edit={editTargetOf(order, "order", mainCurrency, `/invoices/orders/${order.id}`)}
       />
     </Page>
   );

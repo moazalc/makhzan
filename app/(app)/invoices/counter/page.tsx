@@ -7,7 +7,8 @@ import {
   getSellableProductPage,
   getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
-import { CounterSaleBuilder } from "@/modules/invoices/components/counter-sale-builder";
+import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
+import { DocumentBuilder } from "@/modules/invoices/components/document-builder";
 import { Page, PageHeader } from "@/components/layout/page";
 import { Banner } from "@/components/ui/banner";
 
@@ -61,7 +62,10 @@ export default async function CounterSalePage() {
 
   return (
     <Page>
-      <CounterSaleBuilder
+      <DocumentBuilder
+        kind="counter"
+        heading={{ title: t.title, subtitle: t.subtitle }}
+        pageSize={SELLABLE_PAGE_SIZE}
         warehouses={shelves}
         accounts={drawers}
         initialProducts={firstPage.rows}

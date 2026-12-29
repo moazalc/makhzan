@@ -6,6 +6,7 @@ import path from "node:path";
 import fs from "node:fs";
 import dotenv from "dotenv";
 
+const GROUP = process.env.TEST_GROUP ? `_${process.env.TEST_GROUP}` : "";
 const ENV_FILE = path.resolve(import.meta.dirname, "../.env.test");
 
 export function loadTestEnv(): string {
@@ -18,8 +19,15 @@ export function loadTestEnv(): string {
 
   dotenv.config({ path: ENV_FILE, override: true, quiet: true });
 
-  const url = process.env.DATABASE_URL;
+  let url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set by .env.test");
+  // Several runs side by side (TEST_GROUP=1, 2…): each gets a database and an
+  // upload folder of its own. `migrate deploy` creates the database.
+  if (GROUP) {
+    const own = new URL(url);
+    own.pathname += GROUP;
+    url = process.env.DATABASE_URL = own.toString();
+  }
 
   // The guard that matters. resetDb() TRUNCATEs every table, so pointing this
   // suite at the dev or production database would destroy it. Requiring "test"
@@ -44,5 +52,5 @@ export function loadTestEnv(): string {
 /** Throwaway upload root for the suite. Emptied at the start of each run. */
 export const TEST_STORAGE_ROOT = path.resolve(
   import.meta.dirname,
-  ".tmp-storage",
+  `.tmp-storage${GROUP}`,
 );

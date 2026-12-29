@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { getMainCurrency, resolveRate } from "@/lib/fx";
+import { lockRows } from "@/lib/lock";
 import { mainValue, plusMain } from "@/lib/measure";
 import { invoiceRemaining, settledStatus } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
@@ -47,6 +48,7 @@ export async function createInvoiceFromOrder(orderId: string) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
+    await lockRows(tx, "Order", orderId);
     const order = await tx.order.findUnique({
       where: { id: orderId },
       include: { lines: true, invoice: { select: { id: true } } },
@@ -89,6 +91,8 @@ export async function createInvoiceFromOrder(orderId: string) {
         // agreement because the paperwork was slow.
         rateToMain: order.rateToMain,
         rateId: order.rateId,
+        shownCurrency: order.shownCurrency,
+        shownRate: order.shownRate,
         // Carried for the same reason, and previously missed: defaulting to
         // `now()` here silently discarded a backdated order's date the moment
         // its invoice was raised, so the date field on the order was never
@@ -301,6 +305,7 @@ async function validateInvoiceTx(
   userId: string | null,
   { settlesImmediately = false }: { settlesImmediately?: boolean } = {},
 ) {
+  await lockInvoice(tx, id);
   const invoice = await tx.invoice.findUnique({
     where: { id },
     include: { lines: true, customer: { select: { isWalkIn: true } } },
@@ -726,6 +731,8 @@ async function registerPaymentTx(
     select: { currency: true },
   });
   if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+  // Before the account's own lock: a return with a refund takes them in this order too.
+  await lockInvoice(tx, input.allocations.map((a) => a.invoiceId));
 
   const valueDate = input.date ? new Date(input.date) : null;
   const fx = await paymentRates(tx, {
@@ -753,7 +760,6 @@ async function registerPaymentTx(
 
   for (const alloc of input.allocations) {
     let amount = money(dec(alloc.amount));
-    await lockInvoice(tx, alloc.invoiceId);
     const invoice = await tx.invoice.findUnique({
       where: { id: alloc.invoiceId },
       select: {
@@ -866,7 +872,7 @@ async function registerPaymentTx(
   return cashTxn;
 }
 
-/** Re-derives an issued sale invoice's payment status after its figures moved. */
+/** Re-derives an issued invoice's payment status after its figures moved. */
 export async function refreshSettledStatus(tx: Prisma.TransactionClient, id: string) {
   const invoice = await tx.invoice.findUniqueOrThrow({
     where: { id },
@@ -888,8 +894,8 @@ export async function refreshSettledStatus(tx: Prisma.TransactionClient, id: str
  * discount, undo and return each read what is open and then write against it;
  * without the lock two tabs could both see 50 open and both take it.
  */
-export async function lockInvoice(tx: Prisma.TransactionClient, id: string) {
-  await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "id" = ${id} FOR UPDATE`;
+export async function lockInvoice(tx: Prisma.TransactionClient, id: string | string[]) {
+  await lockRows(tx, "Invoice", id);
 }
 
 // ===========================================================================

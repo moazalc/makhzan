@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { cn } from "@/lib/utils";
 import {
@@ -17,11 +18,11 @@ import {
 export function PurchaseOrderActions({
   orderId,
   status,
-  invoiceId,
+  invoice,
 }: {
   orderId: string;
   status: "DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED";
-  invoiceId: string | null;
+  invoice: { id: string; status: string } | null;
 }) {
   const dict = useDict();
   const t = dict.purchases.orderDetail;
@@ -30,7 +31,7 @@ export function PurchaseOrderActions({
     <div className="flex flex-wrap items-center gap-2">
       {/* Quiet and first, as on a sale order: cancelling is final, and it was a
           red button the same size as Confirm, right beside it. */}
-      {(status === "DRAFT" || status === "CONFIRMED") && (
+      {(status === "DRAFT" || status === "CONFIRMED") && (!invoice || invoice.status === "DRAFT") && (
         <ConfirmAction
           title={t.cancel}
           body={t.cancelConfirm}
@@ -55,9 +56,9 @@ export function PurchaseOrderActions({
 
       {status === "DRAFT" && (
         <form action={confirmPurchaseOrderAction.bind(null, orderId)}>
-          <Button type="submit" size="sm">
+          <SubmitButton size="sm">
             {t.confirm}
-          </Button>
+          </SubmitButton>
         </form>
       )}
 
@@ -66,17 +67,17 @@ export function PurchaseOrderActions({
           thing that keeps the landed-cost window open (see receivePurchaseOrder).
           So the route in is always the invoice; from a PO you create the invoice
           first, which is the button below. */}
-      {status === "CONFIRMED" && !invoiceId && (
+      {status === "CONFIRMED" && !invoice && (
         <form action={createInvoiceFromPOAction.bind(null, orderId)}>
-          <Button type="submit" size="sm">
+          <SubmitButton size="sm">
             {t.createInvoice}
-          </Button>
+          </SubmitButton>
         </form>
       )}
 
-      {invoiceId && (
+      {invoice && (
         <Link
-          href={`/invoices/purchases/${invoiceId}`}
+          href={`/invoices/purchases/${invoice.id}`}
           className={cn(buttonVariants({ size: "sm" }))}
         >
           {t.viewInvoice}

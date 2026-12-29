@@ -168,7 +168,7 @@ export function AllocationForm({
 
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
 
-  const [rows, setRows] = useState<AllocRows>(() => initialRows({ products: items }));
+  const [rows, setRows] = useState<AllocRows>(() => initialRows({ products: items, warehouseId: warehouses.length === 1 ? warehouses[0].id : "" }));
   const [compact, setCompact] = useState(items.length > COMPACT_THRESHOLD);
   const [bulkWarehouseId, setBulkWarehouseId] = useState("");
   const [note, setNote] = useState("");
@@ -208,6 +208,13 @@ export function AllocationForm({
     stock: mode === "out" ? stock : undefined,
   });
 
+  /** True when this row asks for more than the source warehouse holds. Only
+   *  meaningful outbound — a receiving warehouse always has room. */
+  const overStock = (productId: string, row: { warehouseId: string; quantity: string }) =>
+    mode === "out" &&
+    !!row.warehouseId &&
+    Number(row.quantity) > stockAt(stock, productId, row.warehouseId);
+
   /**
    * The action bar says what to do next in words. A bare "3 / 5" and a greyed
    * button tell someone that something is wrong but not what, which is exactly
@@ -219,8 +226,13 @@ export function AllocationForm({
     if (over) return { tone: "bad" as const, text: labels.statusOver.replace("{product}", over.label) };
 
     if (mode === "out") {
-      const short = items.filter((p) => productStatus(p.target, rows[p.productId]) !== "complete");
-      if (short.length === 0) return { tone: "good" as const, text: labels.statusReady };
+      if (canSubmit) return { tone: "good" as const, text: labels.statusReady };
+      const incomplete = items.filter((p) => productStatus(p.target, rows[p.productId]) !== "complete");
+      if (incomplete.length === 0 && items.some((p) => rows[p.productId].some((r) => !r.warehouseId))) {
+        return { tone: "todo" as const, text: labels.statusEmpty };
+      }
+      // Counted in full, but more than its warehouse holds.
+      const short = incomplete.length > 0 ? incomplete : items.filter((p) => rows[p.productId].some((r) => overStock(p.productId, r)));
       const named = short.slice(0, 2).map((p) => p.label);
       const rest = short.length - named.length;
       return {
@@ -233,7 +245,7 @@ export function AllocationForm({
     }
 
     const picked = items.filter((p) => allocatedFor(rows[p.productId]) > 0);
-    if (picked.length === 0) return { tone: "todo" as const, text: labels.statusEmpty };
+    if (picked.length === 0 || !canSubmit) return { tone: "todo" as const, text: labels.statusEmpty };
     return { tone: "good" as const, text: labels.statusReady };
   })();
 
@@ -268,13 +280,6 @@ export function AllocationForm({
       className={cn("w-full text-end tabular-nums", CONTROL, bad && "border-destructive")}
     />
   );
-
-  /** True when this row asks for more than the source warehouse holds. Only
-   *  meaningful outbound — a receiving warehouse always has room. */
-  const overStock = (productId: string, row: { warehouseId: string; quantity: string }) =>
-    mode === "out" &&
-    !!row.warehouseId &&
-    Number(row.quantity) > stockAt(stock, productId, row.warehouseId);
 
   return (
     <form id={formId} action={formAction} className="space-y-6">

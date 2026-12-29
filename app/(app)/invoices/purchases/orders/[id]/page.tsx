@@ -20,6 +20,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { Page, PageHeader, PageRef } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { orderTone } from "@/modules/invoices/status-tone";
@@ -105,8 +106,12 @@ export default async function PurchaseOrderDetailPage({
     <MoneyPair amount={v} currency={order.currency} main={worthAtDocument(v, order)} ctx={ctx} sign={sign} />
   );
 
+  const sp = await searchParams;
+  const refused = typeof sp.error === "string" ? sp.error : undefined;
+
   return (
     <Page>
+      {refused && <ErrorBanner>{(dict.invoices.errors as Record<string, string>)[refused] ?? refused}</ErrorBanner>}
       <PageHeader
         title={order.ref}
         breadcrumbs={[{ label: order.ref }]}
@@ -135,7 +140,7 @@ export default async function PurchaseOrderDetailPage({
               {dict.invoices.orderDoc.action}
             </Link>
             {canUpdate && (
-              <PurchaseOrderActions orderId={order.id} status={order.status} invoiceId={inv?.id ?? null} />
+              <PurchaseOrderActions orderId={order.id} status={order.status} invoice={inv ?? null} />
             )}
           </>
         }
@@ -166,7 +171,7 @@ export default async function PurchaseOrderDetailPage({
         )}
       </SummaryStrip>
 
-      <OrderLinesTable order={order} view={view} columns={orderLineColumns({ view, docDiscountPct, received, purchase: true })} raw={await searchParams} locale={locale} />
+      <OrderLinesTable order={order} view={view} columns={orderLineColumns({ view, docDiscountPct, received, purchase: true })} raw={sp} locale={locale} />
 
       {/* Instalments so far — a short-shipped order collects several. */}
       {order.receipts.length > 0 && (

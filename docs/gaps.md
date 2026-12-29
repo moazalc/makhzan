@@ -225,7 +225,7 @@ existing pattern.
 ## No stored default price tier per customer
 
 **What.** The sales picker now lets you add a line at retail OR bulk by clicking
-either figure (`order-builder.tsx`, `addLine(id, tier)`). What it does not do is
+either figure (`document-builder.tsx`, `addLine(id, tier)`). What it does not do is
 *remember*: there is no field on `ThirdParty` saying "this one is a wholesale
 account", so every line is an explicit choice and a keyboard Add (Enter, or the
 ＋ button) still defaults to retail.

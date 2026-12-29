@@ -636,6 +636,7 @@ async function validateCreditNoteTx(
   opts: CreditNoteValidateOptions,
   userId: string | null,
 ) {
+  await lockInvoice(tx, id);
   const note = await tx.invoice.findUnique({
     where: { id },
     include: { lines: true, customer: { select: { isWalkIn: true } } },
@@ -643,6 +644,7 @@ async function validateCreditNoteTx(
   if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
   if (note.type !== "CREDIT_NOTE") throw new InvoiceError("NOT_CREDITABLE");
   if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+  if (note.creditsInvoiceId) await lockInvoice(tx, note.creditsInvoiceId);
   // What is still creditable, RECOMPUTED at the moment the credit becomes
   // real. `createCreditNote` checks this too, but its answer goes stale the
   // instant another draft is raised: a draft deliberately does not reserve
@@ -701,7 +703,6 @@ async function validateCreditNoteTx(
   // the return becomes real, against the invoice as it stands.
   let lateDiscount = ZERO;
   if (isSale && note.creditsInvoiceId) {
-    await lockInvoice(tx, note.creditsInvoiceId);
     const parent = await tx.invoice.findUniqueOrThrow({
       where: { id: note.creditsInvoiceId },
       select: {
@@ -776,8 +777,8 @@ async function validateCreditNoteTx(
     }
   }
 
-  // The invoice it returns may now have nothing left to collect.
-  if (isSale && note.creditsInvoiceId) await refreshSettledStatus(tx, note.creditsInvoiceId);
+  // The invoice it returns may now have nothing left to pay.
+  if (note.creditsInvoiceId) await refreshSettledStatus(tx, note.creditsInvoiceId);
 
   // Stock leg: a sale return comes back IN, a purchase return goes back OUT
   // (which can fail on INSUFFICIENT_STOCK and roll the whole thing back).
@@ -1186,6 +1187,7 @@ export async function refundCreditNote(input: RefundInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
+    await lockInvoice(tx, input.creditNoteId);
     const note = await tx.invoice.findUnique({
       where: { id: input.creditNoteId },
       select: refundNoteSelect,

@@ -30,6 +30,7 @@ import { ago } from "@/modules/third-parties/components/party-overview";
 import { fill } from "@/components/dashboard/format";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -137,9 +138,9 @@ export default async function WarehouseDetailPage({
           <>
             {canArchive && archived && (
               <form action={restoreWarehouseAction.bind(null, record.id)}>
-                <Button type="submit" size="sm">
+                <SubmitButton size="sm">
                   {t.actions.restore}
-                </Button>
+                </SubmitButton>
               </form>
             )}
             {canArchive && !archived && (

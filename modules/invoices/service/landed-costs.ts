@@ -20,6 +20,7 @@ import { receivableOf } from "@/lib/purchase-cost";
 import { splitLateLanded, type LateProduct } from "@/lib/landed-late";
 import { InvoiceError, ONE, ZERO, dec, money } from "./shared";
 import { lockInvoice } from "./sales";
+import { lockRows } from "@/lib/lock";
 
 
 // ===========================================================================
@@ -129,6 +130,7 @@ export async function applyLateLanded(
   const receivable = receivableOf(order.lines, order.receipts, order.discountPct);
   const received = [...receivable].filter(([, r]) => r.received.greaterThan(0));
   const productIds = received.map(([productId]) => productId);
+  await lockRows(tx, "Product", productIds);
   const [stockRows, products] = await Promise.all([
     tx.stockLevel.groupBy({
       by: ["productId"],
@@ -396,6 +398,9 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
   const valueDate = input.date ? new Date(input.date) : null;
 
   return prisma.$transaction(async (tx) => {
+    // The same lock an edit or a delete of these costs takes.
+    const owner = await tx.landedCost.findUnique({ where: { id: input.landedCostId }, select: { invoiceId: true } });
+    if (owner) await lockInvoice(tx, owner.invoiceId);
     const doc = await tx.landedCost.findUnique({
       where: { id: input.landedCostId },
       select: {

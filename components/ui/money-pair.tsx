@@ -53,7 +53,7 @@ export function MoneyPair({
   );
 }
 
-/** "≈ 1,400.00 LYD" and the rate it was looked at with, under a purchase's total. */
+/** "≈ 1,400.00 LYD" and the rate it was looked at with, under a document's total. */
 export function ShownIn({
   amount,
   doc,

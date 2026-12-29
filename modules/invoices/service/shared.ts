@@ -12,6 +12,7 @@ export class InvoiceError extends Error {
       | "ORDER_NOT_FOUND"
       | "DUE_BEFORE_DATE"
       | "ORDER_NOT_DRAFT"
+      | "ORDER_INVOICE_ISSUED"
       | "ORDER_NOT_CONFIRMED"
       | "ALREADY_INVOICED"
       | "INVOICE_NOT_FOUND"

@@ -8,11 +8,11 @@ import {
   getPurchasableProductPage,
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
-import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
+import { DocumentBuilder } from "@/modules/invoices/components/document-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getMainCurrency } from "@/lib/fx";
-import { perMainOf } from "@/modules/invoices/money-view";
+import { editTargetOf } from "@/modules/invoices/edit-target";
 
 export default async function EditPurchaseOrderPage({
   params,
@@ -36,51 +36,21 @@ export default async function EditPurchaseOrderPage({
     ),
   ]);
 
-  // A draft from before purchases were kept in the main currency opens in its own
-  // and is converted when it is saved.
-  const inMain = order.currency === mainCurrency;
-  const shownIn = inMain
-    ? { currency: order.shownCurrency ?? mainCurrency, perMain: order.shownRate?.toString() ?? "" }
-    : { currency: order.currency, perMain: perMainOf(order) };
-
   const locale = await getLocale();
   const t = (await getDictionary(locale)).purchases.form;
 
   return (
     <Page>
-      <PurchaseOrderBuilder
+      <DocumentBuilder
+        kind="purchase"
         heading={{ title: t.editOrderTitle, subtitle: t.editOrderSubtitle }}
-        vendors={vendors.map((v) => ({
-          id: v.id,
-          code: v.code,
-          name: v.name,
-        }))}
+        parties={vendors}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}
         extraProducts={onDraft.rows}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
-        mainCurrency={mainCurrency}
-        edit={{
-          id: order.id,
-          kind: "order",
-          customerId: order.customerId ?? "",
-          note: order.note ?? "",
-          date: order.date.toISOString().slice(0, 10),
-          discountPct: order.discountPct.toString(),
-          ...shownIn,
-          backHref: `/invoices/purchases/orders/${order.id}`,
-          lines: lines.map((l) => ({
-            productId: l.productId as string,
-            description: l.description,
-            quantity: l.quantity.toString(),
-            unitPrice: l.unitPrice.toString(),
-            // Saved in the main currency, whatever it is looked at in.
-            mainPrice: inMain && shownIn.currency !== mainCurrency ? l.unitPrice.toString() : undefined,
-            discountPct: l.discountPct.toString(),
-            taxRate: l.taxRate.toString(),
-          })),
-        }}
+        edit={editTargetOf(order, "order", mainCurrency, `/invoices/purchases/orders/${order.id}`)}
       />
     </Page>
   );

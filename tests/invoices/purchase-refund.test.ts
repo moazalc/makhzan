@@ -154,6 +154,38 @@ describe("purchase credit note refunds", () => {
     await asSuperAdmin();
   });
 
+  it("an invoice with nothing left to pay is PAID, whichever came first", async () => {
+    for (const paidFirst of [true, false]) {
+      const s = await setup();
+      const { order, invoice } = await vendorInvoice(s, `V-${paidFirst}`);
+      await receiveAll(order.id, s);
+      const pay = () =>
+        payVendor({
+          customerId: s.vendorId,
+          accountId: s.accountId,
+          allocations: [{ invoiceId: invoice.id, amount: "400" }],
+        });
+      const giveBack = async () => {
+        const [line] = await getInvoiceCreditables(invoice.id);
+        const note = await createCreditNote({
+          invoiceId: invoice.id,
+          returnToStock: true,
+          lines: [{ invoiceLineId: line.lineId, quantity: "2", warehouseId: s.warehouseId }],
+        });
+        await validateCreditNote(note.id, { returnToStock: true, warehouseId: s.warehouseId });
+      };
+      if (paidFirst) {
+        await pay();
+        await giveBack();
+      } else {
+        await giveBack();
+        await pay();
+      }
+      const after = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+      expect(after.status).toBe("PAID");
+    }
+  });
+
   it("settling in cash at validation brings the money back into the account", async () => {
     const s = await setup();
     const invoice = await paidVendorInvoice(s);
