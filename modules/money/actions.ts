@@ -7,7 +7,10 @@ import type { ShownRates } from "@/lib/cross-rate";
 import { shownRates } from "./shown-rates";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { isPeriodClosed } from "@/lib/ledger/shadow";
+import { recordDailyRates } from "./daily";
 import {
+  dailyRatesFormToRaw,
+  dailyRatesSchema,
   exchangeRateCorrectionSchema,
   exchangeRateFormToRaw,
   exchangeRateInputSchema,
@@ -53,6 +56,28 @@ export async function recordExchangeRateAction(
 
   revalidatePath("/settings/exchange-rates");
   // Every rate box reads the rates from the shared layout.
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** The daily prompt: today's cash and bank rates, from the shell's dialog. */
+export async function recordDailyRatesAction(
+  _prev: MoneyFormState,
+  formData: FormData,
+): Promise<MoneyFormState> {
+  const parsed = dailyRatesSchema.safeParse(dailyRatesFormToRaw(formData));
+  if (!parsed.success) return { errors: { _form: [parsed.error.issues[0].message] } };
+
+  try {
+    await recordDailyRates(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
+    if (error instanceof MoneyError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  // Every rate box, and the prompt itself, live under the shared layout.
   revalidatePath("/", "layout");
   return { ok: true };
 }

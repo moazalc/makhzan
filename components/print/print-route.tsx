@@ -49,6 +49,7 @@ export async function PrintRoute({
   heading,
   fileName,
   available,
+  currencies = [],
   render,
 }: {
   type: PrintDocType;
@@ -60,6 +61,8 @@ export async function PrintRoute({
   fileName: string;
   /** Column keys this particular document has data for (default: all). */
   available?: string[];
+  /** The currencies this document can be shown in, the one it opens on first. */
+  currencies?: string[];
   render: (ctx: PrintRenderContext) => React.ReactNode;
 }) {
   const uiLocale = await getLocale();
@@ -117,7 +120,8 @@ export async function PrintRoute({
   return (
     <PrintScreen
       type={type}
-      initial={initial}
+      initial={{ ...initial, currency: currencies[0] ?? null }}
+      currencies={currencies}
       backHref={backHref}
       heading={heading(dict)}
       papers={spec.papers.map((p) => ({ value: p, label: t.papers[p] }))}
@@ -137,6 +141,7 @@ export async function PrintRoute({
         preview: t.preview,
         paper: t.paper,
         language: t.language,
+        currency: t.currency,
         columns: t.columns,
         all: t.all,
         always: t.always,

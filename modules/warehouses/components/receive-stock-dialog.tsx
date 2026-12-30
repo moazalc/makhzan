@@ -166,10 +166,10 @@ export function ReceiveStockDialog({
                         <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.ref}</td>
                         <td className="px-3 py-2">{p.label}</td>
                         <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                          {p.alternativeNumber ?? "—"}
+                          <bdi dir="ltr">{p.alternativeNumber ?? "—"}</bdi>
                         </td>
                         <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                          {p.oemNumber ?? "—"}
+                          <bdi dir="ltr">{p.oemNumber ?? "—"}</bdi>
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
                         <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>

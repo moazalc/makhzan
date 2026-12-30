@@ -88,7 +88,7 @@ export function stockColumns({
       id: "oemNumber",
       header: header("oemNumber"),
       cell: (row) => (
-        <span className="font-mono text-xs">{row.product.oemNumber ?? "—"}</span>
+        <bdi dir="ltr" className="font-mono text-xs">{row.product.oemNumber ?? "—"}</bdi>
       ),
       exportValue: (row) => row.product.oemNumber,
     },

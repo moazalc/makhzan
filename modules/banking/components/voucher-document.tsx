@@ -54,7 +54,7 @@ import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
  * a mistake.
  */
 const PAD_CSS = `
-  .voucher-pad { font-family: var(--font-plex-sans), ui-sans-serif, sans-serif; }
+  .voucher-pad { font-family: var(--font-plex-arabic), var(--font-plex-sans), sans-serif; }
   .voucher-pad-ar { font-family: var(--font-naskh), "Traditional Arabic", serif; }
 
   .pad-org { font-size: 12pt; font-weight: 700; line-height: 1.25; }
@@ -67,7 +67,7 @@ const PAD_CSS = `
   .pad-serial {
     border: 1pt solid #000;
     padding: 1mm 2.5mm;
-    font-family: var(--font-plex-mono), ui-monospace, monospace;
+    font-family: var(--font-plex-mono), var(--font-plex-arabic), ui-monospace, monospace;
     font-size: 9pt;
     letter-spacing: .01em;
     white-space: nowrap;
@@ -114,7 +114,7 @@ const PAD_CSS = `
     font-weight: 700;
     text-align: center;
     font-variant-numeric: tabular-nums;
-    font-family: var(--font-plex-sans), ui-sans-serif, sans-serif;
+    font-family: var(--font-plex-arabic), var(--font-plex-sans), sans-serif;
   }
 
   .pad-fx { font-size: 8.5pt; color: #52525b; padding-top: 1.5mm; text-align: center; }

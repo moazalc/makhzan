@@ -253,7 +253,7 @@
   /* A reference, a product code, an account number: anything the reader will
      compare character by character against another piece of paper. */
   .doc-code {
-    font-family: var(--font-plex-mono), ui-monospace, monospace;
+    font-family: var(--font-plex-mono), var(--font-plex-arabic), ui-monospace, monospace;
     font-size: 8.5pt;
     letter-spacing: 0.01em;
   }

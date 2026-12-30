@@ -26,6 +26,7 @@ type Labels = {
   preview: string;
   paper: string;
   language: string;
+  currency: string;
   columns: string;
   all: string;
   always: string;
@@ -62,6 +63,7 @@ export function PrintScreen({
   backHref,
   heading,
   papers,
+  currencies,
   toggles,
   columns,
   labels,
@@ -71,6 +73,7 @@ export function PrintScreen({
   backHref: string;
   heading: string;
   papers: { value: Paper; label: string }[];
+  currencies: string[];
   toggles: { key: PrintToggle; label: string }[];
   columns: { key: string; label: string; locked: boolean; money: boolean }[];
   labels: Labels;
@@ -195,6 +198,14 @@ export function PrintScreen({
             />
           )}
           <Segmented label={labels.language} value={opts.lang} options={LANGS} onChange={(v) => set("lang", v)} />
+          {currencies.length > 1 && (
+            <Segmented
+              label={labels.currency}
+              value={opts.currency ?? currencies[0]}
+              options={currencies.map((c) => ({ value: c, label: c }))}
+              onChange={(v) => set("currency", v)}
+            />
+          )}
 
           {columns.length > 0 && (
             <section className="flex flex-col gap-1">

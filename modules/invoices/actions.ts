@@ -439,9 +439,8 @@ export async function sellAtCounterAction(
   revalidatePath("/invoices");
   revalidatePath("/banking");
   revalidatePath("/products/warehouses");
-  // Straight to the receipt: the next thing that happens is that it is handed
-  // over, so the print view is the destination, not the invoice detail page.
-  redirect(`/invoices/${sold.id}/print`);
+  // Which button was pressed: the receipt to hand over, or the invoice itself.
+  redirect(formData.get("then") === "print" ? `/invoices/${sold.id}/print` : `/invoices/${sold.id}`);
 }
 
 // --- Payment ----------------------------------------------------------------

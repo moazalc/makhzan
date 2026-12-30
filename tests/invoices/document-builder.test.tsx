@@ -122,6 +122,14 @@ const submit = () => container.querySelector<HTMLButtonElement>('button[type="su
 /** The rate the document is saved with, whichever way the kind carries it. */
 const savedRate = (kind: Kind) => (kind === "counter" ? payload().rate : payload().shown?.rate);
 
+it("only the counter has a second button, which asks for the receipt", async () => {
+  const buttons = () => [...container.querySelectorAll<HTMLButtonElement>('button[type="submit"]')].map((b) => [b.textContent, b.name, b.value]);
+  await render("counter");
+  expect(buttons()).toEqual([["Sell", "", ""], ["Sell & print", "then", "print"]]);
+  await render("sale");
+  expect(buttons()).toHaveLength(1);
+});
+
 describe.each(KINDS)("%s", (kind) => {
   const price = PRICE[kind][1];
 

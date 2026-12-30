@@ -42,7 +42,8 @@ export class MoneyError extends Error {
       | "BASE_CURRENCY" // tried to record a rate for the main currency itself
       | "NOT_FOUND" // the rate being corrected does not exist
       | "ALREADY_CORRECTED" // that rate was corrected already: correct the correction
-      | "SAME_RATE", // the correction is the number it corrects
+      | "SAME_RATE" // the correction is the number it corrects
+      | "REQUIRED", // the daily prompt with nothing filled in
   ) {
     super(code);
     this.name = "MoneyError";
@@ -154,7 +155,8 @@ export async function getLatestRates(): Promise<LatestRate[]> {
   );
 }
 
-async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
+/** One rate row, inside a caller's command. The daily prompt writes several. */
+export async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
   const main = await getMainCurrency();
   if (input.currency === main) throw new MoneyError("BASE_CURRENCY");
   // Today (or no day) takes effect NOW. A missed earlier day is entered from

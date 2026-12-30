@@ -322,10 +322,10 @@ export function TransferBuilder({
                           </PhoneLine>
                         </td>
                         <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
-                          {p.alternativeNumber ?? "—"}
+                          <bdi dir="ltr">{p.alternativeNumber ?? "—"}</bdi>
                         </td>
                         <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
-                          {p.oemNumber ?? "—"}
+                          <bdi dir="ltr">{p.oemNumber ?? "—"}</bdi>
                         </td>
                         <td className={cn(WIDE_COL, "text-muted-foreground")}>
                           {p.manufacturer ?? "—"}

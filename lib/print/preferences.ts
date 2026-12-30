@@ -40,7 +40,7 @@ export async function rememberedOptions(type: PrintDocType, uiLocale: Locale): P
     select: { printOptions: true },
   });
   const stored = (pref?.printOptions as Record<string, unknown> | null)?.[type];
-  return { ...sanitizeOptions(type, stored, base), copy: false };
+  return { ...sanitizeOptions(type, stored, base), copy: false, currency: null };
 }
 
 /** Stores this user's choices for one document type, leaving the others alone. */
@@ -54,6 +54,7 @@ export async function storeOptions(type: PrintDocType, opts: PrintOptions): Prom
   const all = { ...((pref?.printOptions as Record<string, unknown> | null) ?? {}) };
   const kept: Partial<PrintOptions> = { ...opts };
   delete kept.copy;
+  delete kept.currency;
   all[type] = kept;
   const json = all as Prisma.InputJsonValue;
   await prisma.userPreference.upsert({

@@ -8,6 +8,7 @@ import {
   Loader2,
   Search,
 } from "lucide-react";
+import { isolate } from "@/lib/bidi";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -458,7 +459,8 @@ export const QTY_COL = "w-16 @xl/pane:w-24";
  * shown once and never twice.
  */
 export function SecondaryLine({ values }: { values: (string | null | undefined)[] }) {
-  const sub = values.filter(Boolean).join(" · ");
+  // Each keeps its own direction: a part number is Latin however the page runs.
+  const sub = values.filter((v): v is string => Boolean(v)).map(isolate).join(" · ");
   if (!sub) return null;
   return <span className="block truncate text-xs text-muted-foreground @6xl/pane:hidden">{sub}</span>;
 }

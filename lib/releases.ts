@@ -35,6 +35,46 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-30-daily-rates",
+    version: "1.0.9",
+    date: "2026-12-30",
+    title: { en: "Today's rates, and receipts in dinars", ar: "أسعار اليوم، والإيصال بالدينار" },
+    items: [
+      {
+        kind: "new",
+        text: {
+          en: "Each day the app asks for the cash and bank rates again. The last ones are already filled in, so an unchanged day is one press.",
+          ar: "عاد التطبيق يسأل كل يوم عن سعر الكاش وسعر المصرف. آخر الأسعار معبّأة مسبقًا، فاليوم الذي لم يتغيّر فيه شيء يكفيه ضغطة واحدة.",
+        },
+        permission: "settings:manage",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "A sale paid in dinars can be printed in dinars or dollars: choose the currency on the print screen.",
+          ar: "البيع المدفوع بالدينار يُطبع بالدينار أو بالدولار: اختر العملة من شاشة الطباعة.",
+        },
+        permission: "invoices:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Counter sale has two buttons: Sell opens the invoice, Sell & print opens the receipt.",
+          ar: "البيع النقدي صار بزرّين: «بيع» يفتح الفاتورة، و«بيع وطباعة» يفتح الإيصال.",
+        },
+        href: "/invoices/counter",
+        permission: "invoices:create",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "Arabic names on a printed document are joined correctly when the app is in English, and part numbers read the same way everywhere.",
+          ar: "الأسماء العربية في المستندات المطبوعة تظهر متصلة الحروف حتى والتطبيق بالإنجليزية، وأرقام القطع تُقرأ بالاتجاه نفسه في كل مكان.",
+        },
+      },
+    ],
+  },
+  {
     id: "2026-12-29-one-screen",
     version: "1.0.8",
     date: "2026-12-29",

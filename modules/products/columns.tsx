@@ -76,7 +76,7 @@ export const productColumns: Column<ProductRowWithStock>[] = [
     id: "alternativeNumber",
     header: header("alternativeNumber"),
     cell: (row) => (
-      <span className="font-mono text-xs">{row.alternativeNumber ?? "—"}</span>
+      <bdi dir="ltr" className="font-mono text-xs">{row.alternativeNumber ?? "—"}</bdi>
     ),
     exportValue: (row) => row.alternativeNumber,
   },
@@ -84,7 +84,7 @@ export const productColumns: Column<ProductRowWithStock>[] = [
     id: "oemNumber",
     header: header("oemNumber"),
     cell: (row) => (
-      <span className="font-mono text-xs">{row.oemNumber ?? "—"}</span>
+      <bdi dir="ltr" className="font-mono text-xs">{row.oemNumber ?? "—"}</bdi>
     ),
     exportValue: (row) => row.oemNumber,
   },

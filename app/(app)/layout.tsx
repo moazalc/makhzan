@@ -12,6 +12,9 @@ import { getBrandingPaths, getOrganizationName } from "@/modules/organization/se
 import { getSettings } from "@/modules/settings/service";
 import { getWhatsNew } from "@/modules/whats-new/service";
 import { WhatsNewToast } from "@/modules/whats-new/components/whats-new-toast";
+import { can } from "@/lib/rbac/access";
+import { missingDailyRates } from "@/modules/money/daily";
+import { DailyRatePrompt } from "@/modules/money/components/daily-rate-prompt";
 import { shownRates } from "@/modules/money/shown-rates";
 import { RatesProvider } from "@/components/providers/rates-provider";
 import { getLocale } from "@/lib/i18n/locale";
@@ -32,7 +35,7 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [theme, sidebarState, branding, org, settings, whatsNew, locale, rates] = await Promise.all([
+  const [theme, sidebarState, branding, org, settings, whatsNew, locale, rates, missingRates] = await Promise.all([
     getTheme(),
     getSidebarState(),
     // Ungated, like every other branding read (§6.3 finding 10): the shell is
@@ -45,6 +48,8 @@ export default async function AppLayout({
     getWhatsNew(),
     getLocale(),
     shownRates(),
+    // Asked only of someone who may enter them.
+    can(user, "settings:manage") ? missingDailyRates() : [],
   ]);
   if (!settings.setupComplete) redirect("/setup");
   // One toast however many updates were missed: the newest, or a count.
@@ -90,6 +95,9 @@ export default async function AppLayout({
         <NavProvider initialState={sidebarState}>
           {announcement && (
             <WhatsNewToast {...announcement} seeLabel={wn.see} dismissLabel={wn.dismiss} />
+          )}
+          {missingRates.length > 0 && (
+            <DailyRatePrompt missing={missingRates} mainCurrency={settings.mainCurrency} />
           )}
           <div className="flex min-h-0 flex-1 flex-col">
             <Topbar

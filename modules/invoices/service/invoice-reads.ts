@@ -548,6 +548,7 @@ export async function getInvoiceForPrint(id: string) {
             state: true,
             postalCode: true,
             country: true,
+            isWalkIn: true,
           },
         },
       },
@@ -562,13 +563,15 @@ export async function getInvoiceForPrint(id: string) {
     [],
   );
   const { allocations, discounts, creditNotes, ...rest } = invoice;
+  const paidIn = dinarPayments(invoice.currency, await getMainCurrency(), allocations);
   return {
     invoice: {
       ...rest,
       returned: creditedTotal(creditNotes),
       refundedBack: refundedTotal(creditNotes),
       rounding: discounts.reduce((sum, d) => sum.plus(d.amount), new Prisma.Decimal(0)),
-      dinarPayments: dinarPayments(invoice.currency, await getMainCurrency(), allocations),
+      dinarPayments: paidIn,
+      paidOnlyInDinars: paidIn.length > 0 && paidIn.length === allocations.length,
       lines: invoice.lines.map((l) => {
         const product = l.productId ? labels.product.get(l.productId) : undefined;
         return { ...l, productRef: product?.ref ?? null, ...productMarkings(product) };

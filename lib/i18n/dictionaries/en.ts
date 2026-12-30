@@ -1737,6 +1737,13 @@ const en = {
     },
   },
   money: {
+    daily: {
+      title: "Today's rates",
+      intro: "Check today's rates before you start. The boxes show the last ones entered: change what moved, then save.",
+      save: "Save rates",
+      saving: "Saving…",
+      later: "Later",
+    },
     rates: {
       title: "Exchange rates",
       subtitle:
@@ -2747,7 +2754,8 @@ const en = {
       title: "Counter sale",
       subtitle: "Sell to a walk-in: take the money now, no account needed.",
       action: "Counter sale",
-      submit: "Sell & print",
+      submit: "Sell",
+      submitPrint: "Sell & print",
       warehouse: "Sell from",
       account: "Cash into",
       customerDetails: "Customer (optional)",
@@ -4095,6 +4103,7 @@ const en = {
     paper: "Paper size",
     papers: { A4: "A4", A5: "A5", A4L: "A4 landscape" },
     language: "Document language",
+    currency: "Currency",
     columns: "Table columns",
     all: "All",
     always: "Always",

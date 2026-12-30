@@ -69,14 +69,14 @@ export function purchaseLineColumns(
       header: header("altNumber"),
       sortable: true,
       exportValue: (l) => l.product?.alternativeNumber ?? null,
-      cell: (l) => l.product?.alternativeNumber ?? dash,
+      cell: (l) => <bdi dir="ltr">{l.product?.alternativeNumber ?? dash}</bdi>,
     },
     {
       id: "oem",
       header: header("oem"),
       sortable: true,
       exportValue: (l) => l.product?.oemNumber ?? null,
-      cell: (l) => l.product?.oemNumber ?? dash,
+      cell: (l) => <bdi dir="ltr">{l.product?.oemNumber ?? dash}</bdi>,
     },
     {
       id: "manufacturer",

@@ -140,8 +140,8 @@ export function CataloguePanel({
                       </span>
                     </PhoneLine>
                   </td>
-                  <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>{p.alternativeNumber ?? "—"}</td>
-                  <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>{p.oemNumber ?? "—"}</td>
+                  <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}><bdi dir="ltr">{p.alternativeNumber ?? "—"}</bdi></td>
+                  <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}><bdi dir="ltr">{p.oemNumber ?? "—"}</bdi></td>
                   <td className={cn(WIDE_COL, "text-muted-foreground")}>{p.manufacturer ?? "—"}</td>
                   <td className={cn(WIDE_COL, "text-muted-foreground")}>{p.carName ?? "—"}</td>
                   {/* The figure on the button is the figure the tap puts on the line. */}

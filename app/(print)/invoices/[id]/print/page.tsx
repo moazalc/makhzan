@@ -4,6 +4,7 @@ import { getPrintableInvoice } from "@/modules/invoices/queries";
 import { InvoiceDocument } from "@/modules/invoices/components/invoice-document";
 import { PrintRoute } from "@/components/print/print-route";
 import { invoiceColumns } from "@/modules/invoices/components/print-columns";
+import { inPaidCurrency, paidCurrency } from "@/modules/invoices/print-currency";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -22,6 +23,10 @@ export default async function InvoicePrintPage({
   if (!data || data.invoice.direction !== "SALE") notFound();
   const { invoice } = data;
   const number = invoice.number ?? invoice.ref;
+  // A sale paid in dinars can print in either; a counter receipt opens on the
+  // money that was handed over.
+  const paid = paidCurrency(invoice);
+  const currencies = !paid ? [] : invoice.customer.isWalkIn ? [paid, invoice.currency] : [invoice.currency, paid];
 
   return (
     <PrintRoute
@@ -33,9 +38,10 @@ export default async function InvoicePrintPage({
       }
       fileName={number}
       available={invoiceColumns(invoice.lines)}
+      currencies={currencies}
       render={({ view, locale, calendar, dict, terms, stamp }) => (
         <InvoiceDocument
-          invoice={invoice}
+          invoice={paid && view.currency === paid ? inPaidCurrency(invoice) : invoice}
           org={data.org}
           customer={invoice.customer}
           locale={locale}

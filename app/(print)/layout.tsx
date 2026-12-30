@@ -25,6 +25,10 @@ export default async function PrintLayout({ children }: { children: React.ReactN
           backdrop, and the pagination rules below, which were measured against
           Gecko's fragmentation behaviour rather than guessed. */}
       <style>{`
+        /* Whatever language the reader's app is in: Plex Arabic carries the Latin
+           letters too. With only the Latin face named, the server's Chromium falls
+           back to a font that draws Arabic letters unjoined. */
+        .print-root { font-family: var(--font-plex-arabic), var(--font-plex-sans), sans-serif; }
         @media screen {
           .print-root { background: #71717a1a; padding: 2rem 1rem; min-height: 100%; }
           .doc-sheet { box-shadow: 0 2px 16px rgb(0 0 0 / 0.18); }

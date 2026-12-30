@@ -27,7 +27,7 @@ export function invoiceLineColumns(view: MoneyView): Column<InvoiceDetailLine>[]
     <span className="tabular-nums">{formatMoney(view.m(v), view.currency, locale)}</span>
   );
   const code = (value: string | null | undefined) => (
-    <span className="font-mono text-xs">{value || dash}</span>
+    <bdi dir="ltr" className="font-mono text-xs">{value || dash}</bdi>
   );
 
   return [

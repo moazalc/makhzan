@@ -201,6 +201,8 @@ export function pageMargins(paper: Paper) {
 export type PrintOptions = {
   paper: Paper;
   lang: DocLang;
+  /** The currency the figures are shown in; null is the document's own. Never remembered. */
+  currency: string | null;
   /** Unticked columns. Stored as the hidden set so a column added later shows. */
   hidden: string[];
   prices: boolean;
@@ -224,6 +226,7 @@ export function defaultOptions(
   return {
     paper,
     lang: init.lang,
+    currency: null,
     hidden: [...hidden],
     prices: true,
     notes: true,
@@ -247,6 +250,7 @@ export function sanitizeOptions(type: PrintDocType, raw: unknown, base: PrintOpt
   return {
     paper: spec.papers.includes(r.paper as Paper) ? (r.paper as Paper) : base.paper,
     lang: r.lang === "ar" || r.lang === "en" ? r.lang : base.lang,
+    currency: typeof r.currency === "string" && /^[A-Z]{3}$/.test(r.currency) ? r.currency : base.currency,
     hidden: Array.isArray(r.hidden)
       ? [...new Set(r.hidden.filter((k): k is string => typeof k === "string" && columnKeys.has(k)))]
       : base.hidden,
@@ -263,12 +267,13 @@ export function sanitizeOptions(type: PrintDocType, raw: unknown, base: PrintOpt
 // filters in the same query string.
 
 export const RENDER_PARAM = "p_render";
-const KEYS = { paper: "p_paper", lang: "p_lang", hide: "p_hide", off: "p_off", copy: "p_copy" };
+const KEYS = { paper: "p_paper", lang: "p_lang", currency: "p_cur", hide: "p_hide", off: "p_off", copy: "p_copy" };
 
 export function optionsToQuery(opts: PrintOptions): URLSearchParams {
   const q = new URLSearchParams();
   q.set(KEYS.paper, opts.paper);
   q.set(KEYS.lang, opts.lang);
+  if (opts.currency) q.set(KEYS.currency, opts.currency);
   if (opts.hidden.length) q.set(KEYS.hide, opts.hidden.join(","));
   const off = PRINT_TOGGLES.filter((t) => !opts[t]);
   if (off.length) q.set(KEYS.off, off.join(","));
@@ -292,6 +297,7 @@ export function optionsFromQuery(type: PrintDocType, query: QueryLike, base: Pri
     {
       paper: first(query[KEYS.paper]),
       lang: first(query[KEYS.lang]),
+      currency: first(query[KEYS.currency]),
       hidden: query[KEYS.hide] === undefined ? undefined : list(query[KEYS.hide]),
       prices: !off.has("prices"),
       notes: !off.has("notes"),
@@ -313,6 +319,7 @@ export function isPrintParam(key: string): boolean {
 export type PrintView = {
   paper: Paper;
   lang: DocLang;
+  currency: string | null;
   copy: boolean;
   /** Whether a column prints. Unknown keys print: a document's own columns win. */
   col: (key: string) => boolean;
@@ -336,6 +343,7 @@ export function printView(type: PrintDocType, opts: PrintOptions): PrintView {
   return {
     paper: opts.paper,
     lang: opts.lang,
+    currency: opts.currency,
     copy: opts.copy,
     prices,
     notes: on("notes"),

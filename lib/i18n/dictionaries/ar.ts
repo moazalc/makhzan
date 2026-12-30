@@ -1671,6 +1671,13 @@ const ar: Dictionary = {
     },
   },
   money: {
+    daily: {
+      title: "أسعار اليوم",
+      intro: "راجع أسعار اليوم قبل البدء. الخانات تعرض آخر أسعار أُدخلت: غيّر ما تغيّر ثم احفظ.",
+      save: "حفظ الأسعار",
+      saving: "جارٍ الحفظ…",
+      later: "لاحقًا",
+    },
     rates: {
       title: "أسعار الصرف",
       subtitle:
@@ -2669,7 +2676,8 @@ const ar: Dictionary = {
       title: "بيع نقدي",
       subtitle: "بيع لزبون عابر: تقبض المبلغ فورًا، دون فتح حساب.",
       action: "بيع نقدي",
-      submit: "بيع وطباعة",
+      submit: "بيع",
+      submitPrint: "بيع وطباعة",
       warehouse: "البيع من",
       account: "النقد إلى",
       customerDetails: "الزبون (اختياري)",
@@ -3977,6 +3985,7 @@ const ar: Dictionary = {
     paper: "حجم الورق",
     papers: { A4: "A4", A5: "A5", A4L: "A4 بالعرض" },
     language: "لغة المستند",
+    currency: "العملة",
     columns: "أعمدة الجدول",
     all: "الكل",
     always: "دائماً",

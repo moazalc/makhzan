@@ -132,7 +132,7 @@ gives exchange gain or loss.
   old it is. With no rate on file it is empty and required. Never a silent 1.
 - A rate typed on a transaction belongs to that transaction. It does not change the list.
 - The warning when a rate is more than 20% off the latest one stays.
-- The daily prompt for two rates is removed.
+- The daily prompt for two rates is removed. (Back since 2026-12-30: cash and bank, for the currencies money is held in.)
 - Correcting a wrong rate fixes the list and any drafts, and lists the posted
   transactions that used it. Those are undone and re-entered by hand, because changing
   a payment's rate would change how much of the debt it paid.

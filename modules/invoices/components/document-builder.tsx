@@ -401,9 +401,16 @@ export function DocumentBuilder({
                 </Link>
               }
               primary={
-                <Button type="submit" disabled={!canSubmit || pending}>
-                  {counter ? ct.submit : edit ? t.saveChanges : t.submit}
-                </Button>
+                <>
+                  <Button type="submit" variant={counter ? "outline" : "default"} disabled={!canSubmit || pending}>
+                    {counter ? ct.submit : edit ? t.saveChanges : t.submit}
+                  </Button>
+                  {counter && (
+                    <Button type="submit" name="then" value="print" disabled={!canSubmit || pending}>
+                      {ct.submitPrint}
+                    </Button>
+                  )}
+                </>
               }
             />
           }

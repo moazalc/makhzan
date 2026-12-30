@@ -41,6 +41,29 @@ export const exchangeRateInputSchema = z.object({
 
 export type ExchangeRateInput = z.infer<typeof exchangeRateInputSchema>;
 
+/** The daily prompt: whichever of today's rates were filled in. */
+export const dailyRatesSchema = z
+  .array(
+    z.object({
+      currency: z.enum(CURRENCY_CODES, { message: "REQUIRED" }),
+      type: z.enum(["CASH", "BANK"]),
+      rate,
+      per,
+    }),
+  )
+  .min(1, { message: "REQUIRED" });
+
+export type DailyRatesInput = z.infer<typeof dailyRatesSchema>;
+
+/** The prompt's boxes as rows, leaving out the ones left empty. */
+export function dailyRatesFormToRaw(formData: FormData) {
+  const all = (key: string) => formData.getAll(key).map(String);
+  const [currency, type, per] = [all("currency"), all("type"), all("per")];
+  return all("rate")
+    .map((rate, i) => ({ currency: currency[i], type: type[i], per: per[i], rate: rate.trim() }))
+    .filter((row) => row.rate !== "");
+}
+
 // A correction says why. "Typo" is enough — but a number that replaces another
 // one in the books without a word would be the one thing nobody can explain
 // later.
